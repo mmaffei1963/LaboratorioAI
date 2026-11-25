@@ -1,6 +1,6 @@
 @model LaboratorioAI.Tracciabilita.Web.Models.ModelloMagazzino
 @{ ViewData["Titolo"] = "Magazzino"; }
-<div class="testa-pagina"><h1>Magazzino materie prime</h1><span class="nota">@Model.Righe.Count lotti</span></div>
+<div class="testa-pagina"><h1>Magazzino materie prime</h1><span class="nota">@Model.Righe.Count righe</span></div>
 <p>
     <a asp-action="Index" asp-route-vista="da-impegnare" class="@(Model.Vista == "da-impegnare" ? "pulsante" : "")">Da impegnare</a>
     <a asp-action="Index" asp-route-vista="in-uso" class="@(Model.Vista == "in-uso" ? "pulsante" : "")">In uso</a>
@@ -25,15 +25,19 @@
             <td>@r.DataScadenza?.ToString("dd/MM/yyyy")</td>
             <td>@r.Giacenza.ToString("0.##") @r.UnitaMisura</td>
             <td style="white-space:nowrap">
-                @if (r.InUsoAperto)
+                @if (r.IdAccettazione != null && r.ImpegnataIl != null)
                 {
-                    <span class="tag">in uso dal @r.InUsoDal?.ToLocalTime().ToString("dd/MM/yyyy")</span>
+                    <span class="tag">impegnata il @r.ImpegnataIl.Value.ToString("dd/MM/yyyy")</span>
+                }
+                @if (r.MostraEsaurito)
+                {
+                    if (r.IdAccettazione == null) { <span class="tag">in uso dal @r.InUsoDal?.ToLocalTime().ToString("dd/MM/yyyy")</span> }
                     <form method="post" asp-action="Esaurito" asp-route-id="@r.IdLotto" asp-route-vista="@Model.Vista" asp-route-cerca="@Model.Cerca" style="display:inline"
                           onsubmit="return confirm('Segnare il lotto @r.Codice come esaurito? La giacenza residua viene azzerata.');">
                         <button type="submit" class="piccolo">Esaurito</button>
                     </form>
                 }
-                else
+                else if (r.ImpegnataIl == null)
                 {
                     <form method="post" asp-action="MettiInUso" asp-route-id="@r.IdLotto" asp-route-idAccettazione="@r.IdAccettazione" asp-route-vista="@Model.Vista" asp-route-cerca="@Model.Cerca" style="display:inline">
                         <input type="date" name="data" value="@DateTime.Now.ToString("yyyy-MM-dd")" max="@DateTime.Now.ToString("yyyy-MM-dd")" />

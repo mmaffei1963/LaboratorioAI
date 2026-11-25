@@ -1,3 +1,4 @@
+using LaboratorioAI.Tracciabilita.Core.Motori;
 using LaboratorioAI.Tracciabilita.Dati;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,8 +11,8 @@ public class RigaSchedaRintracciabilita
     public string Fornitore { get; set; } = "";
     public string Lotto { get; set; } = "";
     public DateOnly? Scadenza { get; set; }
-    /// <summary>Le bolle del lotto (una o più), ognuna con tipo, data e numero.</summary>
-    public List<string> Documenti { get; set; } = new();
+    /// <summary>La bolla di questa fornitura, con tipo, data e numero.</summary>
+    public string? Documento { get; set; }
     public DateOnly? ImpiegatoDal { get; set; }
 }
 
@@ -50,41 +51,48 @@ public static class SchedaRintracciabilitaAiuti
     }
 
     /// <summary>
-    /// Per ogni lotto di ingresso, le bolle (forniture) con cui è arrivato e che erano impegnate al giorno indicato.
-    /// Un lotto può arrivare più volte con bolle diverse: nella scheda compaiono tutte, non solo la prima.
-    /// Una fornitura conta se è arrivata entro il giorno e: ha un impegno proprio non successivo al giorno; oppure è la prima
-    /// del lotto; oppure, per lotti registrati prima dell'impegno per fornitura, non ha impegni propri.
+    /// Le forniture (bolle) di ogni lotto con la data in cui ognuna è stata impegnata. Gli impegni importati dal vecchio programma
+    /// si abbinano alle bolle in ordine di data (vedi <see cref="AbbinamentoImpegni"/>).
     /// </summary>
-    public static async Task<Dictionary<int, List<string>>> DocumentiPerLottoAsync(
-        this ContestoTracciabilita db, IReadOnlyCollection<int> idLotti, DateOnly giorno, CancellationToken ct)
+    public static async Task<List<FornituraConImpegno>> FornitureConImpegnoAsync(
+        this ContestoTracciabilita db, IReadOnlyCollection<int> idLotti, CancellationToken ct)
     {
         var forniture = await db.Accettazioni.AsNoTracking()
             .Where(a => !a.Annullata && a.IdLotto != null && idLotti.Contains(a.IdLotto.Value))
-            .OrderBy(a => a.IdAccettazione)
-            .Select(a => new { a.IdAccettazione, IdLotto = a.IdLotto!.Value, a.DataArrivo, a.TipoDocumento, a.NumeroDocumento, a.DataDocumento })
+            .Select(a => new { a.IdAccettazione, IdLotto = a.IdLotto!.Value, a.DataArrivo, a.TipoDocumento, a.NumeroDocumento, a.DataDocumento, a.Quantita, a.UnitaMisura })
             .ToListAsync(ct);
         var usi = await db.LottiInUso.AsNoTracking().Where(u => idLotti.Contains(u.IdLotto))
-            .Select(u => new { u.IdLotto, u.IdAccettazione, u.Inizio }).ToListAsync(ct);
+            .Select(u => new { u.IdLottoInUso, u.IdLotto, u.IdAccettazione, u.Inizio }).ToListAsync(ct);
+        var impegni = usi.Select(u => new ImpegnoDelLotto(u.IdLottoInUso, u.IdLotto, u.IdAccettazione, DateOnly.FromDateTime(u.Inizio.ToLocalTime()))).ToList();
+        var abbinati = AbbinamentoImpegni.Abbina(forniture.Select(f => new FornituraDelLotto(f.IdAccettazione, f.IdLotto, f.DataArrivo)), impegni);
 
-        var esito = new Dictionary<int, List<string>>();
-        foreach (var gruppo in forniture.GroupBy(f => f.IdLotto))
+        var primaData = new Dictionary<int, DateOnly>();
+        foreach (var imp in impegni)
         {
-            var elenco = gruppo.ToList();
-            var usiLotto = usi.Where(u => u.IdLotto == gruppo.Key).ToList();
-            var regimeNuovo = usiLotto.Any(u => u.IdAccettazione != null);
-            for (var i = 0; i < elenco.Count; i++)
-            {
-                var f = elenco[i];
-                if (f.DataArrivo > giorno) continue;
-                var propri = usiLotto.Where(u => u.IdAccettazione == f.IdAccettazione).Select(u => DateOnly.FromDateTime(u.Inizio.ToLocalTime())).ToList();
-                bool conta = propri.Count > 0 ? propri.Min() <= giorno : (i == 0 || !regimeNuovo);
-                if (!conta) continue;
-                var testo = TestoDocumento(f.TipoDocumento, f.NumeroDocumento, f.DataDocumento);
-                if (testo is null) continue;
-                if (!esito.TryGetValue(gruppo.Key, out var lista)) esito[gruppo.Key] = lista = new List<string>();
-                if (!lista.Contains(testo)) lista.Add(testo);
-            }
+            if (!abbinati.TryGetValue(imp.IdLottoInUso, out var ia) || ia is not { } idf) continue;
+            if (!primaData.TryGetValue(idf, out var gia) || imp.Data < gia) primaData[idf] = imp.Data;
         }
-        return esito;
+        return forniture.OrderBy(f => f.IdLotto).ThenBy(f => f.DataArrivo).ThenBy(f => f.IdAccettazione)
+            .Select(f => new FornituraConImpegno(f.IdAccettazione, f.IdLotto, f.DataArrivo,
+                TestoDocumento(f.TipoDocumento, f.NumeroDocumento, f.DataDocumento), f.Quantita, f.UnitaMisura,
+                primaData.TryGetValue(f.IdAccettazione, out var quando) ? (DateOnly?)quando : null))
+            .ToList();
+    }
+
+    /// <summary>Per la scheda di un giorno: di ogni lotto, le forniture già impegnate entro quel giorno, ciascuna con la sua data.</summary>
+    public static async Task<Dictionary<int, List<FornituraImpiegata>>> ForniturePerLottoAsync(
+        this ContestoTracciabilita db, IReadOnlyCollection<int> idLotti, DateOnly giorno, CancellationToken ct)
+    {
+        var tutte = await db.FornitureConImpegnoAsync(idLotti, ct);
+        return tutte.Where(f => f.ImpegnoDal != null && f.ImpegnoDal.Value <= giorno)
+            .GroupBy(f => f.IdLotto)
+            .ToDictionary(g => g.Key, g => g.OrderBy(f => f.ImpegnoDal).ThenBy(f => f.DataArrivo)
+                .Select(f => new FornituraImpiegata(f.Documento, f.ImpegnoDal!.Value)).ToList());
     }
 }
+
+/// <summary>Una fornitura (bolla) con la data del suo impegno, se già impegnata.</summary>
+public sealed record FornituraConImpegno(int IdAccettazione, int IdLotto, DateOnly DataArrivo, string? Documento, decimal Quantita, string UnitaMisura, DateOnly? ImpegnoDal);
+
+/// <summary>Una fornitura impiegata in un giorno: bolla e data di impegno.</summary>
+public sealed record FornituraImpiegata(string? Documento, DateOnly ImpiegataDal);

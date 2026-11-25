@@ -15,8 +15,8 @@
         Solo in magazzino</label>
     <button type="submit" class="piccolo">Cerca</button>
 </form>
-<table class="elenco">
-    <thead><tr><th>Arrivo</th><th>Lotto</th><th>Articolo</th><th>Fornitore</th><th>Stato</th><th>Giacenza</th></tr></thead>
+<table class="elenco ordinabile">
+    <thead><tr><th>Arrivo</th><th>Lotto</th><th>Articolo</th><th>Fornitore</th>@if (Model.FiltroTipo == "mp") { <th>Bolla</th><th>Quantità fornitura</th><th>Impegnata il</th> }<th>Stato</th><th>Giacenza lotto</th></tr></thead>
     <tbody>
     @foreach (var r in Model.Righe)
     {
@@ -25,13 +25,19 @@
             <td><a asp-action="Scheda" asp-route-id="@r.IdLotto" asp-route-cerca="@Model.Cerca" asp-route-soloInMagazzino="@Model.SoloInMagazzino" asp-route-tipo="@Model.FiltroTipo" asp-route-pagina="@Model.Pagina">@r.Codice</a></td>
             <td>@r.Articolo</td>
             <td>@r.Fornitore</td>
+            @if (Model.FiltroTipo == "mp")
+            {
+                <td>@r.Documento</td>
+                <td>@(r.QuantitaFornitura is { } qf ? qf.ToString("0.##") + " " + r.UnitaMisura : "")</td>
+                <td>@r.ImpegnataIl?.ToString("dd/MM/yyyy")</td>
+            }
             <td><span class="tag @(r.Stato == StatoLotto.Bloccato || r.Stato == StatoLotto.Richiamato ? "spento" : "")">@r.Stato</span></td>
             <td>@r.Giacenza.ToString("0.##") @r.UnitaMisura</td>
         </tr>
     }
     @if (Model.Righe.Count == 0)
     {
-        <tr><td colspan="6">Nessun lotto trovato.</td></tr>
+        <tr><td colspan="9">Nessun lotto trovato.</td></tr>
     }
     </tbody>
 </table>
@@ -49,3 +55,4 @@
         }
     </p>
 }
+@section Script { <script src="~/js/tabella.js" asp-append-version="true"></script> }

@@ -45,7 +45,7 @@ else if (Model.Stato is LaboratorioAI.Tracciabilita.Core.Enumerazioni.StatoLotto
 <div class="scheda">
     <h2>Arrivi (accettazioni)</h2>
     <table class="elenco">
-        <thead><tr><th>Arrivo</th><th>Documento</th><th>Quantità</th><th>Note</th></tr></thead>
+        <thead><tr><th>Arrivo</th><th>Documento</th><th>Quantità</th><th>Impegnata il</th><th>Note</th></tr></thead>
         <tbody>
         @foreach (var a in Model.Accettazioni)
         {
@@ -53,10 +53,11 @@ else if (Model.Stato is LaboratorioAI.Tracciabilita.Core.Enumerazioni.StatoLotto
                 <td>@a.DataArrivo.ToString("dd/MM/yyyy")</td>
                 <td>@a.TipoDocumento @a.NumeroDocumento @(a.DataDocumento is null ? "" : "del " + a.DataDocumento.Value.ToString("dd/MM/yyyy"))</td>
                 <td>@a.Quantita.ToString("0.##") @a.UnitaMisura</td>
+                <td>@a.ImpegnoDal?.ToString("dd/MM/yyyy")</td>
                 <td>@a.Note</td>
             </tr>
         }
-        @if (Model.Accettazioni.Count == 0) { <tr><td colspan="4">Nessun arrivo registrato.</td></tr> }
+        @if (Model.Accettazioni.Count == 0) { <tr><td colspan="5">Nessun arrivo registrato.</td></tr> }
         </tbody>
     </table>
 </div>

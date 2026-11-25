@@ -114,7 +114,7 @@ public class ProduzioniController : Controller
                                           Fornitore = f != null ? f.RagioneSociale : null, l.DataScadenza })
             .ToListAsync(ct);
         var idLotti = consumi.Select(c => c.IdLottoIngresso).Distinct().ToList();
-        var documenti = await _db.DocumentiPerLottoAsync(idLotti, p.x.Giorno, ct);
+        var forniture = await _db.ForniturePerLottoAsync(idLotti, p.x.Giorno, ct);
         var inizi = (await _db.LottiInUso.AsNoTracking().Where(u => idLotti.Contains(u.IdLotto))
                 .GroupBy(u => u.IdLotto).Select(g => new { Id = g.Key, Inizio = g.Min(u => u.Inizio) }).ToListAsync(ct))
             .ToDictionary(x => x.Id, x => DateOnly.FromDateTime(x.Inizio.ToLocalTime()));
@@ -133,12 +133,22 @@ public class ProduzioniController : Controller
         {
             var g = new GruppoSchedaRintracciabilita { Ingrediente = gr.Key };
             foreach (var c in gr.OrderBy(x => x.Lotto))
-                g.Righe.Add(new RigaSchedaRintracciabilita
-                {
-                    Articolo = c.Articolo, Fornitore = c.Fornitore ?? "", Lotto = c.Lotto, Scadenza = c.DataScadenza,
-                    Documenti = documenti.GetValueOrDefault(c.IdLottoIngresso) ?? new List<string>(),
-                    ImpiegatoDal = inizi.TryGetValue(c.IdLottoIngresso, out var d) ? d : null
-                });
+            {
+                // Una riga per ogni fornitura (bolla) del lotto già impegnata entro il giorno, con la sua data.
+                if (forniture.TryGetValue(c.IdLottoIngresso, out var sue) && sue.Count > 0)
+                    foreach (var x in sue)
+                        g.Righe.Add(new RigaSchedaRintracciabilita
+                        {
+                            Articolo = c.Articolo, Fornitore = c.Fornitore ?? "", Lotto = c.Lotto, Scadenza = c.DataScadenza,
+                            Documento = x.Documento, ImpiegatoDal = x.ImpiegataDal
+                        });
+                else
+                    g.Righe.Add(new RigaSchedaRintracciabilita
+                    {
+                        Articolo = c.Articolo, Fornitore = c.Fornitore ?? "", Lotto = c.Lotto, Scadenza = c.DataScadenza,
+                        ImpiegatoDal = inizi.TryGetValue(c.IdLottoIngresso, out var d) ? d : null
+                    });
+            }
             m.Gruppi.Add(g);
         }
         return View("~/Views/Shared/SchedaRintracciabilita.cshtml", m);

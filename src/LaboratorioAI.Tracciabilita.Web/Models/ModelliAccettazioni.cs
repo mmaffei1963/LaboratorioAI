@@ -171,6 +171,10 @@ public class RigaMagazzino
     public DateOnly? DataScadenza { get; set; }
     public DateTime? InUsoDal { get; set; }
     public bool InUsoAperto { get; set; }
+    /// <summary>Quando questa fornitura (bolla) è stata impegnata, se lo è.</summary>
+    public DateOnly? ImpegnataIl { get; set; }
+    /// <summary>Mostra il pulsante «Esaurito»: sulla fornitura impegnata più di recente di un lotto in uso.</summary>
+    public bool MostraEsaurito { get; set; }
 }
 
 public class RimanenzaArticolo

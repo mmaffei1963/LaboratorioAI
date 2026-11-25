@@ -369,7 +369,7 @@ public class RicetteController : Controller
         if (esito is not ViewResult { Model: ModelloProposta p }) return esito;
 
         var idLotti = p.Ingredienti.SelectMany(i => i.Fornitori).SelectMany(f => f.Lotti).Select(l => l.IdLotto).Distinct().ToList();
-        var documenti = await _db.DocumentiPerLottoAsync(idLotti, p.Giorno, ct);
+        var forniture = await _db.ForniturePerLottoAsync(idLotti, p.Giorno, ct);
         var azienda = await _db.Aziende.AsNoTracking().FirstOrDefaultAsync(ct);
         var sede = await _db.Insediamenti.AsNoTracking().Where(i => i.Attivo).OrderBy(i => i.IdInsediamento).Select(i => i.Nome).FirstOrDefaultAsync(ct);
 
@@ -383,11 +383,21 @@ public class RicetteController : Controller
             var g = new GruppoSchedaRintracciabilita { Ingrediente = i.Nome };
             foreach (var f in i.Fornitori)
                 foreach (var l in f.Lotti)
-                    g.Righe.Add(new RigaSchedaRintracciabilita
-                    {
-                        Articolo = l.Articolo, Fornitore = f.Fornitore, Lotto = l.Codice, Scadenza = l.DataScadenza,
-                        Documenti = documenti.GetValueOrDefault(l.IdLotto) ?? new List<string>(), ImpiegatoDal = l.DataImpegno
-                    });
+                {
+                    // Una riga per ogni fornitura (bolla) del lotto, con la sua data di impegno.
+                    if (forniture.TryGetValue(l.IdLotto, out var sue) && sue.Count > 0)
+                        foreach (var x in sue)
+                            g.Righe.Add(new RigaSchedaRintracciabilita
+                            {
+                                Articolo = l.Articolo, Fornitore = f.Fornitore, Lotto = l.Codice, Scadenza = l.DataScadenza,
+                                Documento = x.Documento, ImpiegatoDal = x.ImpiegataDal
+                            });
+                    else
+                        g.Righe.Add(new RigaSchedaRintracciabilita
+                        {
+                            Articolo = l.Articolo, Fornitore = f.Fornitore, Lotto = l.Codice, Scadenza = l.DataScadenza, ImpiegatoDal = l.DataImpegno
+                        });
+                }
             m.Gruppi.Add(g);
         }
         return View("~/Views/Shared/SchedaRintracciabilita.cshtml", m);

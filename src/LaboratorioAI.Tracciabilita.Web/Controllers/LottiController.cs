@@ -60,12 +60,30 @@ public class LottiController : Controller
         var arrivi = (await _db.Accettazioni.AsNoTracking().Where(x => !x.Annullata && x.IdLotto != null && ids.Contains(x.IdLotto.Value))
                 .GroupBy(x => x.IdLotto!.Value).Select(g => new { IdLotto = g.Key, Data = g.Min(x => (DateOnly?)x.DataArrivo) }).ToListAsync(ct))
             .ToDictionary(x => x.IdLotto, x => x.Data);
-        m.Righe = pag.Select(r => new RigaLotto
+        // Materie prime: una riga per ogni fornitura (bolla) del lotto, così si vede ogni arrivo con il suo impegno.
+        var forniture = NormalizzaTipo(tipo) == "mp" ? await _db.FornitureConImpegnoAsync(ids, ct) : new List<FornituraConImpegno>();
+        m.Righe = new List<RigaLotto>();
+        foreach (var r in pag)
         {
-            IdLotto = r.IdLotto, Codice = r.Codice, Articolo = r.Articolo, Fornitore = r.Fornitore, Tipo = r.Tipo, Stato = r.Stato,
-            UnitaMisura = r.UnitaMisura, Giacenza = giacenze.TryGetValue(r.IdLotto, out var gg) ? gg : 0m,
-            DataArrivo = arrivi.TryGetValue(r.IdLotto, out var da) ? da : null
-        }).ToList();
+            var giac = giacenze.TryGetValue(r.IdLotto, out var gg) ? gg : 0m;
+            var sue = forniture.Where(f => f.IdLotto == r.IdLotto).ToList();
+            if (sue.Count == 0)
+            {
+                m.Righe.Add(new RigaLotto
+                {
+                    IdLotto = r.IdLotto, Codice = r.Codice, Articolo = r.Articolo, Fornitore = r.Fornitore, Tipo = r.Tipo, Stato = r.Stato,
+                    UnitaMisura = r.UnitaMisura, Giacenza = giac, DataArrivo = arrivi.TryGetValue(r.IdLotto, out var da) ? da : null
+                });
+                continue;
+            }
+            foreach (var f in sue)
+                m.Righe.Add(new RigaLotto
+                {
+                    IdLotto = r.IdLotto, Codice = r.Codice, Articolo = r.Articolo, Fornitore = r.Fornitore, Tipo = r.Tipo, Stato = r.Stato,
+                    UnitaMisura = r.UnitaMisura, Giacenza = giac, DataArrivo = f.DataArrivo, IdAccettazione = f.IdAccettazione,
+                    Documento = f.Documento, QuantitaFornitura = f.Quantita, ImpegnataIl = f.ImpegnoDal
+                });
+        }
         return View(m);
     }
 
@@ -91,7 +109,8 @@ public class LottiController : Controller
         var movimenti = await _db.MovimentiLotto.AsNoTracking().Where(x => x.IdLotto == id)
             .OrderBy(x => x.DataMovimento).ThenBy(x => x.IdMovimento).ToListAsync(ct);
         var accettazioni = await _db.Accettazioni.AsNoTracking().Where(x => x.IdLotto == id)
-            .OrderBy(x => x.DataArrivo).ToListAsync(ct);
+            .OrderBy(x => x.DataArrivo).ThenBy(x => x.IdAccettazione).ToListAsync(ct);
+        var impegni = (await _db.FornitureConImpegnoAsync(new[] { id }, ct)).ToDictionary(f => f.IdAccettazione, f => f.ImpegnoDal);
 
         var m = new ModelloSchedaLotto
         {
@@ -112,7 +131,8 @@ public class LottiController : Controller
             Accettazioni = accettazioni.Select(x => new RigaAccettazioneLotto
             {
                 DataArrivo = x.DataArrivo, TipoDocumento = x.TipoDocumento, NumeroDocumento = x.NumeroDocumento,
-                DataDocumento = x.DataDocumento, Quantita = x.Quantita, UnitaMisura = x.UnitaMisura, Note = x.NoteReclami
+                DataDocumento = x.DataDocumento, Quantita = x.Quantita, UnitaMisura = x.UnitaMisura, Note = x.NoteReclami,
+                ImpegnoDal = impegni.TryGetValue(x.IdAccettazione, out var imp) ? imp : null
             }).ToList(),
             Movimenti = movimenti.Select(x => new RigaMovimentoLotto
             {

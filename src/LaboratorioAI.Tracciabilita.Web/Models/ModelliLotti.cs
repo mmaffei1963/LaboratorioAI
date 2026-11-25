@@ -14,6 +14,11 @@ public class RigaLotto
     public decimal Giacenza { get; set; }
     public string UnitaMisura { get; set; } = "kg";
     public DateOnly? DataArrivo { get; set; }
+    /// <summary>Per le materie prime una riga per fornitura (bolla): la fornitura, la sua bolla e quando è stata impegnata.</summary>
+    public int? IdAccettazione { get; set; }
+    public string? Documento { get; set; }
+    public decimal? QuantitaFornitura { get; set; }
+    public DateOnly? ImpegnataIl { get; set; }
 }
 
 public class ModelloElencoLotti
@@ -37,6 +42,7 @@ public class RigaAccettazioneLotto
     public decimal Quantita { get; set; }
     public string UnitaMisura { get; set; } = "kg";
     public string? Note { get; set; }
+    public DateOnly? ImpegnoDal { get; set; }
 }
 
 public class RigaMovimentoLotto

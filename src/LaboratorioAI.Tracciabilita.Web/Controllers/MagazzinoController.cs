@@ -56,7 +56,9 @@ public class MagazzinoController : Controller
             q = q.Where(r => r.Codice.Contains(t) || r.Articolo.Contains(t) || (r.Fornitore != null && r.Fornitore.Contains(t)));
         }
         var righe = await q.OrderBy(r => r.Articolo).ThenBy(r => r.DataArrivo).ToListAsync(ct);
-        if (vista == "da-impegnare") righe = await PerFornituraAsync(righe, ct);
+        // Da impegnare e Tutti in magazzino ragionano per fornitura (bolla); In uso resta per lotto.
+        if (vista != "in-uso") righe = await PerFornituraAsync(righe, vista == "da-impegnare", ct);
+        else foreach (var r in righe) r.MostraEsaurito = r.InUsoAperto;
         var nomi = await _db.CategorieMateriaPrima.AsNoTracking().ToDictionaryAsync(c => c.IdCategoria, c => c.Nome, ct);
         foreach (var r in righe) r.Matrice = r.IdCategoria is { } ic && nomi.TryGetValue(ic, out var n) ? n : null;
         var m = new ModelloMagazzino
@@ -138,42 +140,40 @@ public class MagazzinoController : Controller
     }
 
     /// <summary>
-    /// Da impegnare: una riga per ogni fornitura (accettazione) non ancora impegnata. Il lotto è lo stesso, ma ogni bolla si impegna
-    /// con la sua data. Gli impegni registrati prima (senza fornitura) valgono per la prima fornitura del lotto.
+    /// Una riga per ogni fornitura (bolla) del lotto. Con <c>soloNonImpegnate</c> restano solo quelle senza impegno (vista «Da impegnare»).
+    /// Gli impegni importati dal vecchio programma si abbinano alle bolle in ordine di data.
     /// </summary>
-    private async Task<List<RigaMagazzino>> PerFornituraAsync(List<RigaMagazzino> lotti, CancellationToken ct)
+    private async Task<List<RigaMagazzino>> PerFornituraAsync(List<RigaMagazzino> lotti, bool soloNonImpegnate, CancellationToken ct)
     {
         var ids = lotti.Select(l => l.IdLotto).ToList();
-        var forniture = await _db.Accettazioni.AsNoTracking().Where(a => !a.Annullata && a.IdLotto != null && ids.Contains(a.IdLotto.Value))
-            .Select(a => new { a.IdAccettazione, IdLotto = a.IdLotto!.Value, a.DataArrivo, a.TipoDocumento, a.NumeroDocumento, a.DataDocumento, a.Quantita })
-            .ToListAsync(ct);
-        var usi = await _db.LottiInUso.AsNoTracking().Where(u => ids.Contains(u.IdLotto)).Select(u => new { u.IdLotto, u.IdAccettazione }).ToListAsync(ct);
+        var forniture = await _db.FornitureConImpegnoAsync(ids, ct);
+        var conUso = (await _db.LottiInUso.AsNoTracking().Where(u => ids.Contains(u.IdLotto)).Select(u => u.IdLotto).Distinct().ToListAsync(ct)).ToHashSet();
 
         var esito = new List<RigaMagazzino>();
         foreach (var l in lotti)
         {
-            var sue = forniture.Where(f => f.IdLotto == l.IdLotto).OrderBy(f => f.IdAccettazione).ToList();
-            var usiLotto = usi.Where(u => u.IdLotto == l.IdLotto).ToList();
+            var sue = forniture.Where(f => f.IdLotto == l.IdLotto).ToList();
             if (sue.Count == 0)
             {
-                if (usiLotto.Count == 0) esito.Add(l);
+                // Lotto senza bolle (storico importato): una sola riga, come prima.
+                if (!soloNonImpegnate || !conUso.Contains(l.IdLotto)) { l.MostraEsaurito = l.InUsoAperto; esito.Add(l); }
                 continue;
             }
-            for (var i = 0; i < sue.Count; i++)
+            var ultimaImpegnata = l.InUsoAperto ? sue.Where(f => f.ImpegnoDal != null).OrderByDescending(f => f.ImpegnoDal).ThenByDescending(f => f.IdAccettazione).FirstOrDefault() : null;
+            foreach (var f in sue)
             {
-                var f = sue[i];
-                var impegnata = usiLotto.Any(u => u.IdAccettazione == f.IdAccettazione) || (i == 0 && usiLotto.Any(u => u.IdAccettazione == null));
-                if (impegnata) continue;
+                if (soloNonImpegnate && f.ImpegnoDal != null) continue;
                 esito.Add(new RigaMagazzino
                 {
                     IdLotto = l.IdLotto, IdAccettazione = f.IdAccettazione, Codice = l.Codice, Articolo = l.Articolo, Fornitore = l.Fornitore,
                     IdCategoria = l.IdCategoria, UnitaMisura = l.UnitaMisura, DataScadenza = l.DataScadenza, Giacenza = l.Giacenza,
-                    DataArrivo = f.DataArrivo, InUsoDal = null, InUsoAperto = false, QuantitaFornitura = f.Quantita,
-                    Documento = SchedaRintracciabilitaAiuti.TestoDocumento(f.TipoDocumento, f.NumeroDocumento, f.DataDocumento)
+                    DataArrivo = f.DataArrivo, InUsoDal = l.InUsoDal, InUsoAperto = l.InUsoAperto, QuantitaFornitura = f.Quantita,
+                    Documento = f.Documento, ImpegnataIl = f.ImpegnoDal,
+                    MostraEsaurito = ultimaImpegnata != null && ultimaImpegnata.IdAccettazione == f.IdAccettazione
                 });
             }
         }
-        return esito;
+        return esito.OrderBy(r => r.Articolo).ThenBy(r => r.DataArrivo).ThenBy(r => r.IdAccettazione).ToList();
     }
 
     private void Registra(string azione, int idLotto, string dettaglio) =>
