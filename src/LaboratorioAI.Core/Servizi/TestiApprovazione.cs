@@ -14,14 +14,18 @@ public static class TestiApprovazione
 
     public const string Sottotitolo = "Si fa una volta per ogni revisione delle Condizioni. Nessuna firma è necessaria sui singoli campioni.";
 
-    /// <summary>Casella 1 – accettazione (variante con o senza Offerta).</summary>
-    public static string Casella1(string revisione, string? offerta) => offerta is not null
-        ? $"Accetto l'Offerta n. {offerta}, i prezzi, i metodi e i tempi in essa riportati, e dichiaro di aver letto e di accettare integralmente le Condizioni Generali di Fornitura MARE.A s.r.l. {revisione}, che formano parte integrante del contratto. Prendo atto che il Laboratorio non predispone piani di campionamento e non svolge attività di campionamento accreditata, che la scelta di unità, punti e momento del prelievo spetta al Cliente (Art. 5) e che i risultati si riferiscono esclusivamente al campione così come ricevuto. Autorizzo l'affidamento in subappalto delle prove indicate come tali nell'Offerta (Art. 8.2) e dichiaro di aver preso visione dell'informativa sul trattamento dei dati personali."
-        : $"Dichiaro di aver letto e di accettare integralmente le Condizioni Generali di Fornitura MARE.A s.r.l. {revisione}, che si applicano a tutti i Campioni consegnati al Laboratorio. Prendo atto che il Laboratorio non predispone piani di campionamento e non svolge attività di campionamento accreditata, che la scelta di unità, punti e momento del prelievo spetta al Cliente (Art. 5) e che i risultati si riferiscono esclusivamente al campione così come ricevuto. Autorizzo l'affidamento in subappalto delle prove indicate come tali nell'Ordine di Accettazione (Art. 8.2) e dichiaro di aver preso visione dell'informativa sul trattamento dei dati personali.";
+    /// <summary>
+    /// Casella 1 – accettazione (variante con o senza Offerta). 30/11/2026: testo del riquadro 1 del documento
+    /// «Approvazione specifica clausole vessatorie Rev. 19» dell'Avv. Gaudenzi, più la presa visione dell'Informativa
+    /// privacy che è nello stesso file delle Condizioni.
+    /// </summary>
+    public static string Casella1(string revisione, string? offerta) =>
+        (offerta is not null ? $"Accetto l'Offerta n. {offerta}, con i prezzi, i metodi e i tempi in essa riportati. " : "") +
+        $"Dichiaro di aver preso visione delle Condizioni Generali di Fornitura per Clienti Professionali del Laboratorio di Analisi di MARE.A s.r.l. {revisione}, pubblicate alla pagina www.mare-a.com/condizioni, e di accettarle integralmente. Dichiaro inoltre di aver preso visione dell'Informativa sul trattamento dei dati personali allegata alle Condizioni.";
 
-    /// <summary>Casella 2 – introduzione all'elenco delle clausole.</summary>
+    /// <summary>Casella 2 – introduzione all'elenco delle clausole (riquadro 2 del documento dell'Avv. Gaudenzi).</summary>
     public static string Casella2Introduzione(string revisione) =>
-        $"Ai sensi e per gli effetti degli artt. 1341 e 1342 del codice civile, dichiaro di aver letto attentamente e di approvare specificamente le seguenti clausole delle Condizioni Generali di Fornitura {revisione}:";
+        $"Ai sensi e per gli effetti degli artt. 1341, secondo comma, e 1342 del codice civile, dichiaro di aver letto attentamente e di approvare specificamente le seguenti clausole delle Condizioni Generali di Fornitura {revisione}, riportate integralmente:";
 
     /// <summary>Riga dell'elenco della Casella 2.</summary>
     public static string RigaClausola(ClausolaCondizioni c) => $"Art. {c.Articolo} – {c.ContenutoBreve}";

@@ -134,12 +134,12 @@ function renderClausole(modificabile = (revisioneCorrente?.stato ?? 'Bozza') ===
 }
 
 async function caricaClausoleRev19() {
-    if (clausole.length && !confirm('Sostituire l\'elenco attuale con le 14 clausole della Rev. 19?')) return;
+    if (clausole.length && !confirm('Sostituire l\'elenco attuale con le 21 clausole della Rev. 19?')) return;
     try {
         const r = await chiamaApi('/api/condizioni/clausole-predefinite');
         // Le righe esistenti si riusano in ordine (così restano le stesse in database), le altre si aggiungono.
         const vecchie = clausole;
-        clausole = r.map((c, i) => ({ id: vecchie[i]?.id, articolo: c.articolo, contenutoBreve: c.contenutoBreve, testoIntegrale: vecchie[i]?.testoIntegrale ?? '' }));
+        clausole = r.map((c, i) => ({ id: vecchie[i]?.id, articolo: c.articolo, contenutoBreve: c.contenutoBreve, testoIntegrale: c.testoIntegrale ?? vecchie[i]?.testoIntegrale ?? '' }));
         renderClausole();
     } catch (e) { avvisa(e.message, 'errore'); }
 }

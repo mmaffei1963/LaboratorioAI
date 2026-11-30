@@ -1528,3 +1528,15 @@ Principio: nei documenti per il cliente nessun impegno non richiesto da legge, n
 - Nuove regole `DisponibilitaPresenze` (Core\Presenze, 17 test). Guida Â«PresenzeÂ» aggiornata.
 ## Presenze: avviso se manca il motivo (20/11/2026)
 - Nella pagina del giorno il motivo di correzione, aggiunta e annullamento e' obbligatorio gia' nel modulo: se manca, il browser avvisa subito e non invia. I messaggi di esito e di errore sono ora riquadri ben visibili (verde e rosso).
+
+## 27/11/2026 — Condizioni e firme: 17 clausole della Rev. 19 e testo di accettazione
+- «Carica le clausole della Rev. 19» precompila le 17 clausole del documento «Accettazione delle Condizioni» BOZZA 7 (3.2, 3.3, 4.2, 4.3, 5.4, 7.2, 7.3, 8.2, 9.1, 9.4, 9.8, 11.2, 13.1, 13.2, 13.3, 14.2, 18.1), con titolo e testo integrale (pannello «leggi» della pagina di firma). Il 13.4 confluisce nel 13.3.
+- Pagina di firma invariata nella struttura (decisione di Mirko: tre caselle e codice OTP, un'unica approvazione sotto l'elenco delle clausole, dati minimi del Firmatario).
+- Casella 1 senza Offerta: testo allineato alla sezione 3 del documento (si applicano a ogni Offerta, Ordine di Accettazione e Rapporto di Prova; subappalto delle prove indicate nell'Offerta analisi di laboratorio).
+- File: Core/Servizi/CatenaEvidenze.cs, Core/Servizi/TestiApprovazione.cs, Web/Controllers/CondizioniController.cs, Web/wwwroot/js/moduli/condizioni.js, Web/Views/Condizioni/Index.cshtml.
+
+## 30/11/2026 — Condizioni e firme: clausole e testi dell'Avv. Gaudenzi
+- «Carica le clausole della Rev. 19» precompila le 21 clausole del documento «Approvazione specifica clausole vessatorie Rev. 19» dell'Avv. Gaudenzi: 3.2, 3.3, 4.2, 5.4, 7.2, 7.3, 7.5, 8.2, 8.3, 9.1, 9.2, 9.4, 9.8, 9.10, 11.2, 13.1, 13.2, 13.3, 14.2, 14.3, 18.1, con titolo e testo integrale (verificati sulle Condizioni Rev. 19 con Informativa privacy). Rispetto alle 17 del 27/11: tolta la 4.3, aggiunte 7.5, 8.3, 9.2, 9.10, 14.3.
+- Casella 1: testo del riquadro 1 del documento (presa visione e accettazione integrale, con l'indirizzo www.mare-a.com/condizioni) più la presa visione dell'Informativa privacy; con Offerta, l'accettazione dell'Offerta in testa.
+- Casella 2: introduzione con «artt. 1341, secondo comma, e 1342 c.c.» e «riportate integralmente».
+- File: Core/Servizi/CatenaEvidenze.cs, Core/Servizi/TestiApprovazione.cs, Web/Controllers/CondizioniController.cs, Web/wwwroot/js/moduli/condizioni.js, Web/Views/Condizioni/Index.cshtml (comprende anche le modifiche del 27/11).

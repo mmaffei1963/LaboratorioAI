@@ -141,7 +141,7 @@ public class CondizioniController : Controller
     [HttpGet("api/condizioni/clausole-predefinite")]
     [RichiedePermesso(Permessi.CondizioniGestione)]
     public IActionResult ClausolePredefinite() =>
-        Json(ClausoleCondizioniPredefinite.Rev19.Select(c => new { articolo = c.Articolo, contenutoBreve = c.ContenutoBreve }));
+        Json(ClausoleCondizioniPredefinite.Rev19.Select(c => new { articolo = c.Articolo, contenutoBreve = c.ContenutoBreve, testoIntegrale = c.TestoIntegrale }));
 
     [HttpPost("api/condizioni/revisioni/salva")]
     [RichiedePermesso(Permessi.CondizioniGestione)]
