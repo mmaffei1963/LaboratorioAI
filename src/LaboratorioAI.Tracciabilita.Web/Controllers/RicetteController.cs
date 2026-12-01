@@ -629,13 +629,16 @@ public class RicetteController : Controller
             .ToDictionary(x => x.IdLotto, x => x.Inizio);
         var storico = (await _db.MovimentiLotto.AsNoTracking()
                 .Where(mv => ids.Contains(mv.IdLotto) && mv.Tipo == TipoMovimento.Rettifica && mv.Nota != null && mv.Nota.StartsWith("Storico importato"))
-                .GroupBy(mv => mv.IdLotto).Select(g => new { IdLotto = g.Key, Data = g.Max(x => x.DataMovimento) }).ToListAsync(ct))
+                .GroupBy(mv => mv.IdLotto).Select(g => new { IdLotto = g.Key, Data = g.Min(x => x.DataMovimento) }).ToListAsync(ct))
             .ToDictionary(x => x.IdLotto, x => x.Data);
 
         var risultato = new List<LottoImpegnato>();
         foreach (var l in lotti)
         {
-            DateTime? quando = inUso.TryGetValue(l.IdLotto, out var i) ? i : storico.TryGetValue(l.IdLotto, out var s) ? s : null;
+            // Il primo utilizzo del lotto: la data più antica tra gli impegni nuovi e lo storico importato.
+            DateTime? quando = null;
+            if (inUso.TryGetValue(l.IdLotto, out var i)) quando = i;
+            if (storico.TryGetValue(l.IdLotto, out var s) && (quando is null || s < quando)) quando = s;
             if (quando is null) continue;
             risultato.Add(new LottoImpegnato(l.IdLotto, l.Cat, l.IdFornitore, l.RagioneSociale, l.Codice, l.Articolo,
                 DateOnly.FromDateTime(quando.Value), l.DataScadenza));

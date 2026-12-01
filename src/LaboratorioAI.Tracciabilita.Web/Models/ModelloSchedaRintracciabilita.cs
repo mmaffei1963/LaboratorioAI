@@ -1,3 +1,4 @@
+using LaboratorioAI.Tracciabilita.Core.Enumerazioni;
 using LaboratorioAI.Tracciabilita.Core.Motori;
 using LaboratorioAI.Tracciabilita.Dati;
 using Microsoft.EntityFrameworkCore;
@@ -71,6 +72,18 @@ public static class SchedaRintracciabilitaAiuti
         {
             if (!abbinati.TryGetValue(imp.IdLottoInUso, out var ia) || ia is not { } idf) continue;
             if (!primaData.TryGetValue(idf, out var gia) || imp.Data < gia) primaData[idf] = imp.Data;
+        }
+        // Gli arrivi importati dal vecchio programma non hanno un LottoInUso: la data del loro impegno è quella del
+        // movimento «Storico importato», che l'importazione ha scritto uno per ogni accettazione.
+        var idForniture = forniture.Select(f => f.IdAccettazione).ToList();
+        var storico = await db.MovimentiLotto.AsNoTracking()
+            .Where(mv => idLotti.Contains(mv.IdLotto) && mv.IdAccettazione != null && idForniture.Contains(mv.IdAccettazione.Value)
+                         && mv.Tipo == TipoMovimento.Rettifica && mv.Nota != null && mv.Nota.StartsWith("Storico importato"))
+            .Select(mv => new { IdAccettazione = mv.IdAccettazione!.Value, mv.DataMovimento }).ToListAsync(ct);
+        foreach (var st in storico)
+        {
+            var d = DateOnly.FromDateTime(st.DataMovimento);
+            if (!primaData.TryGetValue(st.IdAccettazione, out var gia2) || d < gia2) primaData[st.IdAccettazione] = d;
         }
         return forniture.OrderBy(f => f.IdLotto).ThenBy(f => f.DataArrivo).ThenBy(f => f.IdAccettazione)
             .Select(f => new FornituraConImpegno(f.IdAccettazione, f.IdLotto, f.DataArrivo,
