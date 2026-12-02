@@ -188,6 +188,38 @@ public class RepositoryCommesse : IRepositoryCommesse
             new { IdTipo = CostantiArcLab.TipoCommessaLaboratorio }, commandTimeout: 60, cancellationToken: ct))).ToList();
     }
 
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<MinimoControlloCommessa>> MinimiControlliCommesseAttiveAsync(IReadOnlyCollection<int> idControlli, CancellationToken ct = default)
+    {
+        if (idControlli.Count == 0) return Array.Empty<MinimoControlloCommessa>();
+        // 02/12/2026: stessi criteri del minimo mostrato nei preventivi (commesse di laboratorio con DataScadenzaInc
+        // vuota e prezzo > 0); a parità di prezzo la commessa più recente.
+        const string sql = """
+            SELECT x.IdControllo, x.Prezzo, x.IdCommessa, x.CodCommessa, x.RagioneSociale
+            FROM (
+                SELECT CAST(cm.IDControllo AS int) AS IdControllo,
+                       CAST(cm.PrezzoControllo AS decimal(18, 2)) AS Prezzo,
+                       CAST(cm.IdCommessa AS int) AS IdCommessa,
+                       CAST(cm.CodCommessa AS nvarchar(50)) AS CodCommessa,
+                       LTRIM(RTRIM(CAST(cl.RagioneSociale AS nvarchar(255)))) AS RagioneSociale,
+                       ROW_NUMBER() OVER (PARTITION BY cm.IDControllo ORDER BY cm.PrezzoControllo, cm.DataCommessa DESC) AS N
+                FROM commessa cm
+                LEFT JOIN ContattoCliente cc ON cc.IDContatto = cm.IDContatto
+                LEFT JOIN Insediamento i     ON i.IDInsediamento = COALESCE(cm.IDInsediamento, cc.IDInsediamento)
+                LEFT JOIN Clienti cl         ON cl.IDCliente = i.IDCliente
+                WHERE cm.IdTipoCommessa = @IdTipo
+                  AND cm.DataScadenzaInc IS NULL
+                  AND cm.PrezzoControllo IS NOT NULL
+                  AND cm.PrezzoControllo > 0
+                  AND cm.IDControllo IN @Ids
+            ) x
+            WHERE x.N = 1
+            """;
+        using var cn = await _fabbrica.ApriAsync(ct);
+        return (await cn.QueryAsync<MinimoControlloCommessa>(new CommandDefinition(sql,
+            new { IdTipo = CostantiArcLab.TipoCommessaLaboratorio, Ids = idControlli.ToArray() }, commandTimeout: 60, cancellationToken: ct))).ToList();
+    }
+
     // ═══════════════════════════════════════════════════════════════
     // ESPLOSIONE
     // ═══════════════════════════════════════════════════════════════

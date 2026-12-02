@@ -12,6 +12,7 @@ public class ConfigurazionePreventivo : IEntityTypeConfiguration<Preventivo>
     public void Configure(EntityTypeBuilder<Preventivo> e)
     {
         e.ToTable("Preventivi", "preventivi");
+        e.Property(x => x.ImprontaApprovazione).HasMaxLength(64);   // 02/12/2026
         e.HasKey(x => x.IdPreventivo);
 
         e.Property(x => x.Stato).HasConversion<int>();
@@ -77,6 +78,8 @@ public class ConfigurazioneRigaPreventivo : IEntityTypeConfiguration<RigaPrevent
         e.Property(x => x.PrezzoBase).HasColumnType("money");
         e.Property(x => x.PrezzoFinale).HasColumnType("money");
         e.Property(x => x.ScontoPercentuale).HasColumnType("decimal(5,2)");
+        e.Property(x => x.PrezzoMinimo).HasColumnType("money");        // 02/12/2026
+        e.Property(x => x.RiferimentoMinimo).HasMaxLength(300);
 
         e.HasIndex(x => x.IdPreventivo);
 

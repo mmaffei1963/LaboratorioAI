@@ -1540,3 +1540,21 @@ Principio: nei documenti per il cliente nessun impegno non richiesto da legge, n
 - Casella 1: testo del riquadro 1 del documento (presa visione e accettazione integrale, con l'indirizzo www.mare-a.com/condizioni) più la presa visione dell'Informativa privacy; con Offerta, l'accettazione dell'Offerta in testa.
 - Casella 2: introduzione con «artt. 1341, secondo comma, e 1342 c.c.» e «riportate integralmente».
 - File: Core/Servizi/CatenaEvidenze.cs, Core/Servizi/TestiApprovazione.cs, Web/Controllers/CondizioniController.cs, Web/wwwroot/js/moduli/condizioni.js, Web/Views/Condizioni/Index.cshtml (comprende anche le modifiche del 27/11).
+
+## 02/12/2026 — Preventivi: approvazione dei prezzi sotto il minimo
+- Preventivi analisi e analisi «a pagamento» dei preventivi di consulenza: se il prezzo unitario finale (sconto compreso) di un controllo è sotto il prezzo minimo serve l'approvazione di chi ha preventivi.approva (Mirko, Bertozzi). Minimo = prezzo più basso del controllo nelle commesse di laboratorio attive di tutti i clienti (stessi criteri della fascia «min–max» già mostrata), altrimenti listino del controllo (somma dei costi dei metodi). Gruppi: somma dei minimi dei controlli d'origine; controlli liberi: somma dei costi dei metodi. Voci accessorie libere; analisi comprese nel canone escluse.
+- Lo sconto % da solo non chiede più l'approvazione (decisione di Mirko).
+- A video: «⚑ sotto il minimo (x €)» sulla riga; il riferimento (cliente e commessa del minimo) solo a chi approva.
+- Richiesta di approvazione: e-mail agli indirizzi di Impostazioni documenti «Preventivi.EmailApprovatori» (predefiniti mmaffei@ e dbertozzi@).
+- L'approvazione vale per quelle righe e quei prezzi (impronta): se cambiano, va richiesta di nuovo. Senza approvazione non si scarica l'offerta/il contratto (chi approva sì) e il contratto di consulenza non passa a inviato/accettato.
+- Migrazione PrezziMinimiPreventivi: preventivi.Righe (PrezzoMinimo, SottoMinimo, RiferimentoMinimo), preventivi.Preventivi (ImprontaApprovazione), cons.AnalisiPreventiviConsulenza (PrezzoMinimo, SottoMinimo, RiferimentoMinimo), cons.PreventiviConsulenza (RichiedeApprovazione, impronte, richiesta e approvazione).
+
+## 02/12/2026 — Presenze: festività e chiusure nell'intestazione del prospetto mensile
+- L'intestazione dei giorni mostra in giallo fine settimana e festività, in rosso le chiusure aziendali (con «FE»/«CH» e il motivo al passaggio del mouse), anche quando non ci sono lavoratori da mostrare. Valgono le voci generali e, se è scelta una sede, quelle della sede.
+- File: Web/Controllers/PresenzeController.cs, Web/Views/Presenze/Prospetto.cshtml.
+
+## 02/12/2026 — Commerciale: Richieste a laboratori esterni (richiesta di Ludo)
+- Nuova pagina «Richieste a laboratori esterni» (Commerciale, permesso preventivi.gestione): laboratorio esterno (dall'elenco ArcLab, preselezionato l'ultimo usato), data, offerta del laboratorio, consegna risultati (giorni, e-mail), campioni (dal codice lotto ArcLab o a mano), parametri dal catalogo metodi ArcLab (prima quelli del laboratorio) o liberi, cliente (facoltativo nella richiesta al laboratorio), note per il laboratorio e note per la commessa.
+- Due PDF su carta intestata: richiesta di esecuzione analisi per il laboratorio (scaricabile o inviata per e-mail ai contatti del laboratorio, copia e risposte a refertazione@) e richiesta di inserimento commessa (inviata agli indirizzi di Impostazioni documenti «RichiesteEsterne.EmailCommessa», predefinito dbertozzi@).
+- Elenco con stato (bozza, inviata, commessa inserita, annullata), duplica.
+- Migrazione RichiesteAnalisiEsterne: accettazione.RichiesteAnalisiEsterne, ParametriRichiesteAnalisiEsterne, CampioniRichiesteAnalisiEsterne.

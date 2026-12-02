@@ -2,6 +2,7 @@
 @using LaboratorioAI.Core.Entita
 @using LaboratorioAI.Dati.Consulenza
 @model LaboratorioAI.Web.Controllers.ModelloPreventivoConsulenza
+@inject IContestoUtente Utente
 @{
     var p = Model.Preventivo;
     ViewData["Titolo"] = "Preventivo " + p.NumeroCompleto;
@@ -29,6 +30,10 @@
     };
     var stimaAnalisi = ServizioPreventiviConsulenza.StimaAnnuaAnalisi(p);
     var valoreComprese = ServizioPreventiviConsulenza.ValoreAnalisiComprese(p);
+    // 02/12/2026: approvazione delle analisi a pagamento con prezzo sotto il minimo.
+    var prezziApprovati = LaboratorioAI.Web.Servizi.ApprovazionePrezziMinimi.Approvato(p);
+    var approvazioneInAttesa = LaboratorioAI.Web.Servizi.ApprovazionePrezziMinimi.InAttesa(p);
+    var puoApprovare = Utente.HaPermesso(Permessi.PreventiviApprova);
 }
 
 <div class="barra-strumenti">
@@ -71,6 +76,38 @@
     @if (!modificabile)
     {
         <p class="sottotesto" style="margin-top:0.4rem">Un preventivo accettato, rifiutato o annullato non si modifica: per cambiarlo riportalo in bozza.</p>
+    }
+    @if (p.RichiedeApprovazione)
+    {
+        <div style="margin-top:0.6rem;padding:0.6rem 0.8rem;border-left:4px solid @(prezziApprovati ? "#15803D" : "#B42318");background:#FAFAFA">
+            @if (prezziApprovati)
+            {
+                <strong>✔ Prezzi sotto il minimo approvati</strong>
+                <span class="sottotesto">da @p.NomeApprovatore il @p.DataApprovazione?.ToLocalTime().ToString("dd/MM/yyyy HH:mm"). Se cambi prezzi o analisi, l'approvazione va richiesta di nuovo.</span>
+            }
+            else
+            {
+                <strong>⚑ @p.Analisi.Count(a => a.SottoMinimo) @(p.Analisi.Count(a => a.SottoMinimo) == 1 ? "analisi ha" : "analisi hanno") un prezzo sotto il minimo praticato.</strong>
+                <span class="sottotesto">Per inviare o accettare il contratto e per scaricarlo serve l'approvazione di Mirko Maffei o Davide Bertozzi.
+                    @if (approvazioneInAttesa) { <text>Richiesta inviata il @p.DataRichiestaApprovazione?.ToLocalTime().ToString("dd/MM/yyyy HH:mm").</text> }</span>
+                <div style="display:flex;gap:0.4rem;margin-top:0.4rem;flex-wrap:wrap">
+                    @if (!approvazioneInAttesa)
+                    {
+                        <form method="post" asp-action="RichiediApprovazione" style="display:inline">
+                            <input type="hidden" name="id" value="@p.IdPreventivoConsulenza" />
+                            <button type="submit" class="pulsante pulsante-secondario">Richiedi approvazione</button>
+                        </form>
+                    }
+                    @if (puoApprovare)
+                    {
+                        <form method="post" asp-action="Approva" style="display:inline">
+                            <input type="hidden" name="id" value="@p.IdPreventivoConsulenza" />
+                            <button type="submit" class="pulsante">Approva i prezzi</button>
+                        </form>
+                    }
+                </div>
+            }
+        </div>
     }
 </section>
 
@@ -356,6 +393,10 @@
                     else
                     {
                         <text>@Euro(an.Prezzo) per analisi (@Origine(an.OriginePrezzo))@(an.QuantitaAnnua is decimal q ? " · " + Num(q) + "/anno = " + Euro(Math.Round(an.Prezzo * q, 2)) : "")</text>
+                        @if (an.SottoMinimo && an.PrezzoMinimo is decimal min)
+                        {
+                            <strong style="color:#B42318" title="@(puoApprovare ? "Minimo: " + an.RiferimentoMinimo : "")">· ⚑ sotto il minimo (@Euro(min))</strong>
+                        }
                     }
                     <button type="submit" name="azione" value="rimuovi-analisi:@an.Progressivo" class="pulsante pulsante-tenue">Togli</button>
                 </span>

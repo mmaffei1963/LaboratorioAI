@@ -6,6 +6,10 @@
     var totaliGiorno = new double[giorni.Count];
     var nomeMese = MotoreCalcoloPresenze.Mesi[Model.Mese - 1];
     var sedeRotta = Model.IdSede;
+    // 02/12/2026: festività (FE) e chiusure (CH) per giorno; la chiusura prevale se nello stesso giorno ci sono tutte e due.
+    var calendarioGiorni = (Model.Calendario ?? new List<LaboratorioAI.Dati.Presenze.RigaCalendario>())
+        .GroupBy(c => c.Giorno)
+        .ToDictionary(g => g.Key, g => g.OrderBy(c => c.Tipo == "CH" ? 0 : 1).First());
 }
 
 <div class="barra-strumenti">
@@ -50,9 +54,17 @@
                     @foreach (var d in giorni)
                     {
                         var fine = d.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
-                        <th style="text-align:center;padding:2px 3px;@(fine ? "background:#e8eef9;color:#000" : "")@(d == oggi ? ";outline:2px solid #b00" : "")">
+                        calendarioGiorni.TryGetValue(d, out var voce);
+                        // Colori come nelle celle e nella legenda: giallo fine settimana e festività, rosso chiusura aziendale.
+                        var sfondoTesta = voce?.Tipo == "CH" ? "background:#ff0000;color:#fff"
+                            : (fine || voce?.Tipo == "FE") ? "background:#ffff00;color:#000" : "";
+                        var titoloTesta = voce is null ? null
+                            : (voce.Tipo == "CH" ? "Chiusura aziendale" : "Festività") + (string.IsNullOrWhiteSpace(voce.Descrizione) ? "" : ": " + voce.Descrizione)
+                              + (voce.Sede is null ? "" : " (" + voce.Sede + ")");
+                        <th style="text-align:center;padding:2px 3px;@sfondoTesta@(d == oggi ? ";outline:2px solid #b00;outline-offset:-2px" : "")" title="@titoloTesta">
                             <div>@MotoreCalcoloPresenze.GiorniBrevi[MotoreCalcoloPresenze.IndiceGiornoSettimana(d)]</div>
                             <div>@d.Day</div>
+                            @if (voce is not null) { <div style="font-size:0.65rem">@(voce.Tipo == "CH" ? "CH" : "FE")</div> }
                         </th>
                     }
                     <th style="text-align:center;color:#003399">Totali</th>

@@ -891,12 +891,23 @@ namespace LaboratorioAI.Dati.Migrations
                         .HasPrecision(12, 2)
                         .HasColumnType("decimal(12,2)");
 
+                    b.Property<decimal?>("PrezzoMinimo")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
                     b.Property<int>("Progressivo")
                         .HasColumnType("int");
 
                     b.Property<decimal?>("QuantitaAnnua")
                         .HasPrecision(10, 2)
                         .HasColumnType("decimal(10,2)");
+
+                    b.Property<string>("RiferimentoMinimo")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<bool>("SottoMinimo")
+                        .HasColumnType("bit");
 
                     b.HasKey("IdAnalisiPreventivoConsulenza");
 
@@ -2206,6 +2217,42 @@ namespace LaboratorioAI.Dati.Migrations
                     b.HasIndex("IdCampioneArcLab", "Attivo");
 
                     b.ToTable("CampioniNascostiRitardi", "app");
+                });
+
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.CampioneRichiestaAnalisiEsterna", b =>
+                {
+                    b.Property<int>("IdCampioneRichiestaAnalisiEsterna")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdCampioneRichiestaAnalisiEsterna"));
+
+                    b.Property<DateTime?>("DataRicevimento")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Denominazione")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int?>("IdCampioneArcLab")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IdRichiestaAnalisiEsterna")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Ordine")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Protocollo")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.HasKey("IdCampioneRichiestaAnalisiEsterna");
+
+                    b.HasIndex("IdRichiestaAnalisiEsterna");
+
+                    b.ToTable("CampioniRichiesteAnalisiEsterne", "accettazione");
                 });
 
             modelBuilder.Entity("LaboratorioAI.Core.Entita.CampioneRiferimento", b =>
@@ -7170,6 +7217,43 @@ namespace LaboratorioAI.Dati.Migrations
                     b.ToTable("PacchettiConsulenza", "cons");
                 });
 
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.ParametroRichiestaAnalisiEsterna", b =>
+                {
+                    b.Property<int>("IdParametroRichiestaAnalisiEsterna")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdParametroRichiestaAnalisiEsterna"));
+
+                    b.Property<int?>("IdMetodoArcLab")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IdRichiestaAnalisiEsterna")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Metodo")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("Ordine")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Parametro")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.HasKey("IdParametroRichiestaAnalisiEsterna");
+
+                    b.HasIndex("IdRichiestaAnalisiEsterna");
+
+                    b.ToTable("ParametriRichiesteAnalisiEsterne", "accettazione");
+                });
+
             modelBuilder.Entity("LaboratorioAI.Core.Entita.PasswordCliente", b =>
                 {
                     b.Property<int>("IdPasswordCliente")
@@ -7563,6 +7647,10 @@ namespace LaboratorioAI.Dati.Migrations
                     b.Property<int?>("IdUtenteCreatore")
                         .HasColumnType("int");
 
+                    b.Property<string>("ImprontaApprovazione")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<bool>("MostraInsediamenti")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
@@ -7663,6 +7751,9 @@ namespace LaboratorioAI.Dati.Migrations
                     b.Property<DateTime?>("DataAccettazione")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("DataApprovazione")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime>("DataCreazione")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
@@ -7672,6 +7763,9 @@ namespace LaboratorioAI.Dati.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<DateTime?>("DataOfferta")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DataRichiestaApprovazione")
                         .HasColumnType("datetime2");
 
                     b.Property<DateTime>("DataUltimaModifica")
@@ -7704,12 +7798,27 @@ namespace LaboratorioAI.Dati.Migrations
                     b.Property<int?>("IdPacchettoOrigine")
                         .HasColumnType("int");
 
+                    b.Property<int?>("IdUtenteApprovatore")
+                        .HasColumnType("int");
+
                     b.Property<int?>("IdUtenteConsulente")
                         .HasColumnType("int");
+
+                    b.Property<string>("ImprontaApprovazione")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("ImprontaRichiestaApprovazione")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
                     b.Property<string>("Indirizzo")
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
+
+                    b.Property<string>("NomeApprovatore")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<string>("Note")
                         .HasMaxLength(2000)
@@ -7764,6 +7873,9 @@ namespace LaboratorioAI.Dati.Migrations
                     b.Property<string>("RevisioneCondizioni")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("RichiedeApprovazione")
+                        .HasColumnType("bit");
 
                     b.Property<string>("SedeIndirizzo")
                         .HasMaxLength(500)
@@ -8950,6 +9062,113 @@ namespace LaboratorioAI.Dati.Migrations
                     b.ToTable("RicevuteRimborsi", "soci");
                 });
 
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.RichiestaAnalisiEsterna", b =>
+                {
+                    b.Property<int>("IdRichiestaAnalisiEsterna")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdRichiestaAnalisiEsterna"));
+
+                    b.Property<int>("Anno")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Cliente")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<DateTime?>("DataCommessaInserita")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("DataCreazione")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DataInvioCommessa")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DataInvioLaboratorio")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("DataRichiesta")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("DataUltimaModifica")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DestinatariLaboratorio")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("EmailRisultati")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<int>("GiorniConsegna")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("IdClienteArcLab")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IdLabEsternoArcLab")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("IdUtente")
+                        .HasColumnType("int");
+
+                    b.Property<string>("IndirizzoInsediamento")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("IndirizzoLaboratorio")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Insediamento")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<bool>("MostraCliente")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("NomeCommessaInserita")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("NomeLaboratorio")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<string>("NomeUtente")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("NoteCommessa")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int>("Numero")
+                        .HasColumnType("int");
+
+                    b.Property<string>("OffertaLaboratorio")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("Stato")
+                        .HasColumnType("int");
+
+                    b.HasKey("IdRichiestaAnalisiEsterna");
+
+                    b.HasIndex("Anno", "Numero")
+                        .IsUnique();
+
+                    b.ToTable("RichiesteAnalisiEsterne", "accettazione");
+                });
+
             modelBuilder.Entity("LaboratorioAI.Core.Entita.RichiestaAnalisiPrivato", b =>
                 {
                     b.Property<int>("IdRichiestaAnalisiPrivato")
@@ -9424,6 +9643,9 @@ namespace LaboratorioAI.Dati.Migrations
                     b.Property<decimal>("PrezzoFinale")
                         .HasColumnType("money");
 
+                    b.Property<decimal?>("PrezzoMinimo")
+                        .HasColumnType("money");
+
                     b.Property<int>("Progressivo")
                         .HasColumnType("int");
 
@@ -9434,8 +9656,15 @@ namespace LaboratorioAI.Dati.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<string>("RiferimentoMinimo")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
                     b.Property<decimal>("ScontoPercentuale")
                         .HasColumnType("decimal(5,2)");
+
+                    b.Property<bool>("SottoMinimo")
+                        .HasColumnType("bit");
 
                     b.Property<int>("Tipo")
                         .HasColumnType("int");
@@ -12590,6 +12819,15 @@ namespace LaboratorioAI.Dati.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.CampioneRichiestaAnalisiEsterna", b =>
+                {
+                    b.HasOne("LaboratorioAI.Core.Entita.RichiestaAnalisiEsterna", null)
+                        .WithMany("Campioni")
+                        .HasForeignKey("IdRichiestaAnalisiEsterna")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("LaboratorioAI.Core.Entita.CasellaEmailCompilazione", b =>
                 {
                     b.HasOne("LaboratorioAI.Core.Entita.Compilazione", "Compilazione")
@@ -13043,6 +13281,15 @@ namespace LaboratorioAI.Dati.Migrations
                     b.Navigation("ModelloDocumento");
 
                     b.Navigation("VoceChecklist");
+                });
+
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.ParametroRichiestaAnalisiEsterna", b =>
+                {
+                    b.HasOne("LaboratorioAI.Core.Entita.RichiestaAnalisiEsterna", null)
+                        .WithMany("Parametri")
+                        .HasForeignKey("IdRichiestaAnalisiEsterna")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("LaboratorioAI.Core.Entita.PreferitoUtente", b =>
@@ -13760,6 +14007,13 @@ namespace LaboratorioAI.Dati.Migrations
             modelBuilder.Entity("LaboratorioAI.Core.Entita.Ricetta", b =>
                 {
                     b.Navigation("Righe");
+                });
+
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.RichiestaAnalisiEsterna", b =>
+                {
+                    b.Navigation("Campioni");
+
+                    b.Navigation("Parametri");
                 });
 
             modelBuilder.Entity("LaboratorioAI.Core.Entita.RichiestaAnalisiPrivato", b =>

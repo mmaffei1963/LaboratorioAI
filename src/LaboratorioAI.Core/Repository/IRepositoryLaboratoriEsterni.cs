@@ -18,9 +18,28 @@ public interface IRepositoryLaboratoriEsterni
     /// 06/11/2026: prove da inviare al laboratorio esterno: campioni non certificati, data analisi (ricevimento +
     /// ritardo analisi) nel periodo, prove del laboratorio non ancora esitate e non escluse/annullate.
     /// </summary>
+    /// <summary>
+    /// 02/12/2026: i campioni di un lotto (per le richieste di analisi ai laboratori esterni), con cliente e insediamento.
+    /// </summary>
+    Task<IReadOnlyList<CampioneDelLotto>> CampioniDelLottoAsync(string codLotto, CancellationToken ct = default);
+
     Task<IReadOnlyList<ProvaDaInviare>> ProveDaInviareAsync(int idLabEsterno, DateTime dal, DateTime al, CancellationToken ct = default);
 
     /// <summary>Prove e riepilogo per metodo nel periodo indicato.</summary>
     Task<EsitoLaboratoriEsterni> InterrogaAsync(
         CriteriLaboratoriEsterni criteri, CancellationToken ct = default);
+}
+
+/// <summary>Campione di un lotto ArcLab con i dati per la richiesta a un laboratorio esterno (02/12/2026).</summary>
+public sealed class CampioneDelLotto
+{
+    public int IdCampione { get; set; }
+    public string NumeroCampione { get; set; } = "";
+    public string? DenominazioneCampione { get; set; }
+    public string? Matrice { get; set; }
+    public DateTime? DataRicezione { get; set; }
+    public int? IdCliente { get; set; }
+    public string? RagioneSociale { get; set; }
+    public string? NomeInsediamento { get; set; }
+    public string? IndirizzoInsediamento { get; set; }
 }

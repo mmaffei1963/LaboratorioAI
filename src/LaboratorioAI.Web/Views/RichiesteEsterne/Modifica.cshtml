@@ -1,0 +1,176 @@
+@using LaboratorioAI.Core.Entita
+@model LaboratorioAI.Web.Controllers.ModelloRichiestaEsterna
+@{
+    var r = Model.Richiesta;
+    var nuova = r.IdRichiestaAnalisiEsterna == 0;
+    var parametri = r.Parametri.OrderBy(p => p.Ordine).ToList();
+    var campioni = r.Campioni.OrderBy(c => c.Ordine).ToList();
+    string Stato(StatoRichiestaAnalisiEsterna s) => s switch
+    {
+        StatoRichiestaAnalisiEsterna.Bozza => "bozza",
+        StatoRichiestaAnalisiEsterna.Inviata => "inviata al laboratorio",
+        StatoRichiestaAnalisiEsterna.CommessaInserita => "commessa inserita",
+        _ => "annullata"
+    };
+}
+
+<div class="barra-strumenti">
+    <div>
+        <h1>@(nuova ? "Nuova richiesta a laboratorio esterno" : $"Richiesta n. {r.NumeroCompleto}")</h1>
+        <p class="sottotitolo">
+            @if (!nuova)
+            {
+                <text>Stato: <strong>@Stato(r.Stato)</strong>@(r.NomeUtente is null ? "" : " · creata da " + r.NomeUtente)</text>
+                @if (r.DataInvioLaboratorio is DateTime dl) { <text> · inviata al laboratorio il @dl.ToLocalTime().ToString("dd/MM/yyyy HH:mm") (@r.DestinatariLaboratorio)</text> }
+                @if (r.DataInvioCommessa is DateTime dc) { <text> · commessa richiesta il @dc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</text> }
+                @if (r.DataCommessaInserita is DateTime di) { <text> · commessa inserita il @di.ToLocalTime().ToString("dd/MM/yyyy") da @r.NomeCommessaInserita</text> }
+            }
+            else
+            {
+                <text>Compila laboratorio, campioni e parametri, poi salva: dopo si scaricano o si inviano le due richieste.</text>
+            }
+        </p>
+    </div>
+    <div style="display:flex;gap:0.4rem;flex-wrap:wrap">
+        <a class="pulsante pulsante-tenue" href="@Url.Action("Index", "RichiesteEsterne")">Elenco</a>
+        @if (!nuova)
+        {
+            <a class="pulsante pulsante-tenue" href="@Url.Action("PdfLaboratorio", "RichiesteEsterne", new { id = r.IdRichiestaAnalisiEsterna })">PDF per il laboratorio</a>
+            <a class="pulsante pulsante-tenue" href="@Url.Action("PdfCommessa", "RichiesteEsterne", new { id = r.IdRichiestaAnalisiEsterna })">PDF richiesta commessa</a>
+            <form method="post" asp-action="Duplica" style="display:inline"><input type="hidden" name="id" value="@r.IdRichiestaAnalisiEsterna" /><button type="submit" class="pulsante pulsante-tenue">Duplica</button></form>
+        }
+    </div>
+</div>
+
+@if (TempData["Messaggio"] is string msg) { <section class="riquadro"><strong>@msg</strong></section> }
+@if (TempData["Errore"] is string err) { <section class="riquadro" style="border-left:4px solid #B42318"><strong>@err</strong></section> }
+
+<form method="post" asp-action="Salva" id="modulo-richiesta">
+    @if (!nuova) { <input type="hidden" name="Id" value="@r.IdRichiestaAnalisiEsterna" /> }
+
+    <section class="riquadro">
+        <h2>Laboratorio esterno</h2>
+        <div class="griglia-filtri">
+            <label>Laboratorio
+                <select name="IdLabEsterno" id="lab" required>
+                    @foreach (var l in Model.Laboratori)
+                    {
+                        <option value="@l.Id" selected="@(l.Id == r.IdLabEsternoArcLab)">@l.Nome</option>
+                    }
+                </select>
+            </label>
+            <label>Data<input type="date" name="DataRichiesta" value="@r.DataRichiesta.ToString("yyyy-MM-dd")" required /></label>
+            <label>Offerta del laboratorio (n. e data)<input type="text" name="OffertaLaboratorio" value="@r.OffertaLaboratorio" maxlength="200" placeholder="es. 2026/145 del 20/11/2026" /></label>
+            <label>Consegna risultati entro (giorni lavorativi)<input type="number" name="GiorniConsegna" value="@r.GiorniConsegna" min="1" max="99" /></label>
+            <label>E-mail per i risultati<input type="email" name="EmailRisultati" value="@r.EmailRisultati" maxlength="255" /></label>
+        </div>
+        <label style="display:block;margin-top:0.4rem">Indirizzo del laboratorio (per «Spettabile»; si ripropone quello dell'ultima richiesta)
+            <textarea name="IndirizzoLaboratorio" id="indirizzo-lab" rows="2" maxlength="500" style="width:100%">@r.IndirizzoLaboratorio</textarea>
+        </label>
+        <p class="sottotesto" id="destinatari-lab">E-mail del laboratorio: @(string.IsNullOrWhiteSpace(Model.DestinatariLaboratorio) ? "nessuna (si aggiungono in «Invio campioni ai laboratori esterni»)" : Model.DestinatariLaboratorio)</p>
+    </section>
+
+    <section class="riquadro">
+        <h2>Nostri riferimenti: campioni</h2>
+        <div class="griglia-filtri">
+            <label>Codice lotto (riempie campioni, cliente e insediamento da ArcLab)
+                <input type="text" id="cod-lotto" placeholder="es. 10834" autocomplete="off" />
+            </label>
+            <div class="azioni-filtri"><button type="button" class="pulsante pulsante-tenue" id="carica-lotto">Carica dal lotto</button></div>
+        </div>
+        <p class="sottotesto" id="esito-lotto"></p>
+        <table class="tabella" id="tabella-campioni">
+            <thead><tr><th>Ns. codice</th><th>Denominazione campione</th><th>Ricevuto il</th><th></th></tr></thead>
+            <tbody>
+            @for (var i = 0; i < Math.Max(1, campioni.Count); i++)
+            {
+                var c = i < campioni.Count ? campioni[i] : null;
+                <tr>
+                    <td><input type="hidden" data-campo="IdCampioneArcLab" value="@c?.IdCampioneArcLab" /><input type="text" data-campo="Protocollo" value="@c?.Protocollo" maxlength="30" style="width:7rem" /></td>
+                    <td><input type="text" data-campo="Denominazione" value="@c?.Denominazione" maxlength="500" style="width:100%" /></td>
+                    <td><input type="date" data-campo="DataRicevimento" value="@c?.DataRicevimento?.ToString("yyyy-MM-dd")" /></td>
+                    <td><button type="button" class="pulsante pulsante-tenue togli-riga" title="Togli">×</button></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        <button type="button" class="pulsante pulsante-tenue" id="aggiungi-campione">Aggiungi campione</button>
+    </section>
+
+    <section class="riquadro">
+        <h2>Parametri</h2>
+        <div class="griglia-filtri">
+            <label>Cerca nel catalogo metodi di ArcLab (prima quelli del laboratorio scelto)
+                <input type="text" id="cerca-metodo" list="elenco-metodi" placeholder="almeno 2 lettere, es. solfiti" autocomplete="off" />
+                <datalist id="elenco-metodi"></datalist>
+            </label>
+            <div class="azioni-filtri"><button type="button" class="pulsante pulsante-tenue" id="aggiungi-parametro">Aggiungi parametro libero</button></div>
+        </div>
+        <table class="tabella" id="tabella-parametri">
+            <thead><tr><th>Parametro</th><th>Metodo</th><th>Note</th><th></th></tr></thead>
+            <tbody>
+            @for (var i = 0; i < Math.Max(1, parametri.Count); i++)
+            {
+                var p = i < parametri.Count ? parametri[i] : null;
+                <tr>
+                    <td><input type="hidden" data-campo="IdMetodoArcLab" value="@p?.IdMetodoArcLab" /><input type="text" data-campo="Parametro" value="@p?.Parametro" maxlength="300" style="width:100%" /></td>
+                    <td><input type="text" data-campo="Metodo" value="@p?.Metodo" maxlength="300" style="width:100%" /></td>
+                    <td><input type="text" data-campo="Note" value="@p?.Note" maxlength="500" style="width:100%" /></td>
+                    <td><button type="button" class="pulsante pulsante-tenue togli-riga" title="Togli">×</button></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </section>
+
+    <section class="riquadro">
+        <h2>Nostro cliente</h2>
+        <input type="hidden" name="IdClienteArcLab" id="id-cliente" value="@r.IdClienteArcLab" />
+        <div class="griglia-filtri">
+            <label>Cliente<input type="text" name="Cliente" id="cliente" value="@r.Cliente" maxlength="255" /></label>
+            <label>Insediamento<input type="text" name="Insediamento" id="insediamento" value="@r.Insediamento" maxlength="255" /></label>
+            <label>Indirizzo insediamento<input type="text" name="IndirizzoInsediamento" id="indirizzo-insediamento" value="@r.IndirizzoInsediamento" maxlength="300" /></label>
+        </div>
+        <label class="casella" style="display:block;margin-top:0.4rem">
+            <input type="checkbox" name="MostraCliente" value="true" @(r.MostraCliente ? "checked" : "") /> Mostra il cliente nella richiesta per il laboratorio
+        </label>
+    </section>
+
+    <section class="riquadro">
+        <h2>Note</h2>
+        <label style="display:block">Note per il laboratorio (compaiono nella sua richiesta)
+            <textarea name="Note" rows="2" maxlength="2000" style="width:100%">@r.Note</textarea>
+        </label>
+        <label style="display:block;margin-top:0.4rem">Note per l'inserimento della commessa (solo per Bertozzi: prezzo al cliente, controllo da creare…)
+            <textarea name="NoteCommessa" rows="2" maxlength="2000" style="width:100%">@r.NoteCommessa</textarea>
+        </label>
+    </section>
+
+    <section class="riquadro" style="display:flex;gap:0.4rem;flex-wrap:wrap">
+        <button type="submit" name="azione" value="salva" class="pulsante">Salva</button>
+        <button type="submit" name="azione" value="invia-laboratorio" class="pulsante pulsante-secondario"
+                data-conferma="Salvo e invio la richiesta al laboratorio per e-mail?">Salva e invia al laboratorio</button>
+        <button type="submit" name="azione" value="invia-commessa" class="pulsante pulsante-secondario"
+                data-conferma="Salvo e invio la richiesta di inserimento commessa a: @(Model.DestinatariCommessa)?">Salva e invia richiesta commessa</button>
+    </section>
+</form>
+
+@if (!nuova)
+{
+    <section class="riquadro" style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center">
+        <span class="sottotesto">Cambia stato:</span>
+        @foreach (var s in new[] { StatoRichiestaAnalisiEsterna.CommessaInserita, StatoRichiestaAnalisiEsterna.Annullata, StatoRichiestaAnalisiEsterna.Bozza })
+        {
+            if (s == r.Stato) { continue; }
+            <form method="post" asp-action="CambiaStato" style="display:inline">
+                <input type="hidden" name="id" value="@r.IdRichiestaAnalisiEsterna" />
+                <input type="hidden" name="stato" value="@s" />
+                <button type="submit" class="pulsante pulsante-tenue">@Stato(s)</button>
+            </form>
+        }
+    </section>
+}
+
+@section Script {
+    <script type="module" src="~/js/moduli/richieste-esterne.js" asp-append-version="true"></script>
+}

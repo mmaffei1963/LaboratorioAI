@@ -6,6 +6,7 @@ using LaboratorioAI.Core.Servizi;
 using LaboratorioAI.Dati.LaboratorioAI;
 using LaboratorioAI.Documenti;
 using LaboratorioAI.Web.Autorizzazione;
+using LaboratorioAI.Web.Servizi;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -99,6 +100,23 @@ public class PreventiviController : Controller
     [HttpGet("api/preventivi/controlli")]
     public async Task<IActionResult> Controlli(CancellationToken ct) =>
         Json(await _catalogo.ControlliAttiviAsync(ct));
+
+    /// <summary>02/12/2026: approvazione dei prezzi sotto il minimo (non registrato nel contenitore).</summary>
+    private ApprovazionePrezziMinimi Approvazioni => ActivatorUtilities.CreateInstance<ApprovazionePrezziMinimi>(HttpContext.RequestServices);
+
+    /// <summary>
+    /// 02/12/2026: prezzo minimo di riferimento dei controlli indicati (commesse attive, altrimenti listino), per
+    /// l'avviso a video. Il riferimento (cliente e commessa) solo a chi può approvare.
+    /// </summary>
+    [HttpGet("api/preventivi/minimi")]
+    public async Task<IActionResult> Minimi([FromServices] IRepositoryCommesse commesse, [FromQuery] string? ids, CancellationToken ct)
+    {
+        var elenco = (ids ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(x => int.TryParse(x, out var n) ? n : 0).Where(n => n > 0).Distinct().Take(200).ToList();
+        var minimi = await new ServizioPrezziMinimi(commesse, _catalogo).MinimiAsync(elenco, ct);
+        var puoApprovare = _utente.HaPermesso(Permessi.PreventiviApprova);
+        return Json(minimi.ToDictionary(x => x.Key.ToString(), x => new { prezzo = x.Value.Prezzo, riferimento = puoApprovare ? x.Value.Riferimento : null }));
+    }
 
     /// <summary>27/10/2026: prezzo minimo e massimo di ogni controllo nelle commesse di laboratorio attive.</summary>
     [HttpGet("api/preventivi/prezzi-commesse")]
@@ -286,7 +304,7 @@ public class PreventiviController : Controller
             p.IdClienteArcLab, p.ClienteRagioneSociale, p.ClientePartitaIva, p.ClienteIndirizzo,
             p.ClienteCap, p.ClienteCitta, p.ClienteProvincia, p.ClienteEmail, p.ClienteTelefono, p.ClienteNome,
             p.Oggetto, p.DataOfferta, p.ValiditaGiorni, RinnovoTacito = !p.SenzaRinnovoTacito, p.GiaPagato, p.CondizioniPagamento, p.RevisioneCondizioni,
-            p.TotaleImponibile, p.AliquotaIva, p.RichiedeApprovazione, p.Note, p.RiepilogoPromozionale, p.MostraInsediamenti,
+            p.TotaleImponibile, p.AliquotaIva, p.RichiedeApprovazione, Approvato = ApprovazionePrezziMinimi.Approvato(p), p.Note, p.RiepilogoPromozionale, p.MostraInsediamenti,
             Righe = p.Righe.OrderBy(r => r.Progressivo).Select(ProiettaRiga)
         });
     }
@@ -306,6 +324,7 @@ public class PreventiviController : Controller
 
         var ora = DateTime.UtcNow;
         Preventivo p;
+        var statoPrima = StatoPreventivo.Bozza;
         if (req.IdPreventivo is int id and > 0)
         {
             p = await _ctx.Preventivi.Include(x => x.Righe).ThenInclude(r => r.Metodi)
@@ -313,6 +332,7 @@ public class PreventiviController : Controller
                 ?? throw new InvalidOperationException("Preventivo non trovato.");
             if (p.Stato is StatoPreventivo.Inviato or StatoPreventivo.Accettato)
                 return BadRequest(new { messaggio = "Preventivo già inviato/accettato: non modificabile." });
+            statoPrima = p.Stato;
             foreach (var r in p.Righe) _ctx.RigheMetodoPreventivo.RemoveRange(r.Metodi);
             _ctx.RighePreventivo.RemoveRange(p.Righe);
             p.Righe.Clear();
@@ -407,16 +427,26 @@ public class PreventiviController : Controller
 
         // Prezzi finali, totale e flag approvazione (calcolo server-side, non ci si fida del client).
         _servizio.Ricalcola(p);
+        // 02/12/2026: l'approvazione serve solo se una riga ha il prezzo unitario finale sotto il minimo
+        // (commesse attive, altrimenti listino); lo sconto da solo non la chiede più.
+        await Approvazioni.AggiornaAsync(p, ct);
+        var approvato = ApprovazionePrezziMinimi.Approvato(p);
 
         // Stato richiesto (senza mai superare l'approvazione se serve e non è stata concessa).
         if (req.Stato is int s && Enum.IsDefined(typeof(StatoPreventivo), s))
         {
             var richiesto = (StatoPreventivo)s;
-            if (p.RichiedeApprovazione && richiesto is StatoPreventivo.Inviato or StatoPreventivo.Accettato
-                && p.Stato is not StatoPreventivo.Approvato)
+            if (!approvato && richiesto is StatoPreventivo.Approvato or StatoPreventivo.Inviato or StatoPreventivo.Accettato)
                 richiesto = StatoPreventivo.DaApprovare;
+            if (!p.RichiedeApprovazione && richiesto is StatoPreventivo.DaApprovare)
+                richiesto = StatoPreventivo.Bozza;
+            // Un preventivo approvato resta approvato a ogni salvataggio, finché le righe sotto il minimo non cambiano.
+            if (approvato && p.RichiedeApprovazione && statoPrima == StatoPreventivo.Approvato && richiesto is StatoPreventivo.Bozza)
+                richiesto = StatoPreventivo.Approvato;
             p.Stato = richiesto;
         }
+        if (p.Stato == StatoPreventivo.Approvato && !approvato)
+            p.Stato = StatoPreventivo.Bozza;   // cambiato dopo l'approvazione: va richiesta di nuovo
 
         // Numerazione progressiva per anno alla prima assegnazione.
         if (p.Numero is null)
@@ -428,12 +458,15 @@ public class PreventiviController : Controller
         }
 
         await _ctx.SaveChangesAsync(ct);
+        if (p.Stato == StatoPreventivo.DaApprovare && statoPrima != StatoPreventivo.DaApprovare)
+            await Approvazioni.AvvisaApprovatoriAsync(p, _utente.NomeCompleto ?? "Un collega", ct);
         await _audit.RegistraAsync(
             AreaFunzionale.Preventivi, "preventivo.salvato", EsitoOperazione.Successo,
             tipoEntita: "Preventivo", idEntita: p.IdPreventivo.ToString(),
             dettaglio: new { p.Numero, p.Anno, p.ClienteRagioneSociale, Righe = p.Righe.Count, p.TotaleImponibile, Stato = p.Stato.ToString(), p.IdPreventivoOrigine }, ct: ct);
 
-        return Json(new { p.IdPreventivo, p.Numero, p.Anno, Stato = (int)p.Stato, StatoTesto = p.Stato.ToString(), p.TotaleImponibile, p.RichiedeApprovazione });
+        return Json(new { p.IdPreventivo, p.Numero, p.Anno, Stato = (int)p.Stato, StatoTesto = p.Stato.ToString(), p.TotaleImponibile, p.RichiedeApprovazione,
+            Approvato = approvato });
     }
 
     /// <summary>Genera l'offerta in Word (RTF) o PDF a partire dal preventivo salvato.</summary>
@@ -444,6 +477,10 @@ public class PreventiviController : Controller
             .Include(x => x.Righe).ThenInclude(r => r.Metodi)
             .FirstOrDefaultAsync(x => x.IdPreventivo == id, ct);
         if (p is null) return NotFound();
+        // 02/12/2026: con prezzi sotto il minimo l'offerta si scarica solo dopo l'approvazione (chi approva la vede sempre).
+        if (!ApprovazionePrezziMinimi.Approvato(p) && !_utente.HaPermesso(Permessi.PreventiviApprova))
+            return Content("L'offerta ha prezzi sotto il minimo praticato: si può scaricare dopo l'approvazione di Mirko Maffei o Davide Bertozzi. " +
+                "Salva il preventivo con «Richiedi approvazione».", "text/plain; charset=utf-8");
 
         var pdf = string.Equals(formato, "pdf", StringComparison.OrdinalIgnoreCase);
         byte[] contenuto;
@@ -475,9 +512,10 @@ public class PreventiviController : Controller
     [RichiedePermesso(Permessi.PreventiviApprova)]
     public async Task<IActionResult> Approva(int id, CancellationToken ct)
     {
-        var p = await _ctx.Preventivi.FirstOrDefaultAsync(x => x.IdPreventivo == id, ct);
+        var p = await _ctx.Preventivi.Include(x => x.Righe).FirstOrDefaultAsync(x => x.IdPreventivo == id, ct);
         if (p is null) return NotFound();
         p.Stato = StatoPreventivo.Approvato;
+        p.ImprontaApprovazione = ApprovazionePrezziMinimi.Impronta(p);   // 02/12/2026: vale per queste righe e questi prezzi
         p.IdUtenteApprovatore = _utente.IdUtente;
         p.DataApprovazione = DateTime.UtcNow;
         p.DataUltimaModifica = DateTime.UtcNow;
@@ -486,7 +524,7 @@ public class PreventiviController : Controller
             AreaFunzionale.Preventivi, "preventivo.approvato", EsitoOperazione.Successo,
             tipoEntita: "Preventivo", idEntita: id.ToString(),
             dettaglio: new { p.Numero, p.Anno }, ct: ct);
-        return Json(new { Stato = (int)p.Stato, StatoTesto = p.Stato.ToString() });
+        return Json(new { Stato = (int)p.Stato, StatoTesto = p.Stato.ToString(), Approvato = true });
     }
 
     [HttpPost("api/preventivi/{id:int}/elimina")]

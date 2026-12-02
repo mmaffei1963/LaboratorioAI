@@ -9,6 +9,7 @@ using LaboratorioAI.Dati.Consulenza;
 using LaboratorioAI.Dati.LaboratorioAI;
 using LaboratorioAI.Documenti;
 using LaboratorioAI.Web.Autorizzazione;
+using LaboratorioAI.Web.Servizi;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -282,8 +283,11 @@ public class PreventiviConsulenzaController : Controller
             foreach (var r in p.Righe.Where(r => r.Progressivo > progressivoPrima)) r.Blocco = ultimo;
         }
         ServizioPreventiviConsulenza.Ricalcola(p);
+        await Approvazioni.AggiornaAsync(p, ct);   // 02/12/2026: analisi a pagamento sotto il prezzo minimo
         p.DataUltimaModifica = DateTime.UtcNow;
         await _db.SaveChangesAsync(ct);
+        if (p.RichiedeApprovazione && !ApprovazionePrezziMinimi.Approvato(p) && !ApprovazionePrezziMinimi.InAttesa(p))
+            messaggio = (messaggio ?? "Salvato.") + " Alcune analisi hanno un prezzo sotto il minimo praticato: prima di inviare il contratto serve l'approvazione (vedi «Analisi di laboratorio»).";
         TempData["Messaggio"] = messaggio ?? "Salvato.";
         return Redirect(Url.Action(nameof(Modifica), new { id })! + ancora);
     }
@@ -473,6 +477,17 @@ public class PreventiviConsulenzaController : Controller
         var p = await CaricaAsync(id, false, ct);
         if (p is null) return NotFound();
         var prima = p.Stato;
+        // 02/12/2026: con analisi sotto il prezzo minimo non si invia né si accetta senza approvazione.
+        if (stato is StatoPreventivoConsulenza.Inviato or StatoPreventivoConsulenza.Accettato)
+        {
+            await Approvazioni.AggiornaAsync(p, ct);
+            if (!ApprovazionePrezziMinimi.Approvato(p))
+            {
+                await _db.SaveChangesAsync(ct);
+                TempData["Messaggio"] = "Alcune analisi hanno un prezzo sotto il minimo praticato: serve prima l'approvazione di Mirko Maffei o Davide Bertozzi.";
+                return Redirect(Url.Action(nameof(Modifica), new { id })! + "#analisi");
+            }
+        }
         if (stato == StatoPreventivoConsulenza.Accettato)
         {
             if (p.Righe.All(r => r.Informativa))
@@ -494,10 +509,63 @@ public class PreventiviConsulenzaController : Controller
         return Redirect(Url.Action(nameof(Modifica), new { id })! + (stato == StatoPreventivoConsulenza.Accettato ? "#commessa" : ""));
     }
 
+    // ── Approvazione dei prezzi sotto il minimo (02/12/2026) ─────────
+
+    private ApprovazionePrezziMinimi Approvazioni => ActivatorUtilities.CreateInstance<ApprovazionePrezziMinimi>(HttpContext.RequestServices);
+
+    /// <summary>Con analisi sotto il minimo il contratto si scarica solo dopo l'approvazione (chi approva lo vede sempre).</summary>
+    private IActionResult? BloccoApprovazione(PreventivoConsulenza p)
+    {
+        if (ApprovazionePrezziMinimi.Approvato(p) || _utente.HaPermesso(Permessi.PreventiviApprova)) return null;
+        TempData["Messaggio"] = "Il contratto ha analisi con prezzo sotto il minimo praticato: si scarica dopo l'approvazione di Mirko Maffei o Davide Bertozzi.";
+        return Redirect(Url.Action(nameof(Modifica), new { id = p.IdPreventivoConsulenza })! + "#analisi");
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> RichiediApprovazione(int id, CancellationToken ct)
+    {
+        var p = await CaricaAsync(id, false, ct);
+        if (p is null) return NotFound();
+        await Approvazioni.AggiornaAsync(p, ct);
+        if (!p.RichiedeApprovazione || ApprovazionePrezziMinimi.Approvato(p))
+        {
+            await _db.SaveChangesAsync(ct);
+            TempData["Messaggio"] = "Nessuna approvazione da chiedere: i prezzi delle analisi non sono sotto il minimo, o sono già approvati.";
+            return Redirect(Url.Action(nameof(Modifica), new { id })! + "#analisi");
+        }
+        p.ImprontaRichiestaApprovazione = ApprovazionePrezziMinimi.Impronta(p);
+        p.DataRichiestaApprovazione = DateTime.UtcNow;
+        await _db.SaveChangesAsync(ct);
+        await Approvazioni.AvvisaApprovatoriAsync(p, _utente.NomeCompleto ?? "Un collega", ct);
+        await _audit.RegistraAsync(AreaFunzionale.Consulenze, "preventivoconsulenza.approvazione.richiesta", EsitoOperazione.Successo,
+            "PreventivoConsulenza", id.ToString(), new { p.Anno, p.Numero }, ct);
+        TempData["Messaggio"] = "Richiesta di approvazione inviata a Mirko Maffei e Davide Bertozzi.";
+        return Redirect(Url.Action(nameof(Modifica), new { id })! + "#analisi");
+    }
+
+    [HttpPost]
+    [RichiedePermesso(Permessi.PreventiviApprova)]
+    public async Task<IActionResult> Approva(int id, CancellationToken ct)
+    {
+        var p = await CaricaAsync(id, false, ct);
+        if (p is null) return NotFound();
+        await Approvazioni.AggiornaAsync(p, ct);
+        p.ImprontaApprovazione = ApprovazionePrezziMinimi.Impronta(p);
+        p.IdUtenteApprovatore = _utente.IdUtente;
+        p.NomeApprovatore = _utente.NomeCompleto is { } n && n.Length > 100 ? n[..100] : _utente.NomeCompleto;
+        p.DataApprovazione = DateTime.UtcNow;
+        await _db.SaveChangesAsync(ct);
+        await _audit.RegistraAsync(AreaFunzionale.Consulenze, "preventivoconsulenza.approvato", EsitoOperazione.Successo,
+            "PreventivoConsulenza", id.ToString(), new { p.Anno, p.Numero }, ct);
+        TempData["Messaggio"] = "Prezzi approvati.";
+        return Redirect(Url.Action(nameof(Modifica), new { id })! + "#analisi");
+    }
+
     public async Task<IActionResult> Documento(int id, CancellationToken ct)
     {
         var p = await CaricaAsync(id, true, ct);
         if (p is null) return NotFound();
+        if (BloccoApprovazione(p) is { } blocco) return blocco;
         var modello = Path.Combine(_ambiente.WebRootPath, ModelloCartaIntestata);
         if (!System.IO.File.Exists(modello)) return NotFound("Modello di carta intestata non trovato: " + ModelloCartaIntestata);
         var contenuto = ContrattoConsulenzaDocx.Genera(p, modello);
@@ -511,6 +579,7 @@ public class PreventiviConsulenzaController : Controller
     {
         var p = await CaricaAsync(id, true, ct);
         if (p is null) return NotFound();
+        if (BloccoApprovazione(p) is { } blocco) return blocco;
         var modello = Path.Combine(_ambiente.WebRootPath, ModelloCartaIntestata);
         if (!System.IO.File.Exists(modello)) return NotFound("Modello di carta intestata non trovato: " + ModelloCartaIntestata);
         var contenuto = ContrattoConsulenzaDocx.GeneraPdf(p, modello, _ambiente.WebRootPath);

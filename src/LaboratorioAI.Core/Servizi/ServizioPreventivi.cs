@@ -9,8 +9,8 @@ namespace LaboratorioAI.Core.Servizi;
 /// Legge da ArcLab in sola lettura (controlli, metodi, prezzi di commessa) e produce righe di
 /// preventivo con snapshot dei dati, così l'offerta resta stabile nel tempo. Il prezzo base
 /// segue la cascata: prezzo di commessa del cliente se esiste, altrimenti somma dei
-/// CostoMetodoEuro dei metodi del controllo. Lo sconto è una percentuale sul prezzo base e,
-/// se presente su una qualunque riga, accende la richiesta di approvazione.
+/// CostoMetodoEuro dei metodi del controllo. Lo sconto è una percentuale sul prezzo base
+/// (dal 02/12/2026 l'approvazione dipende dai prezzi sotto il minimo, vedi ApprovazionePrezziMinimi).
 /// </summary>
 public interface IServizioPreventivi
 {
@@ -35,7 +35,7 @@ public interface IServizioPreventivi
     /// </summary>
     Task<IReadOnlyList<VoceMetodo>> CercaMetodiNostriAsync(string filtro, CancellationToken ct = default);
 
-    /// <summary>Ricalcola i prezzi finali di riga, il totale imponibile e il flag di approvazione.</summary>
+    /// <summary>Ricalcola i prezzi finali di riga e il totale imponibile.</summary>
     void Ricalcola(Preventivo preventivo);
 }
 
@@ -161,7 +161,7 @@ public class ServizioPreventivi : IServizioPreventivi
             r.PrezzoFinale = PrezzoFinale(r);
 
         preventivo.TotaleImponibile = preventivo.Righe.Sum(r => r.PrezzoFinale);
-        preventivo.RichiedeApprovazione = preventivo.Righe.Any(r => r.ScontoPercentuale > 0m);
+        // 02/12/2026: il flag di approvazione lo calcola ApprovazionePrezziMinimi (prezzi sotto il minimo), non più lo sconto.
     }
 
     /// <summary>Prezzo finale di riga = base * quantità * (1 - sconto%/100), arrotondato al centesimo.</summary>

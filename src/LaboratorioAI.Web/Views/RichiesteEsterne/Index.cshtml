@@ -1,0 +1,57 @@
+@using LaboratorioAI.Core.Entita
+@model LaboratorioAI.Web.Controllers.ModelloElencoRichiesteEsterne
+@{
+    string Stato(StatoRichiestaAnalisiEsterna s) => s switch
+    {
+        StatoRichiestaAnalisiEsterna.Bozza => "bozza",
+        StatoRichiestaAnalisiEsterna.Inviata => "inviata al laboratorio",
+        StatoRichiestaAnalisiEsterna.CommessaInserita => "commessa inserita",
+        _ => "annullata"
+    };
+}
+
+<div class="barra-strumenti">
+    <div>
+        <h1>Richieste a laboratori esterni</h1>
+        <p class="sottotitolo">Analisi nuove da affidare a un laboratorio esterno (es. CSA) quando la «richiesta analisi lab ext» di ArcLab non si può usare: richiesta per il laboratorio e richiesta di inserimento commessa per Bertozzi.</p>
+    </div>
+    <div><a class="pulsante" href="@Url.Action("Modifica", "RichiesteEsterne")">Nuova richiesta</a></div>
+</div>
+
+@if (TempData["Messaggio"] is string msg) { <section class="riquadro"><strong>@msg</strong></section> }
+
+<section class="riquadro">
+    <label class="sottotesto" style="display:block;margin:0 0 0.4rem">Cerca
+        <input type="search" id="filtro-richieste" placeholder="laboratorio, cliente, campione, numero" autocomplete="off" style="max-width:24rem" />
+    </label>
+    @if (Model.Richieste.Count == 0)
+    {
+        <p class="sottotesto">Nessuna richiesta.</p>
+    }
+    else
+    {
+        <div class="tabella-scorrevole">
+            <table class="tabella" id="tabella-richieste">
+                <thead><tr><th>N.</th><th>Data</th><th>Laboratorio</th><th>Cliente</th><th>Campioni</th><th>Stato</th><th>Da</th></tr></thead>
+                <tbody>
+                @foreach (var r in Model.Richieste)
+                {
+                    <tr>
+                        <td><a href="@Url.Action("Modifica", "RichiesteEsterne", new { id = r.IdRichiestaAnalisiEsterna })">@r.NumeroCompleto</a></td>
+                        <td>@r.DataRichiesta.ToString("dd/MM/yyyy")</td>
+                        <td>@r.NomeLaboratorio</td>
+                        <td>@r.Cliente</td>
+                        <td>@string.Join(", ", r.Campioni.OrderBy(c => c.Ordine).Select(c => c.Protocollo ?? c.Denominazione))</td>
+                        <td>@Stato(r.Stato)@(r.DataInvioCommessa is not null && r.Stato != StatoRichiestaAnalisiEsterna.CommessaInserita ? " · commessa richiesta" : "")</td>
+                        <td>@r.NomeUtente</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@section Script {
+    <script type="module" src="~/js/moduli/richieste-esterne.js" asp-append-version="true"></script>
+}

@@ -373,6 +373,12 @@ function renderRighe() {
             });
             inBase.parentElement.appendChild(d);
         }
+        // 02/12/2026: avviso «sotto il prezzo minimo» (lo aggiorna aggiornaMinimi()).
+        if (r.tipo !== TIPO.ACCESSORIO) {
+            const dm = document.createElement('div');
+            dm.className = 'sottotesto r-minimo';
+            inBase.parentElement.appendChild(dm);
+        }
         const inSconto = tr.querySelector('.r-sconto'); inSconto.value = r.scontoPercentuale ?? 0;
         const inQta = tr.querySelector('.r-qta'); inQta.value = r.quantita ?? 1;
         tr.querySelector('.r-tot').textContent = eur(totaleRiga(r));
@@ -398,6 +404,7 @@ function renderRighe() {
 
         tb.appendChild(tr);
     });
+    caricaMinimi();
     ricalcola();
 }
 
@@ -456,10 +463,67 @@ function ricalcola() {
     $('tot-imponibile').textContent = eur(imponibile);
     $('tot-iva').textContent = eur(iva);
     $('tot-totale').textContent = eur(round2(imponibile + iva));
-    const serveApprovazione = stato.righe.some(r => (r.scontoPercentuale || 0) > 0);
-    $('avviso-approvazione').textContent = serveApprovazione
-        ? '⚑ Il preventivo applica uno sconto: prima dell\'invio serve l\'approvazione.' : '';
-    $('btn-approvazione').classList.toggle('nascosto', !serveApprovazione);
+    aggiornaMinimi();
+}
+
+// ═══════════════════════════════ Prezzi minimi (02/12/2026) ═══════════════════════════════
+// Il prezzo unitario finale (sconto compreso) di un controllo non deve scendere sotto il minimo praticato nelle
+// commesse attive (o il listino del controllo se non è in nessuna commessa): altrimenti serve l'approvazione di
+// Mirko Maffei o Davide Bertozzi. Le voci accessorie sono libere. Il server ricontrolla tutto al salvataggio.
+const minimiCache = {};
+const idsRiga = r => r.idControlliOrigine
+    ? String(r.idControlliOrigine).split('-').map(x => +x).filter(x => x > 0)
+    : (r.idControlloArcLab ? [r.idControlloArcLab] : []);
+
+async function caricaMinimi() {
+    const mancanti = [...new Set(stato.righe.filter(r => r.tipo !== TIPO.ACCESSORIO).flatMap(idsRiga))]
+        .filter(id => !(id in minimiCache));
+    if (mancanti.length) {
+        try {
+            const m = await api('/api/preventivi/minimi?ids=' + mancanti.join(','));
+            for (const id of mancanti) minimiCache[id] = m[id] ?? null;
+        } catch (e) { console.error(e); }
+    }
+    aggiornaMinimi();
+}
+
+function minimoRiga(r) {
+    if (r.tipo === TIPO.ACCESSORIO) return null;
+    const ids = idsRiga(r);
+    if (ids.length) {
+        if (ids.some(id => !minimiCache[id])) return null;
+        return { prezzo: round2(ids.reduce((s, id) => s + minimiCache[id].prezzo, 0)),
+                 riferimento: ids.map(id => minimiCache[id].riferimento).filter(x => x).join('; ') };
+    }
+    const somma = round2((r.metodi || []).reduce((s, m) => s + (m.costoMetodoEuro || 0), 0));
+    return somma > 0 ? { prezzo: somma, riferimento: 'somma dei costi dei metodi' } : null;
+}
+
+function aggiornaMinimi() {
+    const righeTabella = $('tabella-righe').querySelectorAll('tbody tr.riga');
+    let sotto = 0;
+    righeTabella.forEach(tr => {
+        const r = stato.righe[+tr.dataset.indice];
+        const box = tr.querySelector('.r-minimo');
+        if (!r || !box) return;
+        const m = minimoRiga(r);
+        const unitario = round2(totaleRiga(r) / Math.max(1, r.quantita || 1));
+        const sottoMinimo = !!m && unitario < m.prezzo - 0.005;
+        if (sottoMinimo) sotto++;
+        box.textContent = sottoMinimo ? `⚑ sotto il minimo (${eur(m.prezzo)} €)` : '';
+        box.title = sottoMinimo && m.riferimento ? 'Minimo: ' + m.riferimento : '';
+        box.style.color = sottoMinimo ? '#B42318' : '';
+    });
+    const serve = sotto > 0;
+    let avviso = '';
+    if (serve && stato.statoPrev === STATO.APPROVATO)
+        avviso = '✔ Prezzi sotto il minimo approvati. Se cambi prezzi o righe, al salvataggio l\'approvazione va richiesta di nuovo.';
+    else if (serve && stato.statoPrev === STATO.DA_APPROVARE)
+        avviso = '⏳ In attesa dell\'approvazione di Mirko Maffei o Davide Bertozzi.';
+    else if (serve)
+        avviso = `⚑ ${sotto === 1 ? 'Una riga ha' : sotto + ' righe hanno'} un prezzo sotto il minimo praticato: prima di scaricare l'offerta serve l'approvazione di Mirko Maffei o Davide Bertozzi («Richiedi approvazione»).`;
+    $('avviso-approvazione').textContent = avviso;
+    $('btn-approvazione').classList.toggle('nascosto', !serve || stato.statoPrev === STATO.DA_APPROVARE || stato.statoPrev === STATO.APPROVATO);
 }
 
 // ═══════════════════════════════ Controllo libero (subappalto) ═══════════════════════════════
@@ -822,6 +886,7 @@ async function salva(statoRichiesto) {
         $('form-stato').textContent = r.statoTesto;
         $('form-titolo').textContent = 'Preventivo ' + (r.numero ? `${r.anno}/${String(r.numero).padStart(3, '0')}` : 'bozza');
         aggiornaBottoniStato();
+        aggiornaMinimi();
         await caricaRegistro();
     } catch (e) { alert(e.message); }
 }
@@ -831,7 +896,7 @@ async function approva() {
     try {
         const r = await postJson(`/api/preventivi/${stato.id}/approva`, {});
         stato.statoPrev = r.stato; $('form-stato').textContent = r.statoTesto;
-        aggiornaBottoniStato(); await caricaRegistro();
+        aggiornaBottoniStato(); aggiornaMinimi(); await caricaRegistro();
     } catch (e) { alert(e.message); }
 }
 

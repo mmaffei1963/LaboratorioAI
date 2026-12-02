@@ -82,6 +82,34 @@ public class RepositoryLaboratoriEsterni : IRepositoryLaboratoriEsterni
         ORDER BY x.DataAnalisi, x.NumeroCampione, x.Prova
         """;
 
+    public async Task<IReadOnlyList<CampioneDelLotto>> CampioniDelLottoAsync(string codLotto, CancellationToken ct = default)
+    {
+        // 02/12/2026: CodLotto è testo in ArcLab; il cliente si prende dalla commessa o, se manca, dal contatto.
+        const string sql = """
+            SELECT ca.IdCampione,
+                   CAST(lo.CodLotto AS varchar(20)) + '/' + RIGHT('0' + CAST(ca.CodCampione AS varchar(10)), 2) AS NumeroCampione,
+                   CAST(ca.DenomCampione AS nvarchar(500)) AS DenominazioneCampione,
+                   CAST(mx.Matrice AS nvarchar(200)) AS Matrice,
+                   lo.DataRic AS DataRicezione,
+                   CAST(cl.IDCliente AS int) AS IdCliente,
+                   LTRIM(RTRIM(CAST(cl.RagioneSociale AS nvarchar(255)))) AS RagioneSociale,
+                   LTRIM(RTRIM(CAST(i.NomeInsed AS nvarchar(255)))) AS NomeInsediamento,
+                   LTRIM(RTRIM(CONCAT(CAST(i.IndirizzoInsed AS nvarchar(300)), ' - ', CAST(i.[CittàInsed] AS nvarchar(200))))) AS IndirizzoInsediamento
+            FROM Lotto lo
+            INNER JOIN Campione ca        ON ca.IdLotto = lo.IdLotto
+            LEFT JOIN commessa cm         ON cm.IdCommessa = lo.IdCommessa
+            LEFT JOIN ContattoCliente cc  ON cc.IDContatto = cm.IDContatto
+            LEFT JOIN Insediamento i      ON i.IDInsediamento = COALESCE(cm.IDInsediamento, cc.IDInsediamento)
+            LEFT JOIN Clienti cl          ON cl.IDCliente = i.IDCliente
+            LEFT JOIN matrice mx          ON mx.IdMatrice = ca.IdMatrice
+            WHERE CAST(lo.CodLotto AS varchar(20)) = @CodLotto
+            ORDER BY ca.CodCampione
+            """;
+        using var cn = await _fabbrica.ApriAsync(ct);
+        return (await cn.QueryAsync<CampioneDelLotto>(new CommandDefinition(sql, new { CodLotto = codLotto.Trim() },
+            commandTimeout: 60, cancellationToken: ct))).ToList();
+    }
+
     public async Task<IReadOnlyList<ProvaDaInviare>> ProveDaInviareAsync(int idLabEsterno, DateTime dal, DateTime al, CancellationToken ct = default)
     {
         using var cn = await _fabbrica.ApriAsync(ct);

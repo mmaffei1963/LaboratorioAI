@@ -126,6 +126,11 @@ public class Preventivo
     public bool RichiedeApprovazione { get; set; }
     public int? IdUtenteApprovatore { get; set; }
     public DateTime? DataApprovazione { get; set; }
+    /// <summary>
+    /// 02/12/2026: impronta delle righe sotto il prezzo minimo al momento dell'approvazione. Se dopo l'approvazione
+    /// cambiano (prezzi o righe sotto il minimo), l'approvazione non vale più.
+    /// </summary>
+    public string? ImprontaApprovazione { get; set; }
 
     public string? Note { get; set; }
 
@@ -193,6 +198,12 @@ public class RigaPreventivo
     public int Quantita { get; set; } = 1;
     /// <summary>Prezzo finale di riga = PrezzoBase * Quantita * (1 - ScontoPercentuale/100).</summary>
     public decimal PrezzoFinale { get; set; }
+    /// <summary>02/12/2026: prezzo minimo di riferimento per unità (minimo delle commesse attive o listino del controllo).</summary>
+    public decimal? PrezzoMinimo { get; set; }
+    /// <summary>02/12/2026: vero se il prezzo unitario finale è sotto il minimo: serve l'approvazione.</summary>
+    public bool SottoMinimo { get; set; }
+    /// <summary>02/12/2026: da dove viene il minimo (cliente e commessa, oppure «listino»), per chi approva.</summary>
+    public string? RiferimentoMinimo { get; set; }
 
     public string? Note { get; set; }
 

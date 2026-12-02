@@ -25,7 +25,8 @@ public sealed record ModelloRegistro(Lavoratore? Lavoratore, IReadOnlyList<VoceR
 public sealed record ModelloElencoLavoratori(IReadOnlyList<Lavoratore> Lavoratori);
 
 public sealed record ModelloProspetto(int Anno, int Mese, IReadOnlyList<RigaProspetto> Righe, IReadOnlyList<SedeAziendale> Sedi,
-    int? IdSede, int? IdMio, DateOnly Precedente, DateOnly Successivo, bool PuoGestire);
+    int? IdSede, int? IdMio, DateOnly Precedente, DateOnly Successivo, bool PuoGestire,
+    IReadOnlyList<RigaCalendario>? Calendario = null);
 
 public sealed record ModelloFerie(int Anno, DatiFerie Dati, IReadOnlyList<SedeAziendale> Sedi, int? IdSede, int? IdMio);
 
@@ -348,8 +349,12 @@ public class PresenzeController : Controller
         var sedi = await _servizio.SediAsync(ct);
         var mio = await MioAsync(ct);
         var dal = new DateOnly(a, m, 1);
+        // 02/12/2026: festività e chiusure del mese anche nell'intestazione (si vedono pure senza lavoratori):
+        // quelle generali e, se è scelta una sede, quelle della sede.
+        var calendario = (await _servizio.CalendarioAnnoAsync(a, ct))
+            .Where(c => c.Giorno.Month == m && (c.IdSede == null || (sede is int sc && c.IdSede == sc))).ToList();
         ViewData["Titolo"] = "Prospetto mensile";
-        return View(new ModelloProspetto(a, m, righe, sedi, sede, mio?.IdLavoratore, dal.AddDays(-1), dal.AddMonths(1), PuoGestire));
+        return View(new ModelloProspetto(a, m, righe, sedi, sede, mio?.IdLavoratore, dal.AddDays(-1), dal.AddMonths(1), PuoGestire, calendario));
     }
 
     public async Task<IActionResult> EsportaProspetto(int anno, int mese, int? sede, CancellationToken ct)

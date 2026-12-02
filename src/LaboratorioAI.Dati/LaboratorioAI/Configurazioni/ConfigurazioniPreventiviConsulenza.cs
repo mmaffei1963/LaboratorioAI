@@ -85,6 +85,9 @@ public class ConfigurazionePreventivoConsulenza : IEntityTypeConfiguration<Preve
     public void Configure(EntityTypeBuilder<PreventivoConsulenza> e)
     {
         e.ToTable("PreventiviConsulenza", "cons");
+        e.Property(x => x.ImprontaRichiestaApprovazione).HasMaxLength(64);   // 02/12/2026
+        e.Property(x => x.ImprontaApprovazione).HasMaxLength(64);
+        e.Property(x => x.NomeApprovatore).HasMaxLength(100);
         e.HasKey(x => x.IdPreventivoConsulenza);
         e.Ignore(x => x.NumeroCompleto);
         e.Property(x => x.Stato).HasConversion<int>();
@@ -153,6 +156,8 @@ public class ConfigurazioneAnalisiPreventivoConsulenza : IEntityTypeConfiguratio
         e.Property(x => x.PrezzoBase).HasPrecision(12, 2);
         e.Property(x => x.Prezzo).HasPrecision(12, 2);
         e.Property(x => x.Note).HasMaxLength(500);
+        e.Property(x => x.PrezzoMinimo).HasPrecision(12, 2);   // 02/12/2026
+        e.Property(x => x.RiferimentoMinimo).HasMaxLength(300);
         e.HasMany(x => x.Metodi).WithOne().HasForeignKey(m => m.IdAnalisiPreventivoConsulenza).OnDelete(DeleteBehavior.Cascade);
     }
 }

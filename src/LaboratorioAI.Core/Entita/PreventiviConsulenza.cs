@@ -193,6 +193,18 @@ public class PreventivoConsulenza
     public int? Numero { get; set; }
     public StatoPreventivoConsulenza Stato { get; set; } = StatoPreventivoConsulenza.Bozza;
 
+    // 02/12/2026: approvazione dei prezzi sotto il minimo (analisi a pagamento).
+    /// <summary>Vero se almeno un'analisi a pagamento è sotto il prezzo minimo.</summary>
+    public bool RichiedeApprovazione { get; set; }
+    /// <summary>Impronta delle analisi sotto il minimo quando è stata chiesta l'approvazione (null = non chiesta).</summary>
+    public string? ImprontaRichiestaApprovazione { get; set; }
+    public DateTime? DataRichiestaApprovazione { get; set; }
+    /// <summary>Impronta approvata: l'approvazione vale finché coincide con quella attuale.</summary>
+    public string? ImprontaApprovazione { get; set; }
+    public int? IdUtenteApprovatore { get; set; }
+    public string? NomeApprovatore { get; set; }
+    public DateTime? DataApprovazione { get; set; }
+
     // Cliente
     public int? IdClienteArcLab { get; set; }
     public string? CodiceClienteAzw { get; set; }
@@ -336,6 +348,11 @@ public class AnalisiPreventivoConsulenza
     /// <summary>Prezzo applicato per analisi (IVA esclusa). Per le analisi comprese nel canone non si stampa.</summary>
     public decimal Prezzo { get; set; }
     public string? Note { get; set; }
+    /// <summary>02/12/2026: prezzo minimo di riferimento per analisi (solo per le analisi a pagamento).</summary>
+    public decimal? PrezzoMinimo { get; set; }
+    /// <summary>02/12/2026: vero se il prezzo è sotto il minimo: serve l'approvazione.</summary>
+    public bool SottoMinimo { get; set; }
+    public string? RiferimentoMinimo { get; set; }
     public List<MetodoAnalisiConsulenza> Metodi { get; set; } = new();
 
     public IReadOnlyList<int> IdControlli() => AnalisiConsulenza.IdControlli(IdControlloArcLab, IdControlliOrigine);

@@ -77,6 +77,8 @@ public static class MenuApplicazione
             new("Preventivi consulenza", "/PreventiviConsulenza", Permessi.PreventiviConsulenza, "Contratti di consulenza e formazione (serie C) dalle attività di ArcLab o dai pacchetti di settore."),
             new("Condizioni e firme", "/Condizioni", Permessi.CondizioniFirmatari, "Revisioni delle Condizioni Generali, Firmatari dei clienti e richieste di approvazione, con registro delle evidenze."),
             new("Proposta controlli", "/Controlli", Permessi.ControlliProponi, "Proposta e approvazione di nuovi controlli con import supervisionato."),
+            // 02/12/2026 (richiesta di Ludo): analisi nuove da affidare a un laboratorio esterno + richiesta commessa.
+            new("Richieste a laboratori esterni", "/RichiesteEsterne", Permessi.PreventiviGestione, "Richiesta di analisi nuove a un laboratorio esterno (es. CSA) e richiesta di inserimento commessa per Bertozzi."),
             new("Le mie provvigioni", "/MieProvvigioni", Permessi.ProvvigioniProprie, "Il proprio lavoro: clienti, incassi, provvigioni e obiettivi."),
         }),
         new("Consulenza", "Consulenza", "Preventivi e rapportini", Icone.Clip, new List<VoceMenu>
