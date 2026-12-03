@@ -1564,3 +1564,6 @@ Principio: nei documenti per il cliente nessun impegno non richiesto da legge, n
 - Previsione di fine anno (anno in corso) con due metodi: stagionale (RSPP e voci della base laboratorio dei mesi che mancano come gli stessi mesi dell'anno prima) e lineare (media dei mesi fatti). Percepito dei mesi che mancano = percepito totale dell'anno prima / 12 al mese. Rata mensile per chiudere in pari.
 - Consuntivo per area: la rettifica «compensi soci ancora da pagare» si può fare anche su un periodo dal 1° gennaio alla fine di un mese (prima solo anno intero), confrontata con lo stesso periodo dell'anno prima.
 - Nessuna migrazione.
+
+## 03/12/2026 — Compensi soci mese per mese: riporto dall'anno prima a parte
+- Nella situazione a fine mese la prima riga mostra il riporto dall'anno prima (differenza dell'anno prima o recupero scritto a mano); nei mesi il maturato è quello dell'anno, senza riporto. Il saldo comprende il riporto. Stessa impostazione nella previsione di fine anno (colonna «Riporto»).
