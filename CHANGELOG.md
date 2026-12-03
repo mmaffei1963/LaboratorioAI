@@ -1558,3 +1558,9 @@ Principio: nei documenti per il cliente nessun impegno non richiesto da legge, n
 - Due PDF su carta intestata: richiesta di esecuzione analisi per il laboratorio (scaricabile o inviata per e-mail ai contatti del laboratorio, copia e risposte a refertazione@) e richiesta di inserimento commessa (inviata agli indirizzi di Impostazioni documenti «RichiesteEsterne.EmailCommessa», predefinito dbertozzi@).
 - Elenco con stato (bozza, inviata, commessa inserita, annullata), duplica.
 - Migrazione RichiesteAnalisiEsterne: accettazione.RichiesteAnalisiEsterne, ParametriRichiesteAnalisiEsterne, CampioniRichiesteAnalisiEsterne.
+
+## 03/12/2026 — Compensi soci: situazione mese per mese e previsione di fine anno
+- Nuova pagina «Mese per mese e previsione» (Compensi soci, stessa riservatezza del prospetto): maturato, percepito e saldo a fine di ogni mese, progressivi dal 1° gennaio, per socio e in totale. Voci annuali (base, amministratore, responsabile d'area, assicurazione, premio, premi area laboratorio) per dodicesimi; RSPP, base laboratorio, rimborsi, trasferte e percepiti da AZW fino a fine mese; recupero dall'anno prima per intero.
+- Previsione di fine anno (anno in corso) con due metodi: stagionale (RSPP e voci della base laboratorio dei mesi che mancano come gli stessi mesi dell'anno prima) e lineare (media dei mesi fatti). Percepito dei mesi che mancano = percepito totale dell'anno prima / 12 al mese. Rata mensile per chiudere in pari.
+- Consuntivo per area: la rettifica «compensi soci ancora da pagare» si può fare anche su un periodo dal 1° gennaio alla fine di un mese (prima solo anno intero), confrontata con lo stesso periodo dell'anno prima.
+- Nessuna migrazione.

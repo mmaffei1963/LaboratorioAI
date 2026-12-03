@@ -21,6 +21,9 @@ public sealed record ModelloCompensiSoci(int? Anno, IReadOnlyList<int> Anni, Pro
     public IReadOnlyList<AreaAccessori>? Aree { get; init; }
 }
 
+/// <summary>03/12/2026: situazione mese per mese e previsione di fine anno.</summary>
+public sealed record ModelloAndamentoCompensi(int Anno, IReadOnlyList<int> Anni, SituazioneCompensi? Situazione);
+
 public sealed record ModelloGestioneCompensi(int Anno, IReadOnlyList<int> Anni, AnnoCompensi? DatiAnno,
     List<PercentualeVoceLaboratorio> Percentuali, List<CompensoSocioAnno> DatiSoci, List<PremioAreaLaboratorio> Premi,
     List<Socio> Soci, List<CategoriaRimborso> Categorie, Dictionary<string, string?> DescrizioniVoci);
@@ -107,6 +110,19 @@ public class CompensiSociController : Controller
             catch (Exception ex) when (ex is InvalidOperationException or ArgumentException) { aree = null; }
         }
         return View(new ModelloCompensiSoci(a, anni, prospetto, _socio!, PuoGestire, imp, esito) { Aree = aree });
+    }
+
+    /// <summary>
+    /// 03/12/2026: situazione mese per mese (maturato, percepito, saldo a fine mese) e previsione di fine anno con i due
+    /// metodi (stagionale e lineare). Stessa riservatezza del prospetto.
+    /// </summary>
+    public async Task<IActionResult> Andamento(int? anno, CancellationToken ct)
+    {
+        ViewData["Titolo"] = "Compensi soci · andamento";
+        var anni = await _servizio.AnniAsync(ct);
+        var a = anno ?? (anni.Contains(DateTime.Today.Year) ? DateTime.Today.Year : AnnoPredefinito(anni));
+        var s = await _servizio.SituazioneAsync(a, DateTime.Today, ct);
+        return View(new ModelloAndamentoCompensi(a, anni, s));
     }
 
     /// <summary>Registrazioni AZW dietro una cifra (finestra di dettaglio).</summary>

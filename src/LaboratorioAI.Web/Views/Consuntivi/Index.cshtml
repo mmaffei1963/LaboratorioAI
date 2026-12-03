@@ -21,10 +21,10 @@
     var periodo = $"dal {r.Dal:dd/MM/yyyy} al {r.Al:dd/MM/yyyy}";
     var periodoPrec = $"dal {r.DalPrecedente:dd/MM/yyyy} al {r.AlPrecedente:dd/MM/yyyy}";
     var t = r.Totali; var tp = r.TotaliPrecedenti;
-    // 22/10/2026: rettifica con i compensi soci ancora da pagare (solo soci, solo anno intero).
+    // 22/10/2026: rettifica con i compensi soci ancora da pagare (solo soci; dal 1° gennaio alla fine di un mese).
     bool? conRett = Model.RettificaChiesta ? true : null;
     var rett = Model.Rettifica; var rettP = Model.RettificaPrecedente;
-    var annoIntero = LaboratorioAI.Web.Controllers.ConsuntiviController.AnnoIntero(r.Dal, r.Al);
+    var annoIntero = LaboratorioAI.Web.Controllers.ConsuntiviController.PeriodoRettificabile(r.Dal, r.Al);
 }
 @* Consuntivo per area (20/10/2026). Definizione: claude/definizione-consuntivi.md *@
 <style>
@@ -73,7 +73,7 @@
         <label>Al<input type="date" name="al" value="@Iso(r.Al)" required /></label>
         @if (Model.VedeCompensiSoci)
         {
-            <label style="display:inline-flex;gap:.3rem;align-items:center" title="Toglie dall'utile i compensi ancora da pagare ai soci. Solo per un anno intero (1/1–31/12).">
+            <label style="display:inline-flex;gap:.3rem;align-items:center" title="Toglie dall'utile i compensi ancora da pagare ai soci. Periodo dal 1° gennaio alla fine di un mese dello stesso anno (o anno intero).">
                 <input type="checkbox" name="rettifica" value="true" @(Model.RettificaChiesta ? "checked" : "") /> Rettifica compensi soci
             </label>
         }
@@ -85,7 +85,7 @@
     </form>
     @if (Model.RettificaChiesta && annoIntero is null)
     {
-        <p class="avviso" style="margin:.6rem 0 0">La rettifica con i compensi soci si può fare solo su un anno intero (dal 1° gennaio al 31 dicembre): per esempio con il pulsante «Anno @(oggi.Year - 1)».</p>
+        <p class="avviso" style="margin:.6rem 0 0">La rettifica con i compensi soci si fa su un periodo dal 1° gennaio alla fine di un mese dello stesso anno (per esempio dal 01/01 al 31/10), oppure sull'anno intero con il pulsante «Anno @(oggi.Year - 1)». Per un periodo parziale le voci annuali dei compensi contano in proporzione ai mesi.</p>
     }
     <p class="sottotesto" style="margin-bottom:0">
         Dati AZW: ultima registrazione @(Model.UltimaRegistrazione?.ToString("dd/MM/yyyy") ?? "—"),
@@ -149,7 +149,7 @@
             </tr>
             @if (rett is not null)
             {
-                <tr class="sezione"><td colspan="@(aree.Count + 2)">Rettifica: compensi soci ancora da pagare (@rett.Anno)</td></tr>
+                <tr class="sezione"><td colspan="@(aree.Count + 2)">Rettifica: compensi soci ancora da pagare (@rett.Periodo)</td></tr>
                 if (!rett.Presente)
                 {
                     <tr><td colspan="@(aree.Count + 2)" class="sottotesto">L'anno @rett.Anno non è presente nei compensi soci: la rettifica non si può fare.</td></tr>

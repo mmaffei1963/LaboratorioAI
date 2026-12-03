@@ -1,0 +1,179 @@
+@using System.Globalization
+@model LaboratorioAI.Web.Controllers.ModelloAndamentoCompensi
+@{
+    var it = CultureInfo.GetCultureInfo("it-IT");
+    string Euro(decimal v) => v.ToString("N2", it);
+    string Neg(decimal v) => v < 0m ? "neg" : "";
+    var s = Model.Situazione;
+    var nomiMesi = new[] { "", "gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre" };
+    IReadOnlyList<LaboratorioAI.Core.Direzione.ContoSocio> soci = s is { Mesi.Count: > 0 } ? s.Mesi[^1].Soci : Array.Empty<LaboratorioAI.Core.Direzione.ContoSocio>();
+    var mancano = s is null ? 0 : 12 - s.UltimoMese;
+}
+@* Compensi soci: situazione mese per mese e previsione di fine anno (03/12/2026). Definizione: claude/definizione-compensi-soci.md *@
+<style>
+    .csa td.neg, .csa th.neg { color: #B91C1C; }
+    .csa td, .csa th { padding: 5px 8px !important; white-space: nowrap; }
+    .csa th.gruppo { text-align: center; border-left: 2px solid #D1D5DB; }
+    .csa td.inizio, .csa th.inizio { border-left: 2px solid #D1D5DB; }
+    .csa tr.totale td { font-weight: 700; border-top: 2px solid #9CA3AF; }
+    .csa td.forte { font-weight: 700; }
+    @@media print {
+        .csa-nostampa { display: none !important; }
+        @@page { size: A4 landscape; margin: 10mm; }
+        .csa { font-size: 8pt; }
+        .tabella-scorrevole { overflow: visible !important; }
+    }
+</style>
+
+<div class="barra-strumenti">
+    <div>
+        <h1>Compensi soci @Model.Anno · mese per mese</h1>
+        <p class="sottotitolo">Situazione a fine di ogni mese: maturato (voci annuali per dodicesimi, RSPP, base laboratorio, rimborsi e percepiti da AZW fino a fine mese, recupero dall'anno prima per intero), percepito e saldo ancora da pagare. Per l'anno in corso anche la previsione di fine anno.</p>
+    </div>
+    <div class="csa-nostampa" style="display:flex;gap:.4rem;flex-wrap:wrap;align-items:flex-start">
+        <form method="get" style="display:flex;gap:.4rem;align-items:center">
+            <select name="anno" onchange="this.form.submit()">
+                @foreach (var a in Model.Anni)
+                {
+                    <option value="@a" selected="@(a == Model.Anno)">@a</option>
+                }
+            </select>
+        </form>
+        <button type="button" class="pulsante pulsante-tenue" onclick="window.print()">Stampa / PDF</button>
+        <a class="pulsante pulsante-tenue" href="@Url.Action("Index", new { anno = Model.Anno })">Prospetto dell'anno</a>
+    </div>
+</div>
+
+@if (s is null)
+{
+    <section class="riquadro"><p>L'anno @Model.Anno non è presente nei compensi soci.</p></section>
+}
+else if (s.UltimoMese == 0)
+{
+    <section class="riquadro"><p>L'anno @Model.Anno non è ancora cominciato.</p></section>
+}
+else
+{
+    <section class="riquadro">
+        <h2>Situazione a fine mese</h2>
+        <p class="sottotesto">Cifre progressive dal 1° gennaio. Saldo = maturato − percepito (positivo: ancora da pagare al socio; negativo: pagato in più). Il mese in corso contiene le registrazioni AZW importate finora.</p>
+        <div class="tabella-scorrevole">
+            <table class="tabella csa">
+                <thead>
+                    <tr>
+                        <th rowspan="2">Fine mese</th>
+                        @foreach (var c in soci)
+                        {
+                            <th colspan="3" class="gruppo">@c.Nome</th>
+                        }
+                        <th colspan="3" class="gruppo">Totale</th>
+                    </tr>
+                    <tr>
+                        @for (var i = 0; i <= soci.Count; i++)
+                        {
+                            <th class="numerico inizio">Maturato</th><th class="numerico">Percepito</th><th class="numerico">Saldo</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var m in s.Mesi)
+                    {
+                        <tr>
+                            <td>@nomiMesi[m.Mese]@(m.Mese == s.UltimoMese && s.UltimoMese < 12 ? " (in corso)" : "")</td>
+                            @foreach (var c in soci)
+                            {
+                                var x = m.Soci.FirstOrDefault(y => y.IdSocio == c.IdSocio);
+                                <td class="numerico inizio">@(x is null ? "" : Euro(x.Totale))</td>
+                                <td class="numerico">@(x is null ? "" : Euro(x.Percepito))</td>
+                                <td class="numerico forte @(x is null ? "" : Neg(x.Differenza))">@(x is null ? "" : Euro(x.Differenza))</td>
+                            }
+                            <td class="numerico inizio">@Euro(m.Soci.Sum(x => x.Totale))</td>
+                            <td class="numerico">@Euro(m.Soci.Sum(x => x.Percepito))</td>
+                            <td class="numerico forte @Neg(m.Soci.Sum(x => x.Differenza))">@Euro(m.Soci.Sum(x => x.Differenza))</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    @if (s.Stagionale is not null || s.Lineare is not null)
+    {
+        var oggi = soci;
+        var metodi = new[] { s.Stagionale, s.Lineare }.Where(x => x is not null).Select(x => x!).ToList();
+        <section class="riquadro">
+            <h2>Previsione a fine anno</h2>
+            <p class="sottotesto">
+                Cifre AZW fino a fine @nomiMesi[s.UltimoMese], più la stima dei @mancano mesi che mancano. Voci annuali (base, incarichi, assicurazione, premio, premi area laboratorio) per intero.
+                <strong>Stagionale</strong>: RSPP e voci della base laboratorio dei mesi che mancano come gli stessi mesi del @(Model.Anno - 1).
+                <strong>Lineare</strong>: RSPP e voci della base laboratorio con la media dei mesi già fatti.
+                Percepito dei mesi che mancano, per entrambi: percepito totale del @(Model.Anno - 1) diviso 12, per mese. Rimborsi e trasferte: solo quelli già registrati.
+                Rata mensile = quanto pagare in ognuno dei mesi che mancano per chiudere l'anno in pari.
+            </p>
+            <div class="tabella-scorrevole">
+                <table class="tabella csa">
+                    <thead>
+                        <tr>
+                            <th rowspan="2">Socio</th>
+                            <th colspan="3" class="gruppo">A fine @nomiMesi[s.UltimoMese]</th>
+                            @foreach (var p in metodi)
+                            {
+                                <th colspan="4" class="gruppo">Previsione @p.Metodo</th>
+                            }
+                        </tr>
+                        <tr>
+                            <th class="numerico inizio">Maturato</th><th class="numerico">Percepito</th><th class="numerico">Saldo</th>
+                            @foreach (var p in metodi)
+                            {
+                                <th class="numerico inizio">Maturato</th><th class="numerico">Percepito previsto</th><th class="numerico">Saldo a fine anno</th><th class="numerico">Rata mensile</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var c in oggi)
+                        {
+                            <tr>
+                                <td>@c.Nome</td>
+                                <td class="numerico inizio">@Euro(c.Totale)</td>
+                                <td class="numerico">@Euro(c.Percepito)</td>
+                                <td class="numerico @Neg(c.Differenza)">@Euro(c.Differenza)</td>
+                                @foreach (var p in metodi)
+                                {
+                                    var x = p.Risultato.Soci.FirstOrDefault(y => y.IdSocio == c.IdSocio);
+                                    var rata = p.RataMensile.GetValueOrDefault(c.IdSocio);
+                                    <td class="numerico inizio">@(x is null ? "" : Euro(x.Totale))</td>
+                                    <td class="numerico">@(x is null ? "" : Euro(x.Percepito))</td>
+                                    <td class="numerico forte @(x is null ? "" : Neg(x.Differenza))">@(x is null ? "" : Euro(x.Differenza))</td>
+                                    <td class="numerico @Neg(rata)">@Euro(rata)</td>
+                                }
+                            </tr>
+                        }
+                        <tr class="totale">
+                            <td>Totale</td>
+                            <td class="numerico inizio">@Euro(oggi.Sum(x => x.Totale))</td>
+                            <td class="numerico">@Euro(oggi.Sum(x => x.Percepito))</td>
+                            <td class="numerico @Neg(oggi.Sum(x => x.Differenza))">@Euro(oggi.Sum(x => x.Differenza))</td>
+                            @foreach (var p in metodi)
+                            {
+                                var t = p.Risultato.Totali;
+                                <td class="numerico inizio">@Euro(t.Totale)</td>
+                                <td class="numerico">@Euro(t.Percepito)</td>
+                                <td class="numerico @Neg(t.Differenza)">@Euro(t.Differenza)</td>
+                                <td class="numerico">@Euro(p.RataMensile.Values.Sum())</td>
+                            }
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="sottotesto" style="margin-bottom:0">
+                Base laboratorio prevista: stagionale @(s.Stagionale is null ? "—" : Euro(s.Stagionale.Risultato.BaseLaboratorioUsata)) €,
+                lineare @(s.Lineare is null ? "—" : Euro(s.Lineare.Risultato.BaseLaboratorioUsata)) €.
+                Percepito stimato per i mesi che mancano: @Euro(s.PercepitoMesiFuturi.Values.Sum()) € in tutto.
+            </p>
+        </section>
+    }
+    else if (s.UltimoMese < 12)
+    {
+        <section class="riquadro"><p class="sottotesto">Anno chiuso: nessuna previsione.</p></section>
+    }
+}

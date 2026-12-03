@@ -81,6 +81,11 @@ public sealed class AreaAccessori
 public sealed class RettificaCompensiSoci
 {
     public int Anno { get; init; }
+    /// <summary>03/12/2026: ultimo mese del periodo (12 = anno intero; altrimenti dal 1° gennaio alla fine del mese).</summary>
+    public int Mese { get; init; } = 12;
+    /// <summary>Periodo da mostrare: «2026» oppure «gen–ott 2026».</summary>
+    public string Periodo => Mese >= 12 ? Anno.ToString()
+        : $"gen–{System.Globalization.CultureInfo.GetCultureInfo("it-IT").DateTimeFormat.GetAbbreviatedMonthName(Mese)} {Anno}";
     /// <summary>False = l'anno non c'è nei compensi soci: la rettifica non si può fare.</summary>
     public bool Presente { get; init; }
     /// <summary>Compensi ancora da pagare per area (importo positivo = costo in più).</summary>
@@ -143,14 +148,14 @@ public static class MotoreAccessoriAree
     }
 
     /// <summary>
-    /// 22/10/2026: rettifica del consuntivo per area con i compensi soci ancora da pagare (solo per un anno intero).
+    /// 22/10/2026: rettifica del consuntivo per area con i compensi soci ancora da pagare (anno intero o, dal 03/12/2026, dal 1° gennaio alla fine di un mese).
     /// Utile rettificato = utile dell'area − da pagare; con contributo AMM: anche la parte da pagare dell'amministrazione
     /// si divide in parti uguali sulle altre aree, come il contributo. <paramref name="daPagare"/> null = anno non presente.
     /// </summary>
     public static RettificaCompensiSoci Rettifica(int anno, IReadOnlyList<AreaConsuntivo> aree, TotaliConsuntivo t,
-        IReadOnlyDictionary<string, decimal>? daPagare)
+        IReadOnlyDictionary<string, decimal>? daPagare, int mese = 12)
     {
-        var x = new RettificaCompensiSoci { Anno = anno, Presente = daPagare is not null };
+        var x = new RettificaCompensiSoci { Anno = anno, Mese = mese, Presente = daPagare is not null };
         if (daPagare is null) return x;
         // Aree non presenti nel consuntivo (non dovrebbe succedere): vanno all'amministrazione.
         foreach (var (area, v) in daPagare)

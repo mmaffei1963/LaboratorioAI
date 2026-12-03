@@ -78,27 +78,35 @@ public static class MotoreCompensiSoci
 {
     private static decimal R(decimal v) => Math.Round(v, 2, MidpointRounding.AwayFromZero);
 
+    /// <param name="frazione">
+    /// 03/12/2026: parte dell'anno maturata (1 = anno intero; mese / 12 per la situazione a fine mese). Riduce in
+    /// proporzione le voci annuali (base, amministratore, responsabile d'area, assicurazione, premio, premi dell'area
+    /// laboratorio e base laboratorio manuale); RSPP, base laboratorio da AZW, rimborsi e percepito arrivano già riferiti al
+    /// periodo, il recupero dell'anno prima vale per intero.
+    /// </param>
     public static RisultatoCompensi Calcola(ParametriCompensi p, IReadOnlyList<DatiSocioCompensi> soci,
-        IReadOnlyList<VoceBaseLaboratorio> vociLaboratorio, IReadOnlyList<PremioLaboratorio> premi)
+        IReadOnlyList<VoceBaseLaboratorio> vociLaboratorio, IReadOnlyList<PremioLaboratorio> premi, decimal frazione = 1m)
     {
+        if (frazione != 1m)
+            premi = premi.Select(x => x with { Importo = R(x.Importo * frazione) }).ToList();
         var baseCalcolata = vociLaboratorio.Sum(v => v.Quota);
-        var baseUsata = p.BaseLaboratorioManuale ?? baseCalcolata;
+        var baseUsata = p.BaseLaboratorioManuale is decimal bm ? R(bm * frazione) : baseCalcolata;
         var indennitaLorda = R(baseUsata * p.PercentualeIndennitaLaboratorio / 100m);
         var totalePremi = premi.Sum(x => x.Importo);
 
         var conti = new List<ContoSocio>();
         foreach (var s in soci)
         {
-            var baseSocio = p.OreTempoPieno > 0 ? R(p.BaseTempoPieno * s.OreSettimanali / p.OreTempoPieno) : 0m;
-            var amm = R(p.CompensoAmministratore / 12m * s.MesiAmministratore);
-            var resp = s.ResponsabileArea ? p.CompensoResponsabileArea : 0m;
+            var baseSocio = p.OreTempoPieno > 0 ? R(p.BaseTempoPieno * s.OreSettimanali / p.OreTempoPieno * frazione) : 0m;
+            var amm = R(p.CompensoAmministratore / 12m * s.MesiAmministratore * frazione);
+            var resp = s.ResponsabileArea ? R(p.CompensoResponsabileArea * frazione) : 0m;
             var fisso = baseSocio + amm + resp;
             var rspp = s.QuotaRspp ? R(s.FatturatoRspp * p.PercentualeRspp / 100m) : 0m;
             var lab = (s.IndennitaLaboratorio ? indennitaLorda - totalePremi : 0m)
                       + premi.Where(x => x.IdSocio == s.IdSocio).Sum(x => x.Importo);
             var fissoAcc = fisso + rspp + lab;
-            var assic = R(p.AssicurazioneAuto * s.PercentualeAutoPropria / 100m);
-            var premio = s.Premio ?? p.Premio;
+            var assic = R(p.AssicurazioneAuto * s.PercentualeAutoPropria / 100m * frazione);
+            var premio = R((s.Premio ?? p.Premio) * frazione);
             var totale = fissoAcc + s.RimborsiTrasferte + s.Rimborsi + assic + s.Recupero + premio;
             var percepito = s.PercepitoAzw + s.RettificaPercepito;
             conti.Add(new ContoSocio(s.IdSocio, s.Nome, baseSocio, amm, resp, fisso, rspp, lab, fissoAcc,

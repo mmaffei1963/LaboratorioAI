@@ -44,6 +44,7 @@
             <a class="pulsante" href="@Url.Action("Esporta", new { anno })">Esporta Excel</a>
             <button type="button" class="pulsante pulsante-tenue" id="cs-stampa">Stampa / PDF</button>
         }
+        <a class="pulsante pulsante-tenue" href="@Url.Action("Andamento", new { anno = anno ?? DateTime.Today.Year })">Mese per mese e previsione</a>
         <a class="pulsante pulsante-tenue" href="@Url.Action("Trasferte", new { anno = anno ?? DateTime.Today.Year })">Rimborsi trasferte</a>
         <a class="pulsante pulsante-tenue" href="@Url.Action("Rimborsi", new { anno = anno ?? DateTime.Today.Year })">Altri rimborsi spese</a>
         @if (Model.PuoGestire)

@@ -8,6 +8,16 @@ namespace LaboratorioAI.Dati.Direzione;
 /// <summary>Riga della tabella «percepito per mese» (compensi letti da AZW sulla voce del socio).</summary>
 public sealed record PercepitoMese(int IdSocio, int Mese, decimal Importo);
 
+/// <summary>03/12/2026: conto dei soci alla fine di un mese.</summary>
+public sealed record MeseCompensi(int Mese, IReadOnlyList<ContoSocio> Soci);
+
+/// <summary>03/12/2026: previsione di fine anno con un metodo; rata mensile per chiudere in pari nei mesi che mancano.</summary>
+public sealed record PrevisioneCompensi(string Metodo, RisultatoCompensi Risultato, IReadOnlyDictionary<int, decimal> RataMensile);
+
+/// <summary>03/12/2026: situazione mese per mese di un anno e previsioni di fine anno (null se l'anno è finito o chiuso).</summary>
+public sealed record SituazioneCompensi(int Anno, int UltimoMese, IReadOnlyList<MeseCompensi> Mesi,
+    PrevisioneCompensi? Stagionale, PrevisioneCompensi? Lineare, IReadOnlyDictionary<int, decimal> PercepitoMesiFuturi);
+
 /// <summary>Prospetto di un anno: il calcolo più le informazioni per la pagina.</summary>
 public sealed record ProspettoCompensi(
     AnnoCompensi Anno,
@@ -97,9 +107,10 @@ public class ServizioCompensiSoci
     /// 22/10/2026: compensi ancora da pagare ai soci per area di un anno, per la rettifica del consuntivo per area.
     /// Null se l'anno non c'è nei compensi soci.
     /// </summary>
-    public async Task<Dictionary<string, decimal>?> DaPagarePerAreaAsync(int anno, CancellationToken ct = default)
+    public async Task<Dictionary<string, decimal>?> DaPagarePerAreaAsync(int anno, CancellationToken ct = default, int fino = 12)
     {
-        var r = await CalcolaAsync(anno, ct);
+        // 03/12/2026: anche per un periodo dal 1° gennaio alla fine di un mese (situazione a fine mese).
+        var r = fino >= 12 ? await CalcolaAsync(anno, ct) : await CalcolaAlMeseAsync(anno, fino, ct);
         if (r is null) return null;
         var dati = await _ctx.CompensiSociAnno.AsNoTracking().Include(x => x.Socio).Where(x => x.Anno == anno).ToListAsync(ct);
         return MotoreAccessoriAree.DaPagarePerArea(r, dati.ToDictionary(d => d.IdSocio, d => RipartizioneDi(d)));
@@ -140,8 +151,33 @@ public class ServizioCompensiSoci
     public async Task<RisultatoCompensi?> CalcolaAsync(int anno, CancellationToken ct = default) =>
         (await CalcolaConOrigineAsync(anno, new Dictionary<int, RisultatoCompensi?>(), 0, ct)).Risultato;
 
+    /// <summary>
+    /// 03/12/2026: aggiunte per la previsione di fine anno (stime dei mesi che mancano), sommate alle cifre AZW del periodo.
+    /// </summary>
+    private sealed record Proiezione(
+        IReadOnlyDictionary<string, decimal> Voci, IReadOnlyDictionary<string, decimal> Rspp, IReadOnlyDictionary<int, decimal> PercepitoPerSocio);
+
+    /// <summary>Somme AZW di un periodo: voci della base laboratorio, RSPP per commessa, percepiti per voce del socio (positivi).</summary>
+    private async Task<(Dictionary<string, decimal> Voci, Dictionary<string, decimal> Rspp, Dictionary<string, decimal> Percepiti)> SommeAzwAsync(
+        DateTime dal, DateTime al, List<string> codiciVoci, List<string> commesse, List<string> vociSoci, CancellationToken ct)
+    {
+        var voci = await _ctx.RegistrazioniAnalitiche.AsNoTracking()
+            .Where(r => r.DataRegistrazione >= dal && r.DataRegistrazione <= al && codiciVoci.Contains(r.Voce))
+            .GroupBy(r => r.Voce).Select(g => new { Voce = g.Key, Importo = g.Sum(r => r.Importo) })
+            .ToDictionaryAsync(x => x.Voce, x => x.Importo, StringComparer.OrdinalIgnoreCase, ct);
+        var rspp = await _ctx.RegistrazioniAnalitiche.AsNoTracking()
+            .Where(r => r.DataRegistrazione >= dal && r.DataRegistrazione <= al && r.Voce == VoceRspp && commesse.Contains(r.Commessa))
+            .GroupBy(r => r.Commessa).Select(g => new { g.Key, I = g.Sum(r => r.Importo) })
+            .ToDictionaryAsync(x => x.Key, x => x.I, StringComparer.OrdinalIgnoreCase, ct);
+        var percepiti = await _ctx.RegistrazioniAnalitiche.AsNoTracking()
+            .Where(r => r.DataRegistrazione >= dal && r.DataRegistrazione <= al && vociSoci.Contains(r.Voce))
+            .GroupBy(r => r.Voce).Select(g => new { g.Key, I = g.Sum(r => r.Importo) })
+            .ToDictionaryAsync(x => x.Key, x => -x.I, StringComparer.OrdinalIgnoreCase, ct);
+        return (voci, rspp, percepiti);
+    }
+
     private async Task<(RisultatoCompensi? Risultato, Dictionary<int, string> Origine)> CalcolaConOrigineAsync(int anno,
-        Dictionary<int, RisultatoCompensi?> cache, int profondita, CancellationToken ct)
+        Dictionary<int, RisultatoCompensi?> cache, int profondita, CancellationToken ct, int fino = 12, Proiezione? proiezione = null)
     {
         var origine = new Dictionary<int, string>();
         var a = await _ctx.AnniCompensi.AsNoTracking().FirstOrDefaultAsync(x => x.Anno == anno, ct);
@@ -149,16 +185,26 @@ public class ServizioCompensiSoci
         var dati = await _ctx.CompensiSociAnno.AsNoTracking().Include(x => x.Socio)
             .Where(x => x.Anno == anno).ToListAsync(ct);
         dati = dati.OrderBy(x => x.Socio!.Ordine).ToList();
-        var dal = new DateTime(anno, 1, 1); var al = new DateTime(anno, 12, 31);
+        // 03/12/2026: «fino» = ultimo mese del periodo (situazione a fine mese); le cifre salvate alla chiusura valgono solo
+        // per l'anno intero. Con una proiezione le voci annuali valgono per intero (previsione di fine anno).
+        fino = Math.Clamp(fino, 1, 12);
+        var annoIntero = fino == 12 && proiezione is null;
+        var chiuso = a.Chiuso && annoIntero;
+        var frazione = proiezione is not null ? 1m : fino / 12m;
+        var dal = new DateTime(anno, 1, 1); var al = new DateTime(anno, fino, DateTime.DaysInMonth(anno, fino));
 
         // Base del laboratorio
         var percentuali = await _ctx.PercentualiVociLaboratorio.AsNoTracking()
             .Where(x => x.Anno == anno && x.Attivo).ToListAsync(ct);
         var codiciVoci = percentuali.Select(x => x.Voce).Distinct().ToList();
-        var importiVoci = await _ctx.RegistrazioniAnalitiche.AsNoTracking()
-            .Where(r => r.DataRegistrazione >= dal && r.DataRegistrazione <= al && codiciVoci.Contains(r.Voce))
-            .GroupBy(r => r.Voce).Select(g => new { Voce = g.Key, Importo = g.Sum(r => r.Importo) })
-            .ToDictionaryAsync(x => x.Voce, x => x.Importo, StringComparer.OrdinalIgnoreCase, ct);
+        var commesse = dati.Select(d => d.Socio!.CommessaRsppAzw).Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c!).ToList();
+        var vociSoci = dati.Select(d => d.Socio!.VoceCompensiAzw).ToList();
+        var (importiVoci, rspp, percepiti) = await SommeAzwAsync(dal, al, codiciVoci, commesse, vociSoci, ct);
+        if (proiezione is not null)
+        {
+            foreach (var (k, v) in proiezione.Voci) importiVoci[k] = importiVoci.GetValueOrDefault(k) + v;
+            foreach (var (k, v) in proiezione.Rspp) rspp[k] = rspp.GetValueOrDefault(k) + v;
+        }
         var descrizioni = await _ctx.ClassificazioniVoci.AsNoTracking()
             .Where(v => codiciVoci.Contains(v.CodiceVoce)).ToDictionaryAsync(v => v.CodiceVoce, v => v.Descrizione, StringComparer.OrdinalIgnoreCase, ct);
         var vociLab = percentuali.OrderByDescending(x => x.Percentuale).ThenBy(x => x.Voce)
@@ -188,17 +234,7 @@ public class ServizioCompensiSoci
             }
         }
 
-        // RSPP e percepiti da AZW (o dalla chiusura)
-        var commesse = dati.Select(d => d.Socio!.CommessaRsppAzw).Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c!).ToList();
-        var rspp = await _ctx.RegistrazioniAnalitiche.AsNoTracking()
-            .Where(r => r.DataRegistrazione >= dal && r.DataRegistrazione <= al && r.Voce == VoceRspp && commesse.Contains(r.Commessa))
-            .GroupBy(r => r.Commessa).Select(g => new { g.Key, I = g.Sum(r => r.Importo) })
-            .ToDictionaryAsync(x => x.Key, x => x.I, StringComparer.OrdinalIgnoreCase, ct);
-        var vociSoci = dati.Select(d => d.Socio!.VoceCompensiAzw).ToList();
-        var percepiti = await _ctx.RegistrazioniAnalitiche.AsNoTracking()
-            .Where(r => r.DataRegistrazione >= dal && r.DataRegistrazione <= al && vociSoci.Contains(r.Voce))
-            .GroupBy(r => r.Voce).Select(g => new { g.Key, I = g.Sum(r => r.Importo) })
-            .ToDictionaryAsync(x => x.Key, x => -x.I, StringComparer.OrdinalIgnoreCase, ct);
+        // RSPP e percepiti: letti sopra da AZW (o dalla chiusura, sotto)
 
         // Recupero: differenza dell'anno prima (se esiste), altrimenti quello scritto a mano.
         RisultatoCompensi? precedente = null;
@@ -221,10 +257,11 @@ public class ServizioCompensiSoci
             { recupero = cp.Differenza; origine[s.IdSocio] = $"differenza {anno - 1}"; }
             else { recupero = 0m; origine[s.IdSocio] = "nessun anno prima"; }
 
-            var fatturatoRspp = a.Chiuso && d.RsppAzwChiusura is decimal rc ? rc
+            var fatturatoRspp = chiuso && d.RsppAzwChiusura is decimal rc ? rc
                 : (s.CommessaRsppAzw is { Length: > 0 } c ? rspp.GetValueOrDefault(c) : 0m);
-            var percepito = a.Chiuso && d.PercepitoAzwChiusura is decimal pc ? pc : percepiti.GetValueOrDefault(s.VoceCompensiAzw);
-            var rimbTrasferte = !a.TrasferteDaAzw ? 0m : a.Chiuso && d.TrasferteAzwChiusura is decimal tc ? tc : trasferte.GetValueOrDefault(s.IdSocio);
+            var percepito = chiuso && d.PercepitoAzwChiusura is decimal pc ? pc : percepiti.GetValueOrDefault(s.VoceCompensiAzw);
+            if (proiezione is not null) percepito += proiezione.PercepitoPerSocio.GetValueOrDefault(s.IdSocio);
+            var rimbTrasferte = !a.TrasferteDaAzw ? 0m : chiuso && d.TrasferteAzwChiusura is decimal tc ? tc : trasferte.GetValueOrDefault(s.IdSocio);
             datiSoci.Add(new DatiSocioCompensi(s.IdSocio, s.Nome, d.OreSettimanali, d.MesiAmministratore, d.ResponsabileArea,
                 d.PercentualeAutoPropria, d.QuotaRspp, d.IndennitaLaboratorio, d.Premio, fatturatoRspp,
                 rimborsi.GetValueOrDefault(s.IdSocio), recupero, percepito, d.RettificaPercepito ?? 0m, rimbTrasferte));
@@ -233,12 +270,70 @@ public class ServizioCompensiSoci
         // Anno chiuso: la base AZW è quella salvata (le voci restano visibili come dettaglio, ricalcolate oggi).
         var parametri = new ParametriCompensi(a.Anno, a.BaseTempoPieno, a.OreTempoPieno, a.CompensoAmministratore,
             a.CompensoResponsabileArea, a.AssicurazioneAuto, a.Premio, a.PercentualeRspp, a.PercentualeIndennitaLaboratorio,
-            a.BaseLaboratorioManuale ?? (a.Chiuso ? a.BaseLaboratorioAzwChiusura : null));
-        var risultato = MotoreCompensiSoci.Calcola(parametri, datiSoci, vociLab, premi);
-        if (a.Chiuso && a.BaseLaboratorioManuale is null && a.BaseLaboratorioAzwChiusura is not null)
+            a.BaseLaboratorioManuale ?? (chiuso ? a.BaseLaboratorioAzwChiusura : null));
+        var risultato = MotoreCompensiSoci.Calcola(parametri, datiSoci, vociLab, premi, frazione);
+        if (chiuso && a.BaseLaboratorioManuale is null && a.BaseLaboratorioAzwChiusura is not null)
             risultato = risultato with { BaseLaboratorioManuale = false };
-        cache[anno] = risultato;
+        if (annoIntero) cache[anno] = risultato;
         return (risultato, origine);
+    }
+
+    // ── Situazione mese per mese e previsione di fine anno (03/12/2026) ───────────────
+
+    /// <summary>Conto dell'anno fino alla fine del mese indicato (voci annuali in proporzione ai mesi).</summary>
+    public async Task<RisultatoCompensi?> CalcolaAlMeseAsync(int anno, int mese, CancellationToken ct = default) =>
+        (await CalcolaConOrigineAsync(anno, new Dictionary<int, RisultatoCompensi?>(), 0, ct, mese)).Risultato;
+
+    /// <summary>
+    /// Situazione mese per mese dell'anno (fino al mese in corso per l'anno corrente) e, se mancano mesi, la previsione di
+    /// fine anno con i due metodi per le parti variabili (RSPP e base laboratorio):
+    /// «stagionale» = mesi che mancano come gli stessi mesi dell'anno prima; «lineare» = media dei mesi già fatti.
+    /// Percepito dei mesi che mancano = percepito totale dell'anno prima / 12 al mese (decisione di Mirko, 03/12/2026).
+    /// Rimborsi e trasferte restano quelli registrati.
+    /// </summary>
+    public async Task<SituazioneCompensi?> SituazioneAsync(int anno, DateTime oggi, CancellationToken ct = default)
+    {
+        var a = await _ctx.AnniCompensi.AsNoTracking().FirstOrDefaultAsync(x => x.Anno == anno, ct);
+        if (a is null) return null;
+        var ultimo = anno < oggi.Year ? 12 : anno == oggi.Year ? oggi.Month : 0;
+        if (ultimo == 0) return new SituazioneCompensi(anno, 0, [], null, null, new Dictionary<int, decimal>());
+        var cache = new Dictionary<int, RisultatoCompensi?>();
+        var mesi = new List<MeseCompensi>();
+        for (var m = 1; m <= ultimo; m++)
+        {
+            var r = (await CalcolaConOrigineAsync(anno, cache, 0, ct, m)).Risultato;
+            if (r is not null) mesi.Add(new MeseCompensi(m, r.Soci));
+        }
+        if (ultimo == 12 || a.Chiuso) return new SituazioneCompensi(anno, ultimo, mesi, null, null, new Dictionary<int, decimal>());
+
+        // Previsione: cifre AZW fino al mese in corso + stima dei mesi che mancano.
+        var dati = await _ctx.CompensiSociAnno.AsNoTracking().Include(x => x.Socio).Where(x => x.Anno == anno).ToListAsync(ct);
+        var codiciVoci = await _ctx.PercentualiVociLaboratorio.AsNoTracking().Where(x => x.Anno == anno && x.Attivo)
+            .Select(x => x.Voce).Distinct().ToListAsync(ct);
+        var commesse = dati.Select(d => d.Socio!.CommessaRsppAzw).Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c!).ToList();
+        var vociSoci = dati.Select(d => d.Socio!.VoceCompensiAzw).ToList();
+        var (vociFatte, rsppFatto, _) = await SommeAzwAsync(new DateTime(anno, 1, 1),
+            new DateTime(anno, ultimo, DateTime.DaysInMonth(anno, ultimo)), codiciVoci, commesse, vociSoci, ct);
+        var (vociPrec, rsppPrec, _) = await SommeAzwAsync(new DateTime(anno - 1, ultimo, 1).AddMonths(1), new DateTime(anno - 1, 12, 31),
+            codiciVoci, commesse, vociSoci, ct);
+        var (_, _, percepitoAnnoPrec) = await SommeAzwAsync(new DateTime(anno - 1, 1, 1), new DateTime(anno - 1, 12, 31),
+            codiciVoci, commesse, vociSoci, ct);
+        var mancano = 12 - ultimo;
+        var percepitoFuturo = dati.ToDictionary(d => d.IdSocio,
+            d => Math.Round(percepitoAnnoPrec.GetValueOrDefault(d.Socio!.VoceCompensiAzw) / 12m * mancano, 2));
+        var lineare = (Dictionary<string, decimal> fatto) =>
+            fatto.ToDictionary(x => x.Key, x => Math.Round(x.Value / ultimo * mancano, 2), StringComparer.OrdinalIgnoreCase);
+
+        var stagionale = (await CalcolaConOrigineAsync(anno, cache, 0, ct, ultimo,
+            new Proiezione(vociPrec, rsppPrec, percepitoFuturo))).Risultato;
+        var lin = (await CalcolaConOrigineAsync(anno, cache, 0, ct, ultimo,
+            new Proiezione(lineare(vociFatte), lineare(rsppFatto), percepitoFuturo))).Risultato;
+
+        // Percepito fino a oggi (con le rettifiche) per la rata che chiude in pari.
+        var percepitoOggi = mesi.Count > 0 ? mesi[^1].Soci.ToDictionary(s => s.IdSocio, s => s.Percepito) : new Dictionary<int, decimal>();
+        PrevisioneCompensi? Previsione(string metodo, RisultatoCompensi? r) => r is null ? null : new PrevisioneCompensi(metodo, r,
+            r.Soci.ToDictionary(s => s.IdSocio, s => Math.Round((s.Totale - percepitoOggi.GetValueOrDefault(s.IdSocio)) / mancano, 2)));
+        return new SituazioneCompensi(anno, ultimo, mesi, Previsione("stagionale", stagionale), Previsione("lineare", lin), percepitoFuturo);
     }
 
     /// <summary>Nome dell'operatore AZW delle trasferte di un socio (impostato, o il nome del socio).</summary>

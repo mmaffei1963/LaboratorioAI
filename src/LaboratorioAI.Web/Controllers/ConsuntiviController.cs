@@ -18,7 +18,7 @@ public sealed record ModelloConsuntivo(RisultatoConsuntivo Risultato, DateTime? 
     public bool VedeCompensiSoci { get; init; }
     /// <summary>La rettifica è stata chiesta.</summary>
     public bool RettificaChiesta { get; init; }
-    /// <summary>Rettifica dell'anno e dell'anno prima (solo per un anno intero e se chiesta).</summary>
+    /// <summary>Rettifica dell'anno e dell'anno prima (dal 1° gennaio a fine mese, se chiesta).</summary>
     public RettificaCompensiSoci? Rettifica { get; init; }
     public RettificaCompensiSoci? RettificaPrecedente { get; init; }
 }
@@ -41,9 +41,13 @@ public class ConsuntiviController : Controller
         _servizio = servizio; _audit = audit; _compensi = compensi; _utente = utente;
     }
 
-    /// <summary>Periodo di un anno intero (1/1–31/12 dello stesso anno): solo lì si può rettificare con i compensi soci.</summary>
-    public static int? AnnoIntero(DateTime dal, DateTime al) =>
-        dal.Month == 1 && dal.Day == 1 && al.Month == 12 && al.Day == 31 && dal.Year == al.Year ? dal.Year : null;
+    /// <summary>
+    /// Periodo che si può rettificare con i compensi soci: dal 1° gennaio alla fine di un mese dello stesso anno
+    /// (03/12/2026; prima solo l'anno intero). Restituisce anno e ultimo mese.
+    /// </summary>
+    public static (int Anno, int Mese)? PeriodoRettificabile(DateTime dal, DateTime al) =>
+        dal.Month == 1 && dal.Day == 1 && dal.Year == al.Year && al.Day == DateTime.DaysInMonth(al.Year, al.Month)
+            ? (dal.Year, al.Month) : null;
 
     /// <summary>
     /// 22/10/2026: la rettifica con i compensi soci la vedono solo i soci (come la sezione Compensi soci). In sviluppo, con
@@ -61,9 +65,9 @@ public class ConsuntiviController : Controller
 
     private async Task<(RettificaCompensiSoci? Anno, RettificaCompensiSoci? Precedente)> RettificheAsync(RisultatoConsuntivo r, CancellationToken ct)
     {
-        if (AnnoIntero(r.Dal, r.Al) is not int anno) return (null, null);
-        var corrente = MotoreAccessoriAree.Rettifica(anno, r.Aree, r.Totali, await _compensi.DaPagarePerAreaAsync(anno, ct));
-        var prec = MotoreAccessoriAree.Rettifica(anno - 1, r.Aree, r.TotaliPrecedenti, await _compensi.DaPagarePerAreaAsync(anno - 1, ct));
+        if (PeriodoRettificabile(r.Dal, r.Al) is not (int anno, int mese)) return (null, null);
+        var corrente = MotoreAccessoriAree.Rettifica(anno, r.Aree, r.Totali, await _compensi.DaPagarePerAreaAsync(anno, ct, mese), mese);
+        var prec = MotoreAccessoriAree.Rettifica(anno - 1, r.Aree, r.TotaliPrecedenti, await _compensi.DaPagarePerAreaAsync(anno - 1, ct, mese), mese);
         return (corrente, prec);
     }
 
@@ -175,9 +179,9 @@ public class ConsuntiviController : Controller
         RigaTotale("Utile o perdita con contributo AMM", r.Totali.UtileConContributo, r.TotaliPrecedenti.UtileConContributo, true);
         if (rett is not null)
         {
-            // 22/10/2026: rettifica con i compensi soci ancora da pagare (anno intero).
+            // 22/10/2026: rettifica con i compensi soci ancora da pagare (anno intero; dal 03/12/2026 anche dal 1/1 a fine mese).
             riga++;
-            ws.Cell(riga, 1).Value = $"RETTIFICA COMPENSI SOCI ANCORA DA PAGARE ({rett.Anno})"; ws.Cell(riga, 1).Style.Font.Bold = true; riga++;
+            ws.Cell(riga, 1).Value = $"RETTIFICA COMPENSI SOCI ANCORA DA PAGARE ({rett.Periodo})"; ws.Cell(riga, 1).Style.Font.Bold = true; riga++;
             if (!rett.Presente)
             {
                 ws.Cell(riga, 1).Value = $"L'anno {rett.Anno} non è presente nei compensi soci."; riga++;
