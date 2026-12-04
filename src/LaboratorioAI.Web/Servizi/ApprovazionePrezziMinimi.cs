@@ -133,7 +133,7 @@ public class ApprovazionePrezziMinimi
                 <th style="text-align:right;padding:4px 8px">Minimo</th><th style="text-align:left;padding:4px 8px">Riferimento del minimo</th></tr>
                 {tabella}
                 </table>
-                <p>Per approvare: LaboratorioAI → {e(sezione)}, apri il preventivo e premi «Approva».</p>
+                <p>Per approvare: LaboratorioAI → {e(sezione)}, filtro «da approvare» (o il numero sulla home), apri il preventivo e premi «Approva».</p>
                 """;
             await _email.InviaAsync(indirizzi, "Approvazione prezzi – " + titolo, corpo, ct);
         }

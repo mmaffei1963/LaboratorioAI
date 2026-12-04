@@ -44,6 +44,7 @@
         <label>Stato
             <select name="stato">
                 <option value="">tutti</option>
+                <option value="@LaboratorioAI.Web.Controllers.PreventiviConsulenzaController.FiltroDaApprovare" selected="@(Model.Stato == LaboratorioAI.Web.Controllers.PreventiviConsulenzaController.FiltroDaApprovare)">⚑ da approvare (tutti gli anni)</option>
                 @foreach (var s in Enum.GetValues<StatoPreventivoConsulenza>()) { <option value="@s" selected="@(Model.Stato == s.ToString())">@Stato(s)</option> }
             </select>
         </label>
@@ -71,7 +72,7 @@
                         <td>@(p.IdUtenteConsulente is int ir && Model.Redattori.TryGetValue(ir, out var red) ? red : "—")</td>
                         <td>@p.ConsulenteNome</td>
                         <td>@p.DataOfferta?.ToString("dd/MM/yyyy")</td>
-                        <td>@Stato(p.Stato)</td>
+                        <td>@Stato(p.Stato)@if (LaboratorioAI.Web.Servizi.ApprovazionePrezziMinimi.InAttesa(p)) { <span title="Prezzi sotto il minimo: approvazione richiesta"> ⚑</span> }</td>
                         <td class="numerico">@Euro(p.TotalePrimoAnno)@if (p.Blocchi.Count > 1) { <br /><span class="sottotesto" title="Il totale è quello del primo blocco: i blocchi non si sommano">+ altri @(p.Blocchi.Count - 1) blocchi</span> }</td>
                         <td class="numerico">@(p.TotaleAnniSuccessivi > 0 ? Euro(p.TotaleAnniSuccessivi) : "")</td>
                     </tr>

@@ -45,13 +45,33 @@ public class PreventiviConsulenzaController : Controller
 
     // ── Elenco ────────────────────────────────────────────────────────
 
+    /// <summary>Valore del filtro Stato per le richieste di approvazione in attesa (04/12/2026).</summary>
+    public const string FiltroDaApprovare = "DaApprovare";
+
+    /// <summary>Preventivi con una richiesta di approvazione non ancora approvata (prima scrematura in SQL;
+    /// il controllo esatto è <see cref="ApprovazionePrezziMinimi.InAttesa"/>, che serve le analisi caricate).</summary>
+    public static IQueryable<PreventivoConsulenza> QueryDaApprovare(ContestoLaboratorioAI db) =>
+        db.PreventiviConsulenza.AsNoTracking().Where(p => p.Attivo && p.RichiedeApprovazione && p.ImprontaRichiestaApprovazione != null
+            && (p.IdUtenteApprovatore == null || p.ImprontaApprovazione != p.ImprontaRichiestaApprovazione));
+
     public async Task<IActionResult> Index(int? anno, string? stato, CancellationToken ct)
     {
         ViewData["Titolo"] = "Preventivi consulenza";
         var a = anno ?? DateTime.Today.Year;
-        var q = _db.PreventiviConsulenza.AsNoTracking().Include(p => p.Blocchi).Where(p => p.Attivo && p.Anno == a);
-        if (Enum.TryParse<StatoPreventivoConsulenza>(stato, out var st)) q = q.Where(p => p.Stato == st);
-        var elenco = await q.OrderByDescending(p => p.Numero).ToListAsync(ct);
+        List<PreventivoConsulenza> elenco;
+        if (stato == FiltroDaApprovare)
+        {
+            // 04/12/2026: richieste di approvazione dei prezzi sotto il minimo in attesa, di qualsiasi anno.
+            var candidati = await QueryDaApprovare(_db).Include(p => p.Blocchi).Include(p => p.Analisi)
+                .OrderByDescending(p => p.Anno).ThenByDescending(p => p.Numero).ToListAsync(ct);
+            elenco = candidati.Where(ApprovazionePrezziMinimi.InAttesa).ToList();
+        }
+        else
+        {
+            var q = _db.PreventiviConsulenza.AsNoTracking().Include(p => p.Blocchi).Include(p => p.Analisi).Where(p => p.Attivo && p.Anno == a);
+            if (Enum.TryParse<StatoPreventivoConsulenza>(stato, out var st)) q = q.Where(p => p.Stato == st);
+            elenco = await q.OrderByDescending(p => p.Numero).ToListAsync(ct);
+        }
         var anni = await _db.PreventiviConsulenza.AsNoTracking().Where(p => p.Attivo).Select(p => p.Anno).Distinct().OrderByDescending(x => x).ToListAsync(ct);
         if (!anni.Contains(a)) anni.Insert(0, a);
         ViewData["SenzaAttivita"] = !await _db.AttivitaConsulenza.AnyAsync(ct);

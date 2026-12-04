@@ -214,6 +214,12 @@ public static class Permessi
     /// <summary>Indicare chi approva i modelli di ciascun tipo di manuale (03/11/2026).</summary>
     public const string ManualisticaApprovatori       = "manualistica.approvatori";
 
+    // 04/12/2026: sezione «Qualità» (strumenti: elenco, schede, scadenziari). Laboratorio e Qualità.
+    /// <summary>Consultare elenco e schede degli strumenti (dati di ArcLab in sola lettura).</summary>
+    public const string QualitaConsulta = "qualita.consulta";
+    /// <summary>Aggiungere i dati che ArcLab non ha (documenti, registro eventi: fase 3).</summary>
+    public const string QualitaGestisci = "qualita.gestisci";
+
     /// <summary>Elenco completo, usato per popolare la tabella dei permessi.</summary>
     public static readonly IReadOnlyList<string> Tutti = new[]
     {
@@ -253,7 +259,8 @@ public static class Permessi
         AmministrazioneUtenti, AmministrazioneConfigurazioni, AmministrazioneAudit,
         GuideDomande,
         ManualisticaConsulta, ManualisticaGenera, ManualisticaModelliGestisci,
-        ManualisticaModelliApprova, ManualisticaImpostazioni, ManualisticaApprovatori
+        ManualisticaModelliApprova, ManualisticaImpostazioni, ManualisticaApprovatori,
+        QualitaConsulta, QualitaGestisci
     };
 }
 

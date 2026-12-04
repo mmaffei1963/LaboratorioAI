@@ -1,0 +1,261 @@
+@using LaboratorioAI.Core.Modelli
+@model LaboratorioAI.Web.Controllers.ModelloSchedaStrumento
+@{
+    var s = Model.Scheda;
+    var a = s.Anagrafica;
+    string D(DateTime? d) => d?.ToString("dd/MM/yyyy") ?? "—";
+    string Num(double? v) => v is double x ? x.ToString("0.###", System.Globalization.CultureInfo.GetCultureInfo("it-IT")) : "—";
+    string T(string? v) => string.IsNullOrWhiteSpace(v) ? "—" : v.Trim();
+    var stato = MotoreScadenzeStrumenti.StatoStrumento(s.Piani, Model.Oggi);
+    var pianiAttivi = s.Piani.Where(p => p.Attivo).ToList();
+    var pianiNonAttivi = s.Piani.Where(p => !p.Attivo).ToList();
+    bool Link(string? l) => !string.IsNullOrWhiteSpace(l) && (l.StartsWith("http", StringComparison.OrdinalIgnoreCase) || l.StartsWith(@"\\") || l.Contains(":\\"));
+    string Href(string l) => l.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? l : "file:///" + l.Replace('\\', '/').TrimStart('/');
+    // Access salva i collegamenti ipertestuali come «testo#indirizzo#»: si tiene l'indirizzo.
+    string PulisciLink(string? l)
+    {
+        if (string.IsNullOrWhiteSpace(l)) return "";
+        var parti = l.Split('#');
+        return (parti.Length >= 2 && !string.IsNullOrWhiteSpace(parti[1]) ? parti[1] : parti[0]).Trim();
+    }
+}
+@* Sezione Qualità – scheda strumento (04/12/2026). Definizione: claude/definizione-qualita-strumenti.md *@
+<style>
+    .qs-stato { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: .78rem; white-space: nowrap; }
+    .stato-rosso { background: #FDE2E1; color: #9B1C1C; }
+    .stato-giallo { background: #FEF3C7; color: #92400E; }
+    .stato-verde { background: #DCFCE7; color: #166534; }
+    .stato-grigio { background: #F3F4F6; color: #4B5563; }
+    .qs-dati { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: .35rem 1.2rem; margin: 0; }
+    .qs-dati div { border-bottom: 1px solid #F3F4F6; padding: 3px 0; }
+    .qs-dati dt { font-size: .75rem; color: #6B7280; text-transform: uppercase; letter-spacing: .02em; }
+    .qs-dati dd { margin: 0; font-size: .92rem; }
+    .qs td, .qs th { vertical-align: top; }
+    .qs-testo { white-space: pre-wrap; font-size: .9rem; }
+    .qs h2 .sottotesto { font-weight: normal; font-size: .85rem; }
+    @@media print {
+        .qs-nostampa { display: none !important; }
+        @@page { size: A4; margin: 12mm; }
+        body { font-size: 9pt; }
+        .riquadro { break-inside: avoid-page; box-shadow: none !important; border: 1px solid #ddd; }
+        .tabella-scorrevole { overflow: visible !important; max-height: none !important; }
+        a { color: inherit; text-decoration: none; }
+    }
+</style>
+
+<div class="barra-strumenti">
+    <div>
+        <h1>@a.Nome</h1>
+        <p class="sottotitolo">
+            Scheda strumento · cod. ArcLab @a.IdApparecchio · @ClassificatoreStrumento.Etichetta(s.Gruppo) ·
+            <span class="qs-stato @MotoreScadenzeStrumenti.Classe(stato)">@MotoreScadenzeStrumenti.Etichetta(stato)</span>
+            @if (a.NonInUso) { <span class="qs-stato stato-grigio">non in uso</span> }
+            · dati di ArcLab al @Model.Oggi.ToString("dd/MM/yyyy")
+        </p>
+    </div>
+    <div class="qs-nostampa" style="display:flex;gap:.4rem;flex-wrap:wrap;align-items:flex-start">
+        <button type="button" class="pulsante pulsante-tenue" onclick="window.print()">Stampa / PDF</button>
+        <a class="pulsante pulsante-tenue" href="@Url.Content("~/Qualita/Strumenti")">Elenco strumenti</a>
+    </div>
+</div>
+
+@if (s.Avvisi.Count > 0)
+{
+    <section class="riquadro riquadro-errore qs-nostampa">
+        <p><strong>Alcune parti non sono state lette da ArcLab:</strong> @string.Join(" ", s.Avvisi)</p>
+    </section>
+}
+
+<section class="riquadro qs">
+    <h2>Identificazione</h2>
+    <dl class="qs-dati">
+        <div><dt>Strumento</dt><dd>@a.Nome</dd></div>
+        <div><dt>Denominazione</dt><dd>@T(a.Denominazione)</dd></div>
+        <div><dt>Codice strumento</dt><dd>@T(a.CodiceStrumento)</dd></div>
+        <div><dt>Cod. ArcLab (apparecchio)</dt><dd>@a.IdApparecchio</dd></div>
+        <div><dt>Costruttore</dt><dd>@T(a.Costruttore)</dd></div>
+        <div><dt>Modello</dt><dd>@T(a.Modello)</dd></div>
+        <div><dt>Numero di serie</dt><dd>@T(a.Seriale)</dd></div>
+        <div><dt>Collocazione</dt><dd>@T(a.Collocazione)</dd></div>
+        <div><dt>Fornitore</dt><dd>@T(a.Fornitore)</dd></div>
+        <div><dt>Assistenza</dt><dd>@T(a.Assistenza)</dd></div>
+        <div><dt>Stato acquisto</dt><dd>@T(a.StatoAcquisto)</dd></div>
+        <div><dt>N° archivio</dt><dd>@(a.NumeroArchivio?.ToString() ?? "—")</dd></div>
+        <div><dt>Ricevimento</dt><dd>@D(a.DataRicevimento)</dd></div>
+        <div><dt>Collaudo</dt><dd>@D(a.DataCollaudo)</dd></div>
+        <div><dt>Messa in servizio</dt><dd>@D(a.DataEsercizio)</dd></div>
+        <div><dt>In uso</dt><dd>@(a.NonInUso ? "no" : "sì")</dd></div>
+    </dl>
+</section>
+
+<section class="riquadro qs">
+    <h2>Uso</h2>
+    <dl class="qs-dati">
+        <div><dt>Utilizzo</dt><dd>@T(a.Utilizzo)</dd></div>
+    </dl>
+    @if (!string.IsNullOrWhiteSpace(a.IstruzioniUso))
+    {
+        <h3 style="margin-top:.8rem">Istruzioni d'uso</h3>
+        <div class="qs-testo">@a.IstruzioniUso.Trim()</div>
+    }
+    <h3 style="margin-top:.8rem">Metodi di prova che usano lo strumento <span class="sottotesto">(@s.Metodi.Count)</span></h3>
+    @if (s.Metodi.Count == 0)
+    {
+        <p class="sottotesto">Nessun metodo collegato in ArcLab.</p>
+    }
+    else
+    {
+        <div class="tabella-scorrevole">
+            <table class="tabella">
+                <thead><tr><th>Sigla</th><th>Metodo</th><th>Revisione</th><th>Data revisione</th><th>Attivo</th></tr></thead>
+                <tbody>
+                    @foreach (var m in s.Metodi)
+                    {
+                        <tr><td>@T(m.Sigla)</td><td>@T(m.Metodo)</td><td>@T(m.CodiceRevisione)</td><td>@D(m.DataRevisione)</td><td>@(m.Attivo == false ? "no" : "sì")</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    @if (s.Collegamenti.Count > 0)
+    {
+        <h3 style="margin-top:.8rem">Apparecchiature collegate</h3>
+        <div class="tabella-scorrevole">
+            <table class="tabella">
+                <thead><tr><th>Collegamento</th><th>Cod.</th><th>Strumento</th><th>Seriale</th><th>In uso</th></tr></thead>
+                <tbody>
+                    @foreach (var c in s.Collegamenti)
+                    {
+                        <tr>
+                            <td>@(c.Verso == "collegato a" ? "questo strumento è collegato a" : "collegato a questo strumento")</td>
+                            <td>@c.IdApparecchio</td>
+                            <td><a href="@Url.Content($"~/Qualita/Strumento/{c.IdApparecchio}")">@c.Nome</a></td>
+                            <td>@T(c.Seriale)</td>
+                            <td>@(c.NonInUso ? "no" : "sì")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    else if (!string.IsNullOrWhiteSpace(a.Associato1) || !string.IsNullOrWhiteSpace(a.Associato2))
+    {
+        <p class="sottotesto" style="margin-top:.6rem">Associato (testo in ArcLab, senza «Cod:»): @string.Join(" · ", new[] { a.Associato1, a.Associato2 }.Where(x => !string.IsNullOrWhiteSpace(x)))</p>
+    }
+</section>
+
+<section class="riquadro qs">
+    <h2>Piani attivi <span class="sottotesto">(@pianiAttivi.Count)</span></h2>
+    @if (pianiAttivi.Count == 0)
+    {
+        <p><span class="qs-stato stato-rosso">Nessun piano attivo</span> Lo strumento non ha tarature, controlli o manutenzioni programmati in ArcLab.</p>
+    }
+    else
+    {
+        <div class="tabella-scorrevole">
+            <table class="tabella">
+                <thead>
+                    <tr><th>Attività / piano</th><th>Valore</th><th>Limiti</th><th>Inc. max ammessa</th><th>Frequenza</th><th>Ultima</th><th>Scadenza</th><th>Stato</th><th>Responsabili</th><th>Procedura</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in pianiAttivi)
+                    {
+                        var sp = MotoreScadenzeStrumenti.StatoPiano(p, Model.Oggi);
+                        var u = string.IsNullOrWhiteSpace(p.Unita) ? "" : " " + p.Unita!.Trim();
+                        <tr>
+                            <td><strong>@T(p.Attivita)</strong><br /><span class="sottotesto">@T(p.NomePiano)@(string.IsNullOrWhiteSpace(p.CodPiano) ? "" : " · " + p.CodPiano)</span>
+                                @if (!string.IsNullOrWhiteSpace(p.ParteInteressata)) { <br /><span class="sottotesto">parte: @p.ParteInteressata</span> }</td>
+                            <td>@(p.ValoreImpostato is not null ? "impostato " + Num(p.ValoreImpostato) + u : p.ValoreTeorico is not null ? "teorico " + Num(p.ValoreTeorico) + u : "—")</td>
+                            <td style="white-space:nowrap">@(p.LimiteInferiore is null && p.LimiteSuperiore is null ? "—" : Num(p.LimiteInferiore) + " / " + Num(p.LimiteSuperiore) + u)</td>
+                            <td>@Num(p.IncertezzaMaxAmmessa)</td>
+                            <td>@p.Frequenza</td>
+                            <td style="white-space:nowrap">@D(p.UltimaEsecuzione)<br /><span class="sottotesto">@p.NumeroInterventi interventi</span></td>
+                            <td style="white-space:nowrap">@D(p.Scadenza)</td>
+                            <td><span class="qs-stato @MotoreScadenzeStrumenti.Classe(sp)">@MotoreScadenzeStrumenti.Etichetta(sp)</span></td>
+                            <td>@T(p.Responsabili)</td>
+                            <td>
+                                @T(p.Procedura)@if (!string.IsNullOrWhiteSpace(p.ProceduraRevisione)) { <span class="sottotesto"> rev. @p.ProceduraRevisione</span> }
+                                @{ var lk = PulisciLink(p.ProceduraLink); }
+                                @if (Link(lk)) { <br /><a href="@Href(lk)" target="_blank" rel="noopener" class="qs-nostampa">apri</a> }
+                                @if (!string.IsNullOrWhiteSpace(p.AzioneCorrettiva)) { <br /><span class="sottotesto">azione correttiva: @p.AzioneCorrettiva</span> }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    @if (pianiNonAttivi.Count > 0)
+    {
+        <details class="qs-nostampa" style="margin-top:.6rem">
+            <summary>Piani non attivi (@pianiNonAttivi.Count)</summary>
+            <ul>
+                @foreach (var p in pianiNonAttivi) { <li>@T(p.Attivita) · @T(p.NomePiano) · ultima @D(p.UltimaEsecuzione)</li> }
+            </ul>
+        </details>
+    }
+</section>
+
+<section class="riquadro qs">
+    <h2>Rapporti di taratura in LaboratorioAI <span class="sottotesto">(@Model.Rapporti.Count)</span></h2>
+    @if (Model.Rapporti.Count == 0)
+    {
+        <p class="sottotesto">Nessun rapporto di taratura, mappatura o taratura bilancia registrato in LaboratorioAI per questo strumento.</p>
+    }
+    else
+    {
+        <div class="tabella-scorrevole">
+            <table class="tabella">
+                <thead><tr><th>Tipo</th><th>N° rapporto</th><th>Data</th><th>Scadenza</th><th class="qs-nostampa"></th></tr></thead>
+                <tbody>
+                    @foreach (var r in Model.Rapporti)
+                    {
+                        <tr>
+                            <td>@r.Tipo</td><td>@T(r.Numero)</td><td>@D(r.Data)</td><td>@D(r.Scadenza)</td>
+                            <td class="qs-nostampa">
+                                @if (r.PuoScaricare) { <button type="button" class="pulsante pulsante-tenue" data-rapporto="@r.UrlRapporto">PDF</button> }
+                                else { <span class="sottotesto">serve il permesso del modulo</span> }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+<section class="riquadro qs">
+    <h2>Storico degli interventi <span class="sottotesto">(@s.Interventi.Count)</span></h2>
+    @if (s.Interventi.Count == 0)
+    {
+        <p class="sottotesto">Nessun intervento registrato in ArcLab.</p>
+    }
+    else
+    {
+        <div class="tabella-scorrevole" style="max-height:32rem">
+            <table class="tabella">
+                <thead><tr><th>Data</th><th>Attività / piano</th><th>Eseguito da</th><th class="numerico">Valore misurato</th><th>Conforme</th><th class="numerico">Fattore corr.</th><th>Rientro</th><th>Note</th></tr></thead>
+                <tbody>
+                    @foreach (var i in s.Interventi)
+                    {
+                        var lk = PulisciLink(i.Link);
+                        <tr>
+                            <td style="white-space:nowrap">@D(i.Data)</td>
+                            <td>@T(i.Attivita)<br /><span class="sottotesto">@T(i.NomePiano)</span></td>
+                            <td>@T(i.Operatore)</td>
+                            <td class="numerico">@Num(i.ValoreMisurato)</td>
+                            <td>@(i.Conforme switch { true => "sì", false => "NO", _ => "—" })</td>
+                            <td class="numerico">@Num(i.FattoreCorrezione)</td>
+                            <td>@(i.DataRientro is null ? "" : D(i.DataRientro))</td>
+                            <td>@i.Note?.Trim()@if (Link(lk)) { <br /><a href="@Href(lk)" target="_blank" rel="noopener" class="qs-nostampa">certificato</a> }</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@section Script {
+    <script type="module" src="~/js/moduli/qualita.js" asp-append-version="true"></script>
+}

@@ -218,10 +218,13 @@ public class PreventiviController : Controller
     /// intervallo sulla data dell'offerta (o di creazione se manca), estremi compresi.
     /// </summary>
     [HttpGet("api/preventivi/elenco")]
-    public async Task<IActionResult> Elenco([FromQuery] string? testo, [FromQuery] DateTime? dal, [FromQuery] DateTime? al, CancellationToken ct)
+    public async Task<IActionResult> Elenco([FromQuery] string? testo, [FromQuery] DateTime? dal, [FromQuery] DateTime? al,
+        [FromQuery] bool daApprovare, CancellationToken ct)
     {
         var q = _ctx.Preventivi.AsNoTracking().Where(p => p.Attivo && p.DataCancellazione == null);
         var filtrato = false;
+        // 04/12/2026: solo i preventivi con richiesta di approvazione dei prezzi sotto il minimo in attesa.
+        if (daApprovare) { filtrato = true; q = q.Where(p => p.Stato == StatoPreventivo.DaApprovare); }
 
         var t = (testo ?? "").Trim();
         if (t.Length > 0)

@@ -1567,3 +1567,17 @@ Principio: nei documenti per il cliente nessun impegno non richiesto da legge, n
 
 ## 03/12/2026 — Compensi soci mese per mese: riporto dall'anno prima a parte
 - Nella situazione a fine mese la prima riga mostra il riporto dall'anno prima (differenza dell'anno prima o recupero scritto a mano); nei mesi il maturato è quello dell'anno, senza riporto. Il saldo comprende il riporto. Stessa impostazione nella previsione di fine anno (colonna «Riporto»).
+
+## 04/12/2026 — Preventivi da approvare: contatore sulla home e filtri
+- Home: contatore «da approvare» su Preventivi analisi e Preventivi consulenza, solo per chi ha il permesso preventivi.approva.
+- Preventivi analisi: casella «Solo da approvare ⚑» nel registro (anche con /Preventivi?daApprovare=1).
+- Preventivi consulenza: nel filtro Stato la voce «⚑ da approvare (tutti gli anni)» e il segno ⚑ accanto allo stato dei contratti in attesa.
+- E-mail agli approvatori: indicazione del filtro. Nessuna migrazione.
+
+## 04/12/2026 — Sezione Qualità, fase 1: elenco strumenti e scheda strumento
+- Nuova cartella «Qualità» (permessi qualita.consulta e qualita.gestisci, dati una volta sola a Responsabile, Responsabile Qualità, Qualità, Tecnico; Amministratori come sempre).
+- Elenco strumenti (/Qualita/Strumenti): apparecchiature di ArcLab in sola lettura con gruppo, costruttore, modello, seriale, collocazione, piani attivi, stato delle scadenze (scaduto, mai eseguito, in scadenza 30 giorni, in regola, senza piano), prossima scadenza e ultima taratura; filtri, Excel (registrato nel registro attività), stampa/PDF; anche gli strumenti non in uso su richiesta.
+- Scheda strumento (/Qualita/Strumento/{id}): identificazione, uso e istruzioni, metodi di prova collegati, apparecchiature collegate (Associato «Cod:»), piani con limiti, unità, incertezza, frequenza, responsabili, procedura e stato, storico degli interventi con operatore, valore, conformità, fattore di correzione, rientro e certificato, rapporti di taratura fatti in LaboratorioAI (PDF). Stampa/PDF.
+- Contatore sulla home: strumenti in uso con un piano scaduto o mai eseguito.
+- Classificatore degli strumenti: nuovi gruppi (bilance, pipette, strumenti di misura, autoclavi, cappe), visibili anche nello scadenziario.
+- Nessuna migrazione: i permessi si creano all'avvio.

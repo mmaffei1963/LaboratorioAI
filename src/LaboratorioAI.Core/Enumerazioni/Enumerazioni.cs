@@ -66,7 +66,9 @@ public enum AreaFunzionale
     /// <summary>Limiti normativi per la validazione dei Rapporti di Prova (17/10/2026).</summary>
     LimitiNormativi   = 31,
     /// <summary>Manualistica per i clienti: privacy e, a seguire, piscine, legionellosi, HACCP (01/11/2026).</summary>
-    Manualistica      = 32
+    Manualistica      = 32,
+    /// <summary>Qualità del laboratorio: strumenti, schede, scadenziari (04/12/2026).</summary>
+    Qualita           = 33
 }
 
 /// <summary>Stato di un DVR piscina salvato nel database.</summary>

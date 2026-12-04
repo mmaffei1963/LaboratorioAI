@@ -269,6 +269,7 @@ builder.Services.AddSingleton<IGeneratoreReportTempLog, GeneratoreReportTempLog>
 
 // ── Scadenziario tarature ──────────────────────────────────────
 builder.Services.AddScoped<IRepositoryScadenziario, RepositoryScadenziario>();
+builder.Services.AddScoped<IRepositoryQualitaStrumenti, RepositoryQualitaStrumenti>();
 builder.Services.AddScoped<LaboratorioAI.Dati.Import.IImportatoreTermometriEsterni, LaboratorioAI.Dati.Import.ImportatoreTermometriEsterni>();
 builder.Services.AddSingleton<IGeneratoreEtichetteTermometri, GeneratoreEtichetteTermometri>();
 

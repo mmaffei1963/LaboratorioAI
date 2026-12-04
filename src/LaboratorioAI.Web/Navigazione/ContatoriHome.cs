@@ -59,6 +59,17 @@ public sealed class ServizioContatoriHome
             (sp, _, ct) => sp.GetRequiredService<ContestoLaboratorioAI>().ProposteControllo
                 .CountAsync(p => p.Attivo && p.DataCancellazione == null && p.Stato == StatoProposta.DaApprovare, ct)),
 
+        // 04/12/2026: preventivi con prezzi sotto il minimo in attesa di approvazione (solo per chi può approvare).
+        new("/Preventivi", "da approvare", "preventivi analisi con prezzi sotto il minimo in attesa della tua approvazione", false,
+            (sp, _, ct) => sp.GetRequiredService<ContestoLaboratorioAI>().Preventivi
+                .CountAsync(p => p.Attivo && p.DataCancellazione == null && p.Stato == StatoPreventivo.DaApprovare, ct),
+            Permessi.PreventiviApprova),
+        new("/PreventiviConsulenza", "da approvare", "contratti di consulenza con analisi sotto il prezzo minimo in attesa della tua approvazione", false,
+            async (sp, _, ct) => (await LaboratorioAI.Web.Controllers.PreventiviConsulenzaController
+                    .QueryDaApprovare(sp.GetRequiredService<ContestoLaboratorioAI>()).Include(p => p.Analisi).ToListAsync(ct))
+                .Count(LaboratorioAI.Web.Servizi.ApprovazionePrezziMinimi.InAttesa),
+            Permessi.PreventiviApprova),
+
         // ── Consulenza ── (chi non gestisce i rapportini vede solo i propri, come nella pagina)
         new("/Rapportini", "da confermare", "rapportini inviati o contestati, da confermare", true,
             RapportiniDaConfermareAsync),
@@ -76,6 +87,11 @@ public sealed class ServizioContatoriHome
         // ── Strumenti e tarature ──
         new("/Scadenziario", "in scadenza", $"tarature scadute o in scadenza entro {GiorniTarature} giorni", false,
             async (sp, _, ct) => (await sp.GetRequiredService<IRepositoryScadenziario>().ScadenziarioInterniAsync(GiorniTarature, ct)).Count),
+
+        // ── Qualità ── (04/12/2026) strumenti in uso con un piano scaduto o mai eseguito.
+        new("/Qualita/Strumenti", "da sistemare", "strumenti in uso con un piano scaduto o mai eseguito", false,
+            async (sp, _, ct) => (await sp.GetRequiredService<IRepositoryQualitaStrumenti>().ElencoAsync(false, DateTime.Today, ct))
+                .Count(s => s.Stato is LaboratorioAI.Core.Modelli.StatoScadenza.Scaduto or LaboratorioAI.Core.Modelli.StatoScadenza.MaiEseguito)),
 
         // ── Monitor Econorma ──
         new("/MonitorTemperature/Sonde", "da verificare", "sonde con il seriale da verificare (diverso da ArcLab, doppio o non mappato)", false,

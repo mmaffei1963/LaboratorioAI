@@ -1,4 +1,4 @@
-﻿using LaboratorioAI.Core.Costanti;
+using LaboratorioAI.Core.Costanti;
 
 namespace LaboratorioAI.Web.Navigazione;
 
@@ -29,6 +29,7 @@ public static class Icone
     public const string Thermo = "M10 5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0zM12 10v6";
     public const string Euro = "M16 6.5a6.5 6.5 0 1 0 0 11M5 10h8M5 14h8";
     public const string Gear = "M4 6h16M4 12h16M4 18h16M9 4v4M15 10v4M8 16v4";
+    public const string Shield = "M12 3l7 3v6c0 4.5-3 7.5-7 9c-4-1.5-7-4.5-7-9V6zM9 12l2 2l4-4";
 }
 
 /// <summary>
@@ -112,6 +113,11 @@ public static class MenuApplicazione
             new("Mappatura incubatori", "/Mappatura", Permessi.MappaturaEsegui, "Mappatura termica e validazione."),
             new("Taratura bilance", "/Bilance", Permessi.BilanceEsegui, "Taratura e validazione delle bilance."),
             new("Scadenziario tarature", "/Scadenziario", Permessi.ScadenziarioVisualizza, "Scadenze delle tarature e pianificazione."),
+        }),
+        // 04/12/2026: sezione Qualità del laboratorio (claude/definizione-qualita-strumenti.md). Strumenti e tarature resta a parte.
+        new("Qualità", "Qualità", "Strumenti, schede e scadenze", Icone.Shield, new List<VoceMenu>
+        {
+            new("Elenco strumenti", "/Qualita/Strumenti", Permessi.QualitaConsulta, "Strumenti di ArcLab con caratteristiche, piani e stato delle scadenze; scheda di ogni strumento."),
         }),
         new("Monitor Econorma", "Monitor Econorma", "Temperature delle sonde", Icone.Thermo, new List<VoceMenu>
         {

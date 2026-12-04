@@ -30,6 +30,7 @@ public static class Popolamento
         var nuoviCompensiSoci = !await ctx.Permessi.AnyAsync(p => p.Codice == Permessi.CompensiSociConsulta, ct);
         var nuovaRicercaFatture = !await ctx.Permessi.AnyAsync(p => p.Codice == Permessi.RicercaFattureConsulta, ct);
         var nuovePresenze = !await ctx.Permessi.AnyAsync(p => p.Codice == Permessi.PresenzeTimbra, ct);
+        var nuovaQualita = !await ctx.Permessi.AnyAsync(p => p.Codice == Permessi.QualitaConsulta, ct);
         await PopolaPermessiAsync(ctx, ct);
         await PopolaRuoliAsync(ctx, primaVolta, ct);
         // 16/11/2026: la max incertezza ammessa delle bilance è ora in % del carico minimo di linearità; i valori vecchi
@@ -80,6 +81,23 @@ public static class Popolamento
                 }
                 await ctx.SaveChangesAsync(ct);
             }
+        }
+        if (nuovaQualita && !primaVolta)
+        {
+            // 04/12/2026: la sezione Qualità va una volta sola, quando nascono i permessi, a Laboratorio e Qualità
+            // (decisione di Mirko: Responsabile, Responsabile Qualità, Qualità, Tecnico; non Campionatore e Accettazione).
+            // Poi si gestisce da «Utenti e ruoli». Gli Amministratori li ricevono come tutti i permessi.
+            var permessiQualita = await ctx.Permessi
+                .Where(p => p.Codice == Permessi.QualitaConsulta || p.Codice == Permessi.QualitaGestisci).ToListAsync(ct);
+            foreach (var codice in new[] { Ruoli.Responsabile, Ruoli.ResponsabileQualita, Ruoli.Qualita, Ruoli.Tecnico })
+            {
+                var ruolo = await ctx.Ruoli.FirstOrDefaultAsync(r => r.Codice == codice, ct);
+                if (ruolo is null) continue;
+                foreach (var permesso in permessiQualita)
+                    if (!await ctx.RuoliPermessi.AnyAsync(rp => rp.IdRuolo == ruolo.IdRuolo && rp.IdPermesso == permesso.IdPermesso, ct))
+                        ctx.RuoliPermessi.Add(new RuoloPermesso { IdRuolo = ruolo.IdRuolo, IdPermesso = permesso.IdPermesso });
+            }
+            await ctx.SaveChangesAsync(ct);
         }
         if (nuovaRicercaFatture && !primaVolta)
         {
@@ -268,6 +286,9 @@ public static class Popolamento
         (Permessi.ManualisticaModelliApprova,  "Manualistica: approvare le revisioni dei modelli",              AreaFunzionale.Manualistica),
         (Permessi.ManualisticaImpostazioni,    "Manualistica: pannello di controllo e voci delle tendine",      AreaFunzionale.Manualistica),
         (Permessi.ManualisticaApprovatori,     "Manualistica: indicare chi approva i modelli di ogni tipo",     AreaFunzionale.Manualistica),
+
+        (Permessi.QualitaConsulta, "Qualità: consultare elenco e schede degli strumenti",                    AreaFunzionale.Qualita),
+        (Permessi.QualitaGestisci, "Qualità: aggiungere documenti ed eventi degli strumenti (dati non ArcLab)", AreaFunzionale.Qualita),
     ];
 
     // ── Ruoli ──────────────────────────────────────────────────────

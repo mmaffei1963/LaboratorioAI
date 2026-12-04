@@ -6,6 +6,12 @@ public enum GruppoStrumento
     Termometri,
     IncubatoriTermostati,
     FrigoCongelatori,
+    // 04/12/2026: gruppi in più per l'elenco strumenti della sezione Qualità (prima finivano in «Altro»).
+    Bilance,
+    PipetteDispensatori,
+    Misuratori,
+    Sterilizzazione,
+    Cappe,
     Altro
 }
 
@@ -23,6 +29,12 @@ public static class ClassificatoreStrumento
         if (Ha("incubat", "termostat", "stufa", "cella", "camera", "bagno")) return GruppoStrumento.IncubatoriTermostati;
         // Termometri / sonde / registratori
         if (Ha("termometr", "sonda", "econorma", "registrator", "datalogg", "data logg")) return GruppoStrumento.Termometri;
+        if (Ha("bilanc", "pesier", "masse ", "massa ")) return GruppoStrumento.Bilance;
+        if (Ha("pipett", "dispensat", "buretta", "micropip")) return GruppoStrumento.PipetteDispensatori;
+        if (Ha("autoclav", "sterilizz")) return GruppoStrumento.Sterilizzazione;
+        if (Ha("cappa", "cappe")) return GruppoStrumento.Cappe;
+        if (Ha("phmetr", "ph-metr", "ph metr", "conduttim", "ossimetr", "fotometr", "spettrofot", "torbidim", "cloro", "rifrattom", "densim", "luminom", "igrometr", "manometr", "cronometr", "timer"))
+            return GruppoStrumento.Misuratori;
         return GruppoStrumento.Altro;
     }
 
@@ -31,6 +43,11 @@ public static class ClassificatoreStrumento
         GruppoStrumento.Termometri => "Termometri",
         GruppoStrumento.IncubatoriTermostati => "Incubatori / Termostati / Stufe",
         GruppoStrumento.FrigoCongelatori => "Frigoriferi / Congelatori",
+        GruppoStrumento.Bilance => "Bilance e masse",
+        GruppoStrumento.PipetteDispensatori => "Pipette e dispensatori",
+        GruppoStrumento.Misuratori => "Strumenti di misura (pH, conducibilità, fotometri…)",
+        GruppoStrumento.Sterilizzazione => "Autoclavi e sterilizzatori",
+        GruppoStrumento.Cappe => "Cappe",
         _ => "Altro"
     };
 }

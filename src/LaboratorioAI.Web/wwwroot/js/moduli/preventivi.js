@@ -46,6 +46,7 @@ function parametriRegistro() {
     if (t) p.set('testo', t);
     if (dal) p.set('dal', dal);
     if (al) p.set('al', al);
+    if ($('r-da-approvare').checked) p.set('daApprovare', 'true');
     return p;
 }
 let timerRegistro = null;
@@ -985,8 +986,11 @@ function avvia() {
     $('r-testo').addEventListener('input', caricaRegistroRitardato);
     $('r-dal').addEventListener('change', caricaRegistroRitardato);
     $('r-al').addEventListener('change', caricaRegistroRitardato);
+    // 04/12/2026: filtro «Solo da approvare»; /Preventivi?daApprovare=1 (contatore della home, e-mail) lo apre già spuntato.
+    $('r-da-approvare').checked = new URLSearchParams(location.search).has('daApprovare');
+    $('r-da-approvare').addEventListener('change', caricaRegistroRitardato);
     $('r-pulisci').addEventListener('click', () => {
-        $('r-testo').value = ''; $('r-dal').value = ''; $('r-al').value = '';
+        $('r-testo').value = ''; $('r-dal').value = ''; $('r-al').value = ''; $('r-da-approvare').checked = false;
         caricaRegistro().catch(e => console.error(e));
     });
 
