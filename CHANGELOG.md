@@ -1609,3 +1609,9 @@ Principio: nei documenti per il cliente nessun impegno non richiesto da legge, n
 - Una procedura per metodo (la attiva più recente): ogni prova conta una volta sola anche se il metodo ha più procedure.
 - Elenchi strumenti: piccola correzione dell'intestazione di stampa.
 - Nessuna migrazione.
+
+## 04/12/2026 — PT: metodi scoperti per operatore ed esclusioni dalla copertura
+- Nuova pagina «Scoperti per operatore» (/Qualita/Pt/Operatori): per ogni operatore in servizio i metodi accreditati senza un suo PT esterno nel periodo (da 1 a 8 anni), con «mai fatto» o la data dell'ultimo PT; riepilogo iniziale per operatore; stampa/PDF.
+- Copertura PT: periodo fino a 96 mesi (passi di 12); non contano superfici, acque in 250 ml, metodi con «UC > 1» e Salmonella diversa da 250 (elenco dei metodi esclusi in fondo alla pagina).
+- Nuova impostazione «Qualita.PT.OperatoriEsclusi» (Impostazioni documenti), predefinito «Pesaresi Martina»: operatori che non lavorano più ma non hanno la fine servizio in ArcLab.
+- Nessuna migrazione.

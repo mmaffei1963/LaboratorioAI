@@ -34,6 +34,7 @@
         <a href="@Url.Content("~/Qualita/Pt/Risultati")">Risultati metodo-operatore</a>
         <a href="@Url.Content("~/Qualita/Pt/Grafico")">Grafico z-score</a>
         <a href="@Url.Content("~/Qualita/Pt/Copertura")" class="attiva">Copertura PT</a>
+        <a href="@Url.Content("~/Qualita/Pt/Operatori")">Scoperti per operatore</a>
     </nav>
     <form method="get" action="@Url.Content("~/Qualita/Pt/Copertura")" class="pt-nostampa" style="display:flex;gap:.6rem;align-items:flex-end;flex-wrap:wrap;margin-bottom:.6rem">
         <label>Periodo
@@ -72,5 +73,14 @@
             </tbody>
         </table>
     </div>
-    <p class="sottotesto" style="margin-top:.6rem">Colonne degli operatori: mese e anno dell'ultimo PT esterno sul metodo; verde se nel periodo, rosso se più vecchio, «–» se mai fatto. Operatori in servizio = con almeno un PT esterno e senza data di fine servizio in ArcLab.</p>
+    @if (Model.Esclusi.Count > 0)
+    {
+        <details class="pt-nostampa" style="margin-top:.6rem">
+            <summary>Metodi accreditati che non contano nella copertura (@Model.Esclusi.Count)</summary>
+            <ul class="sottotesto">
+                @foreach (var e in Model.Esclusi) { <li>@e.Metodo.IntestazioneMetodo — <em>@e.Motivo</em></li> }
+            </ul>
+        </details>
+    }
+    <p class="sottotesto" style="margin-top:.6rem">Non contano: superfici, acque in 250 ml, metodi con «UC &gt; 1», Salmonella diversa da 250. Operatori esclusi in Impostazioni documenti («Operatori esclusi dalla copertura PT»). Colonne degli operatori: mese e anno dell'ultimo PT esterno sul metodo; verde se nel periodo, rosso se più vecchio, «–» se mai fatto. Operatori in servizio = con almeno un PT esterno e senza data di fine servizio in ArcLab.</p>
 </section>

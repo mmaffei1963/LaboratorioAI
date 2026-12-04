@@ -80,6 +80,24 @@ public static class MotorePt
     /// <summary>Prove valide minime nel periodo recente per usarlo al posto dello storico.</summary>
     public const int MinimoRecente = 5;
 
+    /// <summary>
+    /// Metodi accreditati che NON contano nella copertura PT (decisione di Mirko, 04/12/2026), con il motivo; null se il
+    /// metodo conta. Le superfici non sono accreditate come matrice (si prova il metodo); le acque in 250 ml e i metodi
+    /// con «UC &gt; 1» sono gli stessi metodi già coperti; della Salmonella conta solo il metodo «250».
+    /// Il testo controllato è parametro + metodo + dettagli + riferimento bibliografico.
+    /// </summary>
+    public static string? MotivoEsclusioneCopertura(ProvaPt m)
+    {
+        var t = string.Join(" ", new[] { m.NomeParametro, m.CodMetodo, m.DettagliMetodo, m.RifBiblio }.Where(x => x is not null)).ToLowerInvariant();
+        bool Ha(string re) => System.Text.RegularExpressions.Regex.IsMatch(t, re);
+        if (t.Contains("superfic")) return "superfici (si prova il metodo)";
+        if (Ha(@"\buc\s*>\s*1")) return "UC > 1 (stesso metodo)";
+        var salmonella = t.Contains("salmonell");
+        if (salmonella) return t.Contains("250") ? null : "Salmonella diversa da 250";
+        if (Ha(@"250\s*ml")) return "acque in 250 ml (stesso metodo)";
+        return null;
+    }
+
     /// <summary>OK se |z| ≤ 2; WARN se 2 &lt; |z| &lt; 3; FAIL se |z| ≥ 3.</summary>
     public static EsitoPt Esito(double z)
     {

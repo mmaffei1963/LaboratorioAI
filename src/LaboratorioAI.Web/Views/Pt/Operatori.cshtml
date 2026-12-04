@@ -1,0 +1,93 @@
+@model LaboratorioAI.Web.Controllers.ModelloOperatoriPt
+@{
+    string Periodo(int m) => m % 12 == 0 ? (m / 12 == 1 ? "1 anno" : $"{m / 12} anni") : $"{m} mesi";
+}
+@* Metodi accreditati scoperti da PT per operatore (04/12/2026). *@
+<style>
+    .pt-schede { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: .6rem; }
+    .pt-schede a { padding: 4px 10px; border: 1px solid #D1D5DB; border-radius: 6px; text-decoration: none; font-size: .85rem; }
+    .pt-schede a.attiva { background: #1F4E78; color: #fff; border-color: #1F4E78; }
+    .so h2 { margin: 1rem 0 .3rem; padding: 4px 8px; background: #FFF59D; font-size: 1rem; }
+    .so .mai { color: #9B1C1C; font-weight: 700; }
+    .so .vecchio { color: #92400E; }
+    @@media print {
+        .pt-nostampa { display: none !important; }
+        @@page { size: A4; margin: 10mm; @@bottom-right { content: "Pagina " counter(page) " di " counter(pages); font-size: 8pt; } }
+        .so h2 { -webkit-print-color-adjust: exact; print-color-adjust: exact; break-after: avoid; }
+        .tabella-scorrevole { overflow: visible !important; max-height: none !important; }
+    }
+</style>
+<div class="barra-strumenti">
+    <div>
+        <h1>Metodi accreditati scoperti da PT, per operatore</h1>
+        <p class="sottotitolo">Per ogni operatore in servizio, i metodi accreditati (@Model.MetodiTotali, esclusi superfici, acque in 250 ml, UC &gt; 1 e Salmonella diversa da 250) senza un suo PT esterno negli ultimi @Periodo(Model.Mesi) (dal @Model.Limite.ToString("dd/MM/yyyy")): <span class="mai">mai fatto</span> o <span class="vecchio">fatto prima</span>. Dati ArcLab al @Model.Oggi.ToString("dd/MM/yyyy").</p>
+    </div>
+</div>
+
+<section class="riquadro so">
+    <nav class="pt-schede pt-nostampa">
+        <a href="@Url.Content("~/Qualita/Pt")">Riepilogo per operatore</a>
+        <a href="@Url.Content("~/Qualita/Pt/Risultati")">Risultati metodo-operatore</a>
+        <a href="@Url.Content("~/Qualita/Pt/Grafico")">Grafico z-score</a>
+        <a href="@Url.Content("~/Qualita/Pt/Copertura")">Copertura PT</a>
+        <a href="@Url.Content("~/Qualita/Pt/Operatori")" class="attiva">Scoperti per operatore</a>
+    </nav>
+    <form method="get" action="@Url.Content("~/Qualita/Pt/Operatori")" class="pt-nostampa" style="display:flex;gap:.6rem;align-items:flex-end;flex-wrap:wrap;margin-bottom:.6rem">
+        <label>Periodo
+            <select name="mesi" onchange="this.form.submit()">
+                @foreach (var m in LaboratorioAI.Web.Controllers.PtController.MesiCopertura)
+                {
+                    <option value="@m" selected="@(m == Model.Mesi)">ultimi @Periodo(m)</option>
+                }
+            </select>
+        </label>
+        <button type="button" class="pulsante pulsante-tenue" onclick="window.print()">Stampa / PDF</button>
+    </form>
+
+    <div class="tabella-scorrevole pt-nostampa">
+        <table class="tabella" style="max-width:40rem">
+            <thead><tr><th>Operatore</th><th class="numerico">Metodi coperti</th><th class="numerico">Scoperti</th><th class="numerico">di cui mai fatti</th></tr></thead>
+            <tbody>
+                @foreach (var o in Model.Operatori)
+                {
+                    <tr>
+                        <td><a href="#op-@o.IdOperatore">@o.Nome</a></td>
+                        <td class="numerico">@o.Coperti</td>
+                        <td class="numerico">@o.Scoperti.Count</td>
+                        <td class="numerico">@o.Scoperti.Count(s => s.Ultima is null)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @foreach (var o in Model.Operatori)
+    {
+        <h2 id="op-@o.IdOperatore">@o.Nome — @o.Scoperti.Count metodi scoperti su @Model.MetodiTotali</h2>
+        if (o.Scoperti.Count == 0)
+        {
+            <p class="sottotesto">Tutti i metodi accreditati hanno un suo PT nel periodo.</p>
+        }
+        else
+        {
+            <div class="tabella-scorrevole">
+                <table class="tabella">
+                    <thead><tr><th>Metodo</th><th>Ultimo PT dell'operatore</th></tr></thead>
+                    <tbody>
+                        @foreach (var s in o.Scoperti)
+                        {
+                            <tr>
+                                <td>@s.Metodo.IntestazioneMetodo</td>
+                                <td style="white-space:nowrap">@if (s.Ultima is DateTime d) { <span class="vecchio">@d.ToString("dd/MM/yyyy")</span> } else { <span class="mai">mai</span> }</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    }
+    @if (Model.Operatori.Count == 0)
+    {
+        <p class="sottotesto">Nessun operatore in servizio con PT esterni.</p>
+    }
+</section>

@@ -4,8 +4,10 @@ using LaboratorioAI.Core.Enumerazioni;
 using LaboratorioAI.Core.Qualita;
 using LaboratorioAI.Core.Repository;
 using LaboratorioAI.Core.Servizi;
+using LaboratorioAI.Dati.LaboratorioAI;
 using LaboratorioAI.Web.Autorizzazione;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace LaboratorioAI.Web.Controllers;
 
@@ -19,10 +21,15 @@ public class PtController : Controller
 {
     private readonly IRepositoryPt _repo;
     private readonly IServizioAudit _audit;
+    private readonly ContestoLaboratorioAI _ctx;
 
-    public PtController(IRepositoryPt repo, IServizioAudit audit)
+    /// <summary>Impostazione: operatori da non considerare nella copertura (non più in servizio ma senza fine in ArcLab).</summary>
+    public const string ChiaveOperatoriEsclusi = "Qualita.PT.OperatoriEsclusi";
+    public const string OperatoriEsclusiPredefiniti = "Pesaresi Martina";
+
+    public PtController(IRepositoryPt repo, IServizioAudit audit, ContestoLaboratorioAI ctx)
     {
-        _repo = repo; _audit = audit;
+        _repo = repo; _audit = audit; _ctx = ctx;
     }
 
     /// <summary>Filtri comuni. Anno di partenza predefinito: 4 anni fa (come il report Access).</summary>
@@ -117,20 +124,47 @@ public class PtController : Controller
 
     public static readonly int[] MesiCopertura = { 12, 24, 36, 48, 60, 72, 84, 96 };
 
+    /// <summary>
+    /// Dati della copertura: storico dei circuiti esterni sui metodi accreditati attivi, metodi che contano (esclusi
+    /// quelli di <see cref="MotorePt.MotivoEsclusioneCopertura"/>), operatori in servizio (senza fine servizio in ArcLab
+    /// e non elencati nell'impostazione «Qualita.PT.OperatoriEsclusi»).
+    /// </summary>
+    private async Task<DatiCoperturaPt> DatiCoperturaAsync(CancellationToken ct)
+    {
+        var prove = await _repo.ProveAsync(new DateTime(1990, 1, 1), true, true, ct);
+        var tutti = await _repo.MetodiAccreditatiAsync(ct);
+        var metodi = tutti.Where(me => MotorePt.MotivoEsclusioneCopertura(me) is null).ToList();
+        var esclusi = tutti.Select(me => (Metodo: me, Motivo: MotorePt.MotivoEsclusioneCopertura(me)))
+            .Where(x => x.Motivo is not null).Select(x => (x.Metodo, x.Motivo!)).ToList();
+        var oggi = DateTime.Today;
+        var conf = await _ctx.Configurazioni.AsNoTracking().FirstOrDefaultAsync(c => c.Chiave == ChiaveOperatoriEsclusi, ct);
+        var nomiEsclusi = (string.IsNullOrWhiteSpace(conf?.Valore) ? OperatoriEsclusiPredefiniti : conf!.Valore!)
+            .Split(new[] { ';', ',' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(Normalizza).ToHashSet();
+        var operatori = prove.Where(p => p.IdOperatore is not null && (p.FineServizioOperatore is null || p.FineServizioOperatore > oggi)
+                && !nomiEsclusi.Contains(Normalizza(p.Operatore)))
+            .GroupBy(p => p.IdOperatore!.Value).Select(g => (Id: g.Key, Nome: g.First().Operatore ?? ""))
+            .OrderBy(o => o.Nome, StringComparer.CurrentCultureIgnoreCase).ToList();
+        var ultime = prove.Where(p => p.Data is not null).GroupBy(p => (p.IdMetodo, p.IdOperatore))
+            .ToDictionary(g => g.Key, g => g.Max(p => p.Data!.Value));
+        return new DatiCoperturaPt(prove, metodi, esclusi, operatori, ultime, nomiEsclusi.Count);
+    }
+
+    /// <summary>Nome confrontabile: minuscole e spazi singoli («Pesaresi  Martina» = «pesaresi martina»).</summary>
+    private static string Normalizza(string? s) =>
+        string.Join(' ', (s ?? "").ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries));
+
+    private sealed record DatiCoperturaPt(IReadOnlyList<ProvaPt> Prove, List<ProvaPt> Metodi, List<(ProvaPt Metodo, string Motivo)> Esclusi,
+        List<(int Id, string Nome)> Operatori, Dictionary<(int IdMetodo, int? IdOperatore), DateTime> Ultime, int NumeroOperatoriEsclusi);
+
     [HttpGet("Qualita/Pt/Copertura")]
     public async Task<IActionResult> Copertura(int? mesi, CancellationToken ct)
     {
         ViewData["Titolo"] = "Proficiency test · copertura";
         var m = mesi is int x && MesiCopertura.Contains(x) ? x : 24;
-        // Tutto lo storico dei circuiti esterni sui metodi accreditati attivi.
-        var prove = await _repo.ProveAsync(new DateTime(1990, 1, 1), true, true, ct);
-        var metodi = await _repo.MetodiAccreditatiAsync(ct);
+        var d0 = await DatiCoperturaAsync(ct);
+        var (prove, metodi, operatori, ultime) = (d0.Prove, d0.Metodi, d0.Operatori, d0.Ultime);
         var oggi = DateTime.Today;
-        var operatori = prove.Where(p => p.IdOperatore is not null && (p.FineServizioOperatore is null || p.FineServizioOperatore > oggi))
-            .GroupBy(p => p.IdOperatore!.Value).Select(g => (Id: g.Key, Nome: g.First().Operatore ?? ""))
-            .OrderBy(o => o.Nome, StringComparer.CurrentCultureIgnoreCase).ToList();
-        var ultime = prove.Where(p => p.Data is not null).GroupBy(p => (p.IdMetodo, p.IdOperatore))
-            .ToDictionary(g => g.Key, g => g.Max(p => p.Data!.Value));
         var righe = metodi.Select(me =>
         {
             var pm = prove.Where(p => p.IdMetodo == me.IdMetodo && p.Data is not null).ToList();
@@ -138,7 +172,29 @@ public class PtController : Controller
                 pm.Count(p => p.Data >= oggi.AddMonths(-m)),
                 operatori.ToDictionary(o => o.Id, o => ultime.TryGetValue((me.IdMetodo, o.Id), out var d) ? d : (DateTime?)null));
         }).ToList();
-        return View(new ModelloCoperturaPt(m, oggi, operatori, righe));
+        return View(new ModelloCoperturaPt(m, oggi, operatori, righe) { Esclusi = d0.Esclusi });
+    }
+
+    /// <summary>
+    /// Per ogni operatore in servizio, i metodi accreditati (che contano nella copertura) senza un suo PT esterno negli
+    /// ultimi <paramref name="mesi"/> mesi: mai fatto, o fatto prima del periodo (04/12/2026).
+    /// </summary>
+    [HttpGet("Qualita/Pt/Operatori")]
+    public async Task<IActionResult> Operatori(int? mesi, bool anchePeriodo, CancellationToken ct)
+    {
+        ViewData["Titolo"] = "Proficiency test · metodi scoperti per operatore";
+        var m = mesi is int x && MesiCopertura.Contains(x) ? x : 48;
+        var d0 = await DatiCoperturaAsync(ct);
+        var limite = DateTime.Today.AddMonths(-m);
+        var perOperatore = d0.Operatori.Select(o =>
+        {
+            var righe = d0.Metodi.Select(me => (Metodo: me, Ultima: d0.Ultime.TryGetValue((me.IdMetodo, o.Id), out var d) ? d : (DateTime?)null))
+                .ToList();
+            var scoperti = righe.Where(r => r.Ultima is null || r.Ultima < limite)
+                .OrderBy(r => r.Ultima is null ? 0 : 1).ThenBy(r => r.Metodo.NomeParametro, StringComparer.CurrentCultureIgnoreCase).ToList();
+            return new OperatoreScopertoPt(o.Id, o.Nome, righe.Count - scoperti.Count, scoperti);
+        }).ToList();
+        return View(new ModelloOperatoriPt(m, DateTime.Today, limite, d0.Metodi.Count, perOperatore, d0.Esclusi));
     }
 
     // ── Excel comune ──────────────────────────────────────────────────────────────────────
@@ -214,4 +270,13 @@ public sealed record ModelloPt(PtController.FiltriPt Filtri, IReadOnlyList<Prova
 
 public sealed record RigaCopertura(ProvaPt Metodo, DateTime? UltimaProva, int ProveNelPeriodo, IReadOnlyDictionary<int, DateTime?> UltimaPerOperatore);
 
-public sealed record ModelloCoperturaPt(int Mesi, DateTime Oggi, IReadOnlyList<(int Id, string Nome)> Operatori, IReadOnlyList<RigaCopertura> Righe);
+public sealed record ModelloCoperturaPt(int Mesi, DateTime Oggi, IReadOnlyList<(int Id, string Nome)> Operatori, IReadOnlyList<RigaCopertura> Righe)
+{
+    /// <summary>Metodi accreditati che non contano nella copertura, con il motivo.</summary>
+    public IReadOnlyList<(ProvaPt Metodo, string Motivo)> Esclusi { get; init; } = Array.Empty<(ProvaPt, string)>();
+}
+
+public sealed record OperatoreScopertoPt(int IdOperatore, string Nome, int Coperti, IReadOnlyList<(ProvaPt Metodo, DateTime? Ultima)> Scoperti);
+
+public sealed record ModelloOperatoriPt(int Mesi, DateTime Oggi, DateTime Limite, int MetodiTotali, IReadOnlyList<OperatoreScopertoPt> Operatori,
+    IReadOnlyList<(ProvaPt Metodo, string Motivo)> Esclusi);
