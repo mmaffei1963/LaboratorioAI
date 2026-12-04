@@ -8,7 +8,7 @@
     {
         "anagrafica" => "Elenco strumentazione",
         "operatori" => "Elenco strumentazione / operatori / piano",
-        "scadenze" => "Scadenze degli strumenti",
+        "scadenze" => "Tarature in scadenza",
         _ => "Elenco strumenti: piani, limiti e scadenze"
     };
     var tipiScelti = Model.GruppiScelti.Count == 0 || Model.GruppiScelti.Count == Model.GruppiDisponibili.Count
@@ -72,7 +72,7 @@
         <fieldset>
             <legend>Elenco</legend>
             <label><input type="radio" name="tipo" value="piani" checked="@(Model.Tipo == "piani")" /> Piani, limiti e scadenze</label>
-            <label><input type="radio" name="tipo" value="scadenze" checked="@(Model.Tipo == "scadenze")" /> Scadenze entro un periodo</label>
+            <label><input type="radio" name="tipo" value="scadenze" checked="@(Model.Tipo == "scadenze")" /> Tarature in scadenza entro un periodo</label>
             <label><input type="radio" name="tipo" value="anagrafica" checked="@(Model.Tipo == "anagrafica")" /> Elenco strumentazione (modello, seriale, date)</label>
             <label><input type="radio" name="tipo" value="operatori" checked="@(Model.Tipo == "operatori")" /> Strumentazione / operatori / piano</label>
         </fieldset>
@@ -84,7 +84,7 @@
             }
         </fieldset>
         <fieldset>
-            <legend>Scadenze (solo per «Scadenze entro un periodo»)</legend>
+            <legend>Periodo (solo per «Tarature in scadenza»)</legend>
             <label>Entro
                 <select name="giorni">
                     @foreach (var g in LaboratorioAI.Web.Controllers.QualitaController.PeriodiScadenze)
@@ -244,7 +244,7 @@
     </table>
     @if (Model.Tipo == "scadenze" && scadenze.Count == 0)
     {
-        <p class="sottotesto">Nessuna scadenza nel periodo scelto per i tipi di strumento selezionati.</p>
+        <p class="sottotesto">Nessuna taratura in scadenza nel periodo scelto per i tipi di strumento selezionati.</p>
     }
     @if (ordinati.Count == 0)
     {

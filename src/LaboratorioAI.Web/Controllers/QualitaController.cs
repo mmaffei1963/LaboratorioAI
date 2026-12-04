@@ -105,7 +105,8 @@ public class QualitaController : Controller
     /// <summary>Piani che scadono entro <paramref name="giorni"/> giorni (con <paramref name="conScaduti"/> anche scaduti e mai
     /// eseguiti), in ordine di scadenza; i mai eseguiti in testa. I piani senza data (a ore, a campioni) non ci sono.</summary>
     public static List<RigaScadenza> Scadenze(IEnumerable<StrumentoElenco> strumenti, DateTime oggi, int giorni, bool conScaduti) =>
-        strumenti.SelectMany(s => s.Piani.Select(p => new RigaScadenza(s, p, MotoreScadenzeStrumenti.StatoPiano(p, oggi),
+        // Solo le tarature (attività 25 e 26, comprese verifiche intermedie e mappature registrate come taratura): decisione di Mirko 04/12/2026.
+        strumenti.SelectMany(s => s.Piani.Where(p => AttivitaStrumenti.EUnaTaratura(p.IdAttivita)).Select(p => new RigaScadenza(s, p, MotoreScadenzeStrumenti.StatoPiano(p, oggi),
                 p.Scadenza is DateTime d ? (int)(d.Date - oggi.Date).TotalDays : null)))
             .Where(r => r.Stato == StatoScadenza.MaiEseguito ? conScaduti
                 : r.Giorni is int g && (g < 0 ? conScaduti : g <= giorni))
