@@ -1589,3 +1589,6 @@ Principio: nei documenti per il cliente nessun impegno non richiesto da legge, n
   - strumentazione / operatori / piano (come EL.07 di Access): piani attivi e operatori abilitati.
 - Scheda strumento: storico degli interventi filtrabile per tipo di intervento, piano ed esito (solo non conformi); «N. istruzioni» al posto di «N° archivio».
 - Nessuna migrazione.
+
+## 04/12/2026 — Qualità: elenco delle scadenze
+- Elenchi stampabili: nuovo elenco «Scadenze entro un periodo» (1 settimana, 15 giorni, 1 mese, 2, 3, 6 mesi, 1 anno): piani che scadono nel periodo, in ordine di scadenza, con giorni mancanti, strumento, attività e piano, ultima esecuzione, frequenza, limiti, responsabili e stato; scaduti e mai eseguiti in testa e in rosso (escludibili). Filtri per tipo di strumento e «solo i piani di taratura»; stampa/PDF ed Excel. Nessuna migrazione.

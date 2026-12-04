@@ -95,11 +95,26 @@ public class QualitaController : Controller
     //  «operatori»  = elenco strumentazione / operatori / piano (EL.07 di Access): piani attivi e operatori abilitati;
     //  «piani»      = strumenti con i piani (tarature e altri) con valori, limiti, frequenza, scadenza e stato.
 
-    public static readonly string[] TipiElenco = { "piani", "anagrafica", "operatori" };
+    //  «scadenze»   = (04/12/2026) piani che scadono entro un periodo scelto, in ordine di scadenza, con scaduti e mai eseguiti.
+    public static readonly string[] TipiElenco = { "piani", "scadenze", "anagrafica", "operatori" };
+    public static readonly int[] PeriodiScadenze = { 7, 15, 30, 60, 90, 180, 365 };
+
+    /// <summary>Una riga dell'elenco delle scadenze: un piano di uno strumento.</summary>
+    public sealed record RigaScadenza(StrumentoElenco Strumento, PianoStrumento Piano, StatoScadenza Stato, int? Giorni);
+
+    /// <summary>Piani che scadono entro <paramref name="giorni"/> giorni (con <paramref name="conScaduti"/> anche scaduti e mai
+    /// eseguiti), in ordine di scadenza; i mai eseguiti in testa. I piani senza data (a ore, a campioni) non ci sono.</summary>
+    public static List<RigaScadenza> Scadenze(IEnumerable<StrumentoElenco> strumenti, DateTime oggi, int giorni, bool conScaduti) =>
+        strumenti.SelectMany(s => s.Piani.Select(p => new RigaScadenza(s, p, MotoreScadenzeStrumenti.StatoPiano(p, oggi),
+                p.Scadenza is DateTime d ? (int)(d.Date - oggi.Date).TotalDays : null)))
+            .Where(r => r.Stato == StatoScadenza.MaiEseguito ? conScaduti
+                : r.Giorni is int g && (g < 0 ? conScaduti : g <= giorni))
+            .OrderBy(r => r.Stato == StatoScadenza.MaiEseguito ? 0 : 1).ThenBy(r => r.Piano.Scadenza)
+            .ThenBy(r => r.Strumento.Nome, StringComparer.CurrentCultureIgnoreCase).ToList();
 
     [HttpGet("Qualita/Elenchi")]
     public async Task<IActionResult> Elenchi(string? tipo, [FromQuery] int[]? gruppi, bool tutti, bool soloTarature,
-        bool alfabetico, CancellationToken ct)
+        bool alfabetico, int? giorni, bool esclusiScaduti, CancellationToken ct)
     {
         ViewData["Titolo"] = "Elenchi strumenti";
         var t = TipiElenco.Contains(tipo) ? tipo! : TipiElenco[0];
@@ -107,11 +122,16 @@ public class QualitaController : Controller
         var disponibili = elenco.Select(s => s.Gruppo).Distinct().OrderBy(g => (int)g).ToList();
         var scelti = (gruppi ?? Array.Empty<int>()).Select(g => (GruppoStrumento)g).Where(disponibili.Contains).ToList();
         var filtrato = Filtra(elenco, scelti, soloTarature);
-        return View(new ModelloElenchiStrumenti(t, disponibili, scelti, tutti, soloTarature, alfabetico, filtrato, DateTime.Today));
+        return View(new ModelloElenchiStrumenti(t, disponibili, scelti, tutti, soloTarature, alfabetico, filtrato, DateTime.Today)
+        {
+            Giorni = giorni is int gg && gg > 0 ? Math.Min(gg, 3650) : 30,
+            EsclusiScaduti = esclusiScaduti
+        });
     }
 
     [HttpGet("Qualita/Elenchi/Excel")]
-    public async Task<IActionResult> ElenchiExcel(string? tipo, [FromQuery] int[]? gruppi, bool tutti, bool soloTarature, CancellationToken ct)
+    public async Task<IActionResult> ElenchiExcel(string? tipo, [FromQuery] int[]? gruppi, bool tutti, bool soloTarature,
+        int? giorni, bool esclusiScaduti, CancellationToken ct)
     {
         var t = TipiElenco.Contains(tipo) ? tipo! : TipiElenco[0];
         var elenco = await _repo.ElencoAsync(tutti, DateTime.Today, ct, pianiCompleti: true);
@@ -120,10 +140,21 @@ public class QualitaController : Controller
             .OrderBy(s => (int)s.Gruppo).ThenBy(s => s.Nome, StringComparer.CurrentCultureIgnoreCase).ToList();
 
         using var wb = new XLWorkbook();
-        var ws = wb.Worksheets.Add(t switch { "anagrafica" => "Strumentazione", "operatori" => "Operatori e piani", _ => "Piani e scadenze" });
+        var ws = wb.Worksheets.Add(t switch { "anagrafica" => "Strumentazione", "operatori" => "Operatori e piani", "scadenze" => "Scadenze", _ => "Piani e scadenze" });
         var righe = new List<(object?[] Valori, StatoScadenza? Stato)>();
         string[] intest;
-        if (t == "anagrafica")
+        if (t == "scadenze")
+        {
+            var gg = giorni is int g0 && g0 > 0 ? Math.Min(g0, 3650) : 30;
+            intest = new[] { "Scadenza", "Giorni", "Stato", "Cod. SDA", "Strumento", "Tipo", "N° di serie", "Collocazione", "Attività", "Piano",
+                "Ultima esecuzione", "Frequenza", "Valore impostato", "Unità", "Limite inferiore", "Limite superiore", "Incertezza max ammessa", "Responsabili" };
+            foreach (var x in Scadenze(filtrato, DateTime.Today, gg, !esclusiScaduti))
+                righe.Add((new object?[] { x.Piano.Scadenza, x.Giorni, MotoreScadenzeStrumenti.Etichetta(x.Stato), x.Strumento.IdApparecchio, x.Strumento.Nome,
+                    ClassificatoreStrumento.Etichetta(x.Strumento.Gruppo), x.Strumento.Seriale, x.Strumento.Collocazione, x.Piano.Attivita, x.Piano.NomePiano,
+                    x.Piano.UltimaEsecuzione, x.Piano.Frequenza, x.Piano.ValoreImpostato ?? x.Piano.ValoreTeorico, x.Piano.Unita,
+                    x.Piano.LimiteInferiore, x.Piano.LimiteSuperiore, x.Piano.IncertezzaMaxAmmessa, x.Piano.Responsabili }, x.Stato));
+        }
+        else if (t == "anagrafica")
         {
             intest = new[] { "Cod. SDA", "Denominazione", "Descrizione", "Tipo", "Modello", "N° di serie", "In esercizio", "Ricezione", "Collaudo", "N. istruzioni", "Collocazione", "In uso" };
             foreach (var s in filtrato)
@@ -177,7 +208,8 @@ public class QualitaController : Controller
             if (stato is StatoScadenza.Scaduto or StatoScadenza.MaiEseguito)
                 ws.Range(r, 1, r, valori.Length).Style.Fill.BackgroundColor = XLColor.FromHtml("#F8CBAD");
             else if (stato is StatoScadenza.InScadenza)
-                ws.Cell(r, valori.Length).Style.Fill.BackgroundColor = XLColor.FromHtml("#FFE699");
+                (t == "scadenze" ? ws.Range(r, 1, r, valori.Length) : ws.Range(r, valori.Length, r, valori.Length))
+                    .Style.Fill.BackgroundColor = XLColor.FromHtml("#FFE699");
             r++;
         }
         var intestazione = ws.Range(1, 1, 1, intest.Length);
@@ -254,7 +286,12 @@ public class QualitaController : Controller
 
 public sealed record ModelloElenchiStrumenti(string Tipo, IReadOnlyList<GruppoStrumento> GruppiDisponibili,
     IReadOnlyList<GruppoStrumento> GruppiScelti, bool Tutti, bool SoloTarature, bool Alfabetico,
-    IReadOnlyList<StrumentoElenco> Elenco, DateTime Oggi);
+    IReadOnlyList<StrumentoElenco> Elenco, DateTime Oggi)
+{
+    /// <summary>Elenco delle scadenze: periodo in giorni da oggi e se escludere scaduti e mai eseguiti.</summary>
+    public int Giorni { get; init; } = 30;
+    public bool EsclusiScaduti { get; init; }
+}
 
 public sealed record ModelloElencoStrumenti(IReadOnlyList<StrumentoElenco> Elenco, bool Tutti, DateTime Oggi);
 

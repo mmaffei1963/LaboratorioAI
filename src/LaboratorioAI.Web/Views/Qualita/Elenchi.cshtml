@@ -8,6 +8,7 @@
     {
         "anagrafica" => "Elenco strumentazione",
         "operatori" => "Elenco strumentazione / operatori / piano",
+        "scadenze" => "Scadenze degli strumenti",
         _ => "Elenco strumenti: piani, limiti e scadenze"
     };
     var tipiScelti = Model.GruppiScelti.Count == 0 || Model.GruppiScelti.Count == Model.GruppiDisponibili.Count
@@ -16,7 +17,11 @@
     var ordinati = Model.Alfabetico
         ? Model.Elenco.OrderBy(s => s.Nome, StringComparer.CurrentCultureIgnoreCase).ThenBy(s => s.IdApparecchio).ToList()
         : Model.Elenco.OrderBy(s => (int)s.Gruppo).ThenBy(s => s.Nome, StringComparer.CurrentCultureIgnoreCase).ThenBy(s => s.IdApparecchio).ToList();
-    var colonne = Model.Tipo switch { "anagrafica" => 8, "operatori" => 4, _ => 9 };
+    var colonne = Model.Tipo switch { "anagrafica" => 8, "operatori" => 4, "scadenze" => 10, _ => 9 };
+    var scadenze = Model.Tipo == "scadenze"
+        ? LaboratorioAI.Web.Controllers.QualitaController.Scadenze(Model.Elenco, Model.Oggi, Model.Giorni, !Model.EsclusiScaduti)
+        : new List<LaboratorioAI.Web.Controllers.QualitaController.RigaScadenza>();
+    string Periodo(int g) => g switch { 7 => "1 settimana", 15 => "15 giorni", 30 => "1 mese", 60 => "2 mesi", 90 => "3 mesi", 180 => "6 mesi", 365 => "1 anno", _ => g + " giorni" };
     var gruppiSel = Model.GruppiScelti.Count == 0 ? Model.GruppiDisponibili : Model.GruppiScelti;
 }
 @* Sezione Qualità – elenchi stampabili (04/12/2026): come «elenco strumentazione» ed «EL.07» di Access, più piani e scadenze. *@
@@ -50,7 +55,7 @@
         .el-nostampa { display: none !important; }
         .riquadro { box-shadow: none !important; border: none !important; padding: 0 !important; }
         @@page {
-            size: A4 @(Model.Tipo == "piani" ? "landscape" : "portrait");
+            size: A4 @(Model.Tipo is "piani" or "scadenze" ? "landscape" : "portrait");
             margin: 12mm 10mm 14mm 10mm;
             @@bottom-left { content: "MARE.A srl – generato da LaboratorioAI il @Model.Oggi.ToString("dd/MM/yyyy") (dati ArcLab)"; font-size: 7pt; color: #555; }
             @@bottom-right { content: "Pagina " counter(page) " di " counter(pages); font-size: 8pt; }
@@ -67,6 +72,7 @@
         <fieldset>
             <legend>Elenco</legend>
             <label><input type="radio" name="tipo" value="piani" checked="@(Model.Tipo == "piani")" /> Piani, limiti e scadenze</label>
+            <label><input type="radio" name="tipo" value="scadenze" checked="@(Model.Tipo == "scadenze")" /> Scadenze entro un periodo</label>
             <label><input type="radio" name="tipo" value="anagrafica" checked="@(Model.Tipo == "anagrafica")" /> Elenco strumentazione (modello, seriale, date)</label>
             <label><input type="radio" name="tipo" value="operatori" checked="@(Model.Tipo == "operatori")" /> Strumentazione / operatori / piano</label>
         </fieldset>
@@ -76,6 +82,18 @@
             {
                 <label><input type="checkbox" name="gruppi" value="@((int)g)" checked="@(Model.GruppiScelti.Count == 0 || Model.GruppiScelti.Contains(g))" /> @ClassificatoreStrumento.Etichetta(g)</label>
             }
+        </fieldset>
+        <fieldset>
+            <legend>Scadenze (solo per «Scadenze entro un periodo»)</legend>
+            <label>Entro
+                <select name="giorni">
+                    @foreach (var g in LaboratorioAI.Web.Controllers.QualitaController.PeriodiScadenze)
+                    {
+                        <option value="@g" selected="@(g == Model.Giorni)">@Periodo(g)</option>
+                    }
+                </select>
+            </label>
+            <label><input type="checkbox" name="esclusiScaduti" value="true" checked="@Model.EsclusiScaduti" /> Escludi scaduti e mai eseguiti</label>
         </fieldset>
         <fieldset>
             <legend>Opzioni</legend>
@@ -99,12 +117,16 @@
                 <td colspan="@colonne">
                     <img src="~/img/logo_marea.png" alt="MARE.A" />
                     <span class="el-titolo">@titolo</span>
-                    <span class="el-data">@Model.Oggi.ToString("dd/MM/yyyy")<br />@tipiScelti@(Model.SoloTarature ? " · solo tarature" : "")@(Model.Tutti ? " · anche non in uso" : "")</span>
+                    <span class="el-data">@Model.Oggi.ToString("dd/MM/yyyy")@(Model.Tipo == "scadenze" ? " · entro " + Periodo(Model.Giorni) + " (" + Model.Oggi.AddDays(Model.Giorni).ToString("dd/MM/yyyy") + ")" + (Model.EsclusiScaduti ? "" : " e scaduti") : "")<br />@tipiScelti@(Model.SoloTarature ? " · solo tarature" : "")@(Model.Tutti ? " · anche non in uso" : "")</span>
                 </td>
             </tr>
             @if (Model.Tipo == "anagrafica")
             {
                 <tr class="el-colonne"><th>Denominazione</th><th>Modello</th><th>N° di serie</th><th>In esercizio</th><th>Ricezione</th><th>Collaudo</th><th>Cod. SDA</th><th>N. istr.</th></tr>
+            }
+            else if (Model.Tipo == "scadenze")
+            {
+                <tr class="el-colonne"><th>Scadenza</th><th class="num">Giorni</th><th>Strumento</th><th class="num">Cod. SDA</th><th>Attività / piano</th><th>Ultima</th><th>Frequenza</th><th class="num">Limiti</th><th>Responsabili</th><th>Stato</th></tr>
             }
             else if (Model.Tipo == "operatori")
             {
@@ -115,8 +137,29 @@
                 <tr class="el-colonne"><th>Strumento / attività</th><th>Piano</th><th class="num">Valore</th><th class="num">Limiti</th><th class="num">Inc. max</th><th>Frequenza</th><th>Ultima</th><th>Scadenza</th><th>Stato</th></tr>
             }
         </thead>
+        @if (Model.Tipo == "scadenze")
+        {
+            <tbody>
+                @foreach (var r in scadenze)
+                {
+                    var u = string.IsNullOrWhiteSpace(r.Piano.Unita) ? "" : " " + r.Piano.Unita!.Trim();
+                    <tr class="@(r.Stato is StatoScadenza.Scaduto or StatoScadenza.MaiEseguito ? "el-rosso" : "")" style="border-bottom:1px solid #E5E7EB">
+                        <td class="nw"><strong>@D(r.Piano.Scadenza)</strong></td>
+                        <td class="num">@(r.Giorni?.ToString() ?? "")</td>
+                        <td><a href="@Url.Content($"~/Qualita/Strumento/{r.Strumento.IdApparecchio}")">@r.Strumento.Nome</a><br /><span class="sottotesto">@ClassificatoreStrumento.Etichetta(r.Strumento.Gruppo)@(string.IsNullOrWhiteSpace(r.Strumento.Seriale) ? "" : " · s/n " + r.Strumento.Seriale)</span></td>
+                        <td class="num">@r.Strumento.IdApparecchio</td>
+                        <td>@r.Piano.Attivita<br /><span class="el-int">@r.Piano.NomePiano</span></td>
+                        <td class="nw">@D(r.Piano.UltimaEsecuzione)</td>
+                        <td>@r.Piano.Frequenza</td>
+                        <td class="num">@(r.Piano.LimiteInferiore is null && r.Piano.LimiteSuperiore is null ? "" : Num(r.Piano.LimiteInferiore) + " / " + Num(r.Piano.LimiteSuperiore) + u)</td>
+                        <td class="el-int">@r.Piano.Responsabili</td>
+                        <td><span class="qs-stato @MotoreScadenzeStrumenti.Classe(r.Stato)">@MotoreScadenzeStrumenti.Etichetta(r.Stato)</span></td>
+                    </tr>
+                }
+            </tbody>
+        }
         @{ GruppoStrumento? gruppoCorrente = null; }
-        @foreach (var s in ordinati)
+        @foreach (var s in (Model.Tipo == "scadenze" ? new List<StrumentoElenco>() : ordinati))
         {
             if (!Model.Alfabetico && s.Gruppo != gruppoCorrente)
             {
@@ -199,6 +242,10 @@
             }
         }
     </table>
+    @if (Model.Tipo == "scadenze" && scadenze.Count == 0)
+    {
+        <p class="sottotesto">Nessuna scadenza nel periodo scelto per i tipi di strumento selezionati.</p>
+    }
     @if (ordinati.Count == 0)
     {
         <p class="sottotesto">Nessuno strumento per i tipi scelti.</p>
