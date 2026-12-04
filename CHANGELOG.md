@@ -1615,3 +1615,7 @@ Principio: nei documenti per il cliente nessun impegno non richiesto da legge, n
 - Copertura PT: periodo fino a 96 mesi (passi di 12); non contano superfici, acque in 250 ml, metodi con «UC > 1» e Salmonella diversa da 250 (elenco dei metodi esclusi in fondo alla pagina).
 - Nuova impostazione «Qualita.PT.OperatoriEsclusi» (Impostazioni documenti), predefinito «Pesaresi Martina»: operatori che non lavorano più ma non hanno la fine servizio in ArcLab.
 - Nessuna migrazione.
+
+## 04/12/2026 — PT: copertura senza codice e revisione del metodo
+- Copertura PT e Scoperti per operatore: i metodi con lo stesso parametro e riferimento normativo sono un solo metodo anche se cambiano codice e revisione (es. pH C664 e C671): codici uniti, senza revisione; un PT su uno copre tutti.
+- Esclusione dei metodi con più di 1 U.C. (scritti «5 U.C.», «2 U.C.» in ArcLab).

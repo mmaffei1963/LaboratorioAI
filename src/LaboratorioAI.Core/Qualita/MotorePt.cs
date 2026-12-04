@@ -81,6 +81,17 @@ public static class MotorePt
     public const int MinimoRecente = 5;
 
     /// <summary>
+    /// Chiave del «metodo» per la copertura PT: parametro + riferimento normativo, senza codice e revisione
+    /// (decisione di Mirko 04/12/2026: quando cambia la revisione a volte cambia anche il codice, es. pH C664 e C671,
+    /// ma è lo stesso metodo; un PT fatto con un codice copre anche l'altro).
+    /// </summary>
+    public static string ChiaveMetodoCopertura(ProvaPt m)
+    {
+        static string N(string? s) => string.Join(' ', (s ?? "").ToLowerInvariant().Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries));
+        return N(m.NomeParametro) + "|" + N(m.RifBiblio);
+    }
+
+    /// <summary>
     /// Metodi accreditati che NON contano nella copertura PT (decisione di Mirko, 04/12/2026), con il motivo; null se il
     /// metodo conta. Le superfici non sono accreditate come matrice (si prova il metodo); le acque in 250 ml e i metodi
     /// con «UC &gt; 1» sono gli stessi metodi già coperti; della Salmonella conta solo il metodo «250».
@@ -92,6 +103,9 @@ public static class MotorePt
         bool Ha(string re) => System.Text.RegularExpressions.Regex.IsMatch(t, re);
         if (t.Contains("superfic")) return "superfici (si prova il metodo)";
         if (Ha(@"\buc\s*>\s*1")) return "UC > 1 (stesso metodo)";
+        // 04/12/2026: nei nomi di ArcLab le unità campionarie sono scritte «5 U.C.», «2 U.C.»: conta solo «1 U.C.».
+        foreach (System.Text.RegularExpressions.Match mu in System.Text.RegularExpressions.Regex.Matches(t, @"(\d+)\s*u\.?\s*c\b"))
+            if (int.TryParse(mu.Groups[1].Value, out var nUc) && nUc > 1) return $"{nUc} U.C. (stesso metodo con più unità campionarie)";
         var salmonella = t.Contains("salmonell");
         if (salmonella) return t.Contains("250") ? null : "Salmonella diversa da 250";
         if (Ha(@"250\s*ml")) return "acque in 250 ml (stesso metodo)";

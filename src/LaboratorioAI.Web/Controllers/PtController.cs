@@ -133,7 +133,19 @@ public class PtController : Controller
     {
         var prove = await _repo.ProveAsync(new DateTime(1990, 1, 1), true, true, ct);
         var tutti = await _repo.MetodiAccreditatiAsync(ct);
-        var metodi = tutti.Where(me => MotorePt.MotivoEsclusioneCopertura(me) is null).ToList();
+        // 04/12/2026: metodi con lo stesso parametro e riferimento normativo sono lo stesso metodo anche se cambiano codice e
+        // revisione: un solo «metodo» per la copertura, con i codici uniti e senza revisione; le prove su uno coprono tutti.
+        var gruppi = tutti.Where(me => MotorePt.MotivoEsclusioneCopertura(me) is null)
+            .GroupBy(MotorePt.ChiaveMetodoCopertura).ToList();
+        var rappresentante = gruppi.ToDictionary(g => g.Key,
+            g => g.OrderByDescending(me => me.DataRevisione ?? DateTime.MinValue).ThenByDescending(me => me.IdMetodo).First().IdMetodo);
+        var metodi = gruppi.Select(g =>
+        {
+            var primo = g.First(me => me.IdMetodo == rappresentante[g.Key]);
+            var codici = string.Join(" / ", g.Select(me => me.CodMetodo?.Trim()).Where(c => !string.IsNullOrEmpty(c)).Distinct());
+            return primo with { CodMetodo = codici, CodiceRevisione = null, DataRevisione = null, SiglaProcedura = g.Count() > 1 ? null : primo.SiglaProcedura };
+        }).ToList();
+        int MetodoDi(ProvaPt p) => rappresentante.TryGetValue(MotorePt.ChiaveMetodoCopertura(p), out var r) ? r : p.IdMetodo;
         var esclusi = tutti.Select(me => (Metodo: me, Motivo: MotorePt.MotivoEsclusioneCopertura(me)))
             .Where(x => x.Motivo is not null).Select(x => (x.Metodo, x.Motivo!)).ToList();
         var oggi = DateTime.Today;
@@ -145,9 +157,9 @@ public class PtController : Controller
                 && !nomiEsclusi.Contains(Normalizza(p.Operatore)))
             .GroupBy(p => p.IdOperatore!.Value).Select(g => (Id: g.Key, Nome: g.First().Operatore ?? ""))
             .OrderBy(o => o.Nome, StringComparer.CurrentCultureIgnoreCase).ToList();
-        var ultime = prove.Where(p => p.Data is not null).GroupBy(p => (p.IdMetodo, p.IdOperatore))
+        var ultime = prove.Where(p => p.Data is not null).GroupBy(p => (IdMetodo: MetodoDi(p), p.IdOperatore))
             .ToDictionary(g => g.Key, g => g.Max(p => p.Data!.Value));
-        return new DatiCoperturaPt(prove, metodi, esclusi, operatori, ultime, nomiEsclusi.Count);
+        return new DatiCoperturaPt(prove, metodi, esclusi, operatori, ultime, nomiEsclusi.Count, MetodoDi);
     }
 
     /// <summary>Nome confrontabile: minuscole e spazi singoli («Pesaresi  Martina» = «pesaresi martina»).</summary>
@@ -155,7 +167,8 @@ public class PtController : Controller
         string.Join(' ', (s ?? "").ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries));
 
     private sealed record DatiCoperturaPt(IReadOnlyList<ProvaPt> Prove, List<ProvaPt> Metodi, List<(ProvaPt Metodo, string Motivo)> Esclusi,
-        List<(int Id, string Nome)> Operatori, Dictionary<(int IdMetodo, int? IdOperatore), DateTime> Ultime, int NumeroOperatoriEsclusi);
+        List<(int Id, string Nome)> Operatori, Dictionary<(int IdMetodo, int? IdOperatore), DateTime> Ultime, int NumeroOperatoriEsclusi,
+        Func<ProvaPt, int> MetodoDi);
 
     [HttpGet("Qualita/Pt/Copertura")]
     public async Task<IActionResult> Copertura(int? mesi, CancellationToken ct)
@@ -167,7 +180,7 @@ public class PtController : Controller
         var oggi = DateTime.Today;
         var righe = metodi.Select(me =>
         {
-            var pm = prove.Where(p => p.IdMetodo == me.IdMetodo && p.Data is not null).ToList();
+            var pm = prove.Where(p => d0.MetodoDi(p) == me.IdMetodo && p.Data is not null).ToList();
             return new RigaCopertura(me, pm.Count == 0 ? null : pm.Max(p => p.Data),
                 pm.Count(p => p.Data >= oggi.AddMonths(-m)),
                 operatori.ToDictionary(o => o.Id, o => ultime.TryGetValue((me.IdMetodo, o.Id), out var d) ? d : (DateTime?)null));
