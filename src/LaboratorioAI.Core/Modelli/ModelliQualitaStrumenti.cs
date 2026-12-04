@@ -42,9 +42,15 @@ public record StrumentoElenco
     public string? Fornitore { get; init; }
     public string? Collocazione { get; init; }
     public DateTime? DataEsercizio { get; init; }
+    public DateTime? DataRicevimento { get; init; }
+    public DateTime? DataCollaudo { get; init; }
+    /// <summary>Numero delle istruzioni (Strumenti.narchivio, «N. Istruzioni» nell'elenco di Access).</summary>
+    public int? NumeroIstruzioni { get; init; }
     public bool NonInUso { get; init; }
     public GruppoStrumento Gruppo { get; init; }
     public int PianiAttivi { get; init; }
+    /// <summary>Piani attivi (per gli elenchi stampabili); con le decodifiche solo se chieste.</summary>
+    public IReadOnlyList<PianoStrumento> Piani { get; init; } = Array.Empty<PianoStrumento>();
     public StatoScadenza Stato { get; init; }
     /// <summary>Prima scadenza tra i piani attivi a giorni (anche passata).</summary>
     public DateTime? ProssimaScadenza { get; init; }

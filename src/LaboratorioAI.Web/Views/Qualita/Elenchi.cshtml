@@ -1,0 +1,210 @@
+@using LaboratorioAI.Core.Modelli
+@model LaboratorioAI.Web.Controllers.ModelloElenchiStrumenti
+@{
+    var it = System.Globalization.CultureInfo.GetCultureInfo("it-IT");
+    string D(DateTime? d) => d?.ToString("dd/MM/yy") ?? "";
+    string Num(double? v) => v is double x ? x.ToString("0.###", it) : "";
+    var titolo = Model.Tipo switch
+    {
+        "anagrafica" => "Elenco strumentazione",
+        "operatori" => "Elenco strumentazione / operatori / piano",
+        _ => "Elenco strumenti: piani, limiti e scadenze"
+    };
+    var tipiScelti = Model.GruppiScelti.Count == 0 || Model.GruppiScelti.Count == Model.GruppiDisponibili.Count
+        ? "tutti i tipi" : string.Join(", ", Model.GruppiScelti.Select(ClassificatoreStrumento.Etichetta));
+    // Ordine: per tipo (gruppo) e poi per nome, oppure solo per nome.
+    var ordinati = Model.Alfabetico
+        ? Model.Elenco.OrderBy(s => s.Nome, StringComparer.CurrentCultureIgnoreCase).ThenBy(s => s.IdApparecchio).ToList()
+        : Model.Elenco.OrderBy(s => (int)s.Gruppo).ThenBy(s => s.Nome, StringComparer.CurrentCultureIgnoreCase).ThenBy(s => s.IdApparecchio).ToList();
+    var colonne = Model.Tipo switch { "anagrafica" => 8, "operatori" => 4, _ => 9 };
+    var gruppiSel = Model.GruppiScelti.Count == 0 ? Model.GruppiDisponibili : Model.GruppiScelti;
+}
+@* Sezione Qualità – elenchi stampabili (04/12/2026): come «elenco strumentazione» ed «EL.07» di Access, più piani e scadenze. *@
+<style>
+    .el-modulo { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .8rem 1.2rem; }
+    .el-modulo fieldset { border: 1px solid #E5E7EB; border-radius: 6px; padding: .4rem .7rem; margin: 0; }
+    .el-modulo legend { font-weight: 600; font-size: .85rem; padding: 0 .3rem; }
+    .el-modulo label { display: flex; align-items: center; gap: .4rem; font-weight: normal; margin: .15rem 0; }
+    .el { width: 100%; border-collapse: collapse; font-size: .82rem; }
+    .el th, .el td { padding: 3px 6px; text-align: left; vertical-align: top; }
+    .el thead .el-testata td { border-bottom: 3px solid #111; padding-bottom: 6px; }
+    .el-testata img { height: 34px; vertical-align: middle; }
+    .el-testata .el-titolo { font-size: 1.35rem; font-family: Georgia, 'Times New Roman', serif; margin-left: .8rem; vertical-align: middle; }
+    .el-testata .el-data { float: right; font-size: .75rem; color: #374151; text-align: right; }
+    .el thead .el-colonne th { font-size: .72rem; border-bottom: 1px solid #111; white-space: nowrap; }
+    .el tbody.el-strumento { break-inside: avoid; }
+    .el tr.el-nome td { font-weight: 700; padding-top: 8px; border-top: 1px solid #9CA3AF; }
+    .el tr.el-nome td .el-cod { float: right; font-weight: 700; }
+    .el tr.el-nome td .el-sotto { font-weight: normal; color: #6B7280; font-size: .78rem; }
+    .el tr.el-gruppo td { background: #1F4E78; color: #fff; font-weight: 700; padding: 5px 8px; }
+    .el td.el-int { font-style: italic; }
+    .el tr.el-rosso td { background: #FDE2E1; }
+    .el .num { text-align: right; white-space: nowrap; }
+    .el .nw { white-space: nowrap; }
+    .qs-stato { display: inline-block; padding: 1px 7px; border-radius: 10px; font-size: .72rem; white-space: nowrap; }
+    .stato-rosso { background: #FCA5A5; color: #7F1D1D; font-weight: 700; }
+    .stato-giallo { background: #FEF3C7; color: #92400E; }
+    .stato-verde { background: #DCFCE7; color: #166534; }
+    .stato-grigio { background: #F3F4F6; color: #4B5563; }
+    @@media print {
+        .el-nostampa { display: none !important; }
+        .riquadro { box-shadow: none !important; border: none !important; padding: 0 !important; }
+        @@page {
+            size: A4 @(Model.Tipo == "piani" ? "landscape" : "portrait");
+            margin: 12mm 10mm 14mm 10mm;
+            @@bottom-left { content: "MARE.A srl – generato da LaboratorioAI il @Model.Oggi.ToString("dd/MM/yyyy") (dati ArcLab)"; font-size: 7pt; color: #555; }
+            @@bottom-right { content: "Pagina " counter(page) " di " counter(pages); font-size: 8pt; }
+        }
+        .el { font-size: 7.5pt; }
+        .el tr.el-rosso td, .qs-stato, .el tr.el-gruppo td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+</style>
+
+<section class="riquadro el-nostampa">
+    <h1>Elenchi strumenti</h1>
+    <p class="sottotitolo">Elenchi da stampare o salvare in PDF (pulsante «Stampa / PDF», poi «Salva come PDF») o da scaricare in Excel. Dati di ArcLab in sola lettura.</p>
+    <form method="get" action="@Url.Content("~/Qualita/Elenchi")" class="el-modulo" id="el-form">
+        <fieldset>
+            <legend>Elenco</legend>
+            <label><input type="radio" name="tipo" value="piani" checked="@(Model.Tipo == "piani")" /> Piani, limiti e scadenze</label>
+            <label><input type="radio" name="tipo" value="anagrafica" checked="@(Model.Tipo == "anagrafica")" /> Elenco strumentazione (modello, seriale, date)</label>
+            <label><input type="radio" name="tipo" value="operatori" checked="@(Model.Tipo == "operatori")" /> Strumentazione / operatori / piano</label>
+        </fieldset>
+        <fieldset>
+            <legend>Tipi di strumento <a href="#" id="el-tutti-tipi" style="font-weight:normal;font-size:.8rem">tutti</a> · <a href="#" id="el-nessun-tipo" style="font-weight:normal;font-size:.8rem">nessuno</a></legend>
+            @foreach (var g in Model.GruppiDisponibili)
+            {
+                <label><input type="checkbox" name="gruppi" value="@((int)g)" checked="@(Model.GruppiScelti.Count == 0 || Model.GruppiScelti.Contains(g))" /> @ClassificatoreStrumento.Etichetta(g)</label>
+            }
+        </fieldset>
+        <fieldset>
+            <legend>Opzioni</legend>
+            <label><input type="checkbox" name="soloTarature" value="true" checked="@Model.SoloTarature" /> Solo i piani di taratura</label>
+            <label><input type="checkbox" name="alfabetico" value="true" checked="@Model.Alfabetico" /> Tutto in ordine alfabetico (senza dividere per tipo)</label>
+            <label><input type="checkbox" name="tutti" value="true" checked="@Model.Tutti" /> Anche gli strumenti non in uso</label>
+        </fieldset>
+        <div style="display:flex;gap:.4rem;flex-wrap:wrap;align-items:flex-end">
+            <button type="submit" class="pulsante">Mostra</button>
+            <button type="button" class="pulsante pulsante-tenue" onclick="window.print()">Stampa / PDF</button>
+            <button type="submit" class="pulsante pulsante-tenue" formaction="@Url.Content("~/Qualita/Elenchi/Excel")">Excel</button>
+            <a class="pulsante pulsante-tenue" href="@Url.Content("~/Qualita/Strumenti")">Elenco a video</a>
+        </div>
+    </form>
+</section>
+
+<section class="riquadro">
+    <table class="el">
+        <thead>
+            <tr class="el-testata">
+                <td colspan="@colonne">
+                    <img src="~/img/logo_marea.png" alt="MARE.A" />
+                    <span class="el-titolo">@titolo</span>
+                    <span class="el-data">@Model.Oggi.ToString("dd/MM/yyyy")<br />@tipiScelti@(Model.SoloTarature ? " · solo tarature" : "")@(Model.Tutti ? " · anche non in uso" : "")</span>
+                </td>
+            </tr>
+            @if (Model.Tipo == "anagrafica")
+            {
+                <tr class="el-colonne"><th>Denominazione</th><th>Modello</th><th>N° di serie</th><th>In esercizio</th><th>Ricezione</th><th>Collaudo</th><th>Cod. SDA</th><th>N. istr.</th></tr>
+            }
+            else if (Model.Tipo == "operatori")
+            {
+                <tr class="el-colonne"><th>Denominazione / attività</th><th>Intervento (piano)</th><th>Operatori abilitati</th><th class="num">Cod. SDA</th></tr>
+            }
+            else
+            {
+                <tr class="el-colonne"><th>Strumento / attività</th><th>Piano</th><th class="num">Valore</th><th class="num">Limiti</th><th class="num">Inc. max</th><th>Frequenza</th><th>Ultima</th><th>Scadenza</th><th>Stato</th></tr>
+            }
+        </thead>
+        @{ GruppoStrumento? gruppoCorrente = null; }
+        @foreach (var s in ordinati)
+        {
+            if (!Model.Alfabetico && s.Gruppo != gruppoCorrente)
+            {
+                gruppoCorrente = s.Gruppo;
+                var n = ordinati.Count(x => x.Gruppo == s.Gruppo);
+                <tbody><tr class="el-gruppo"><td colspan="@colonne">@ClassificatoreStrumento.Etichetta(s.Gruppo) (@n)</td></tr></tbody>
+            }
+            if (Model.Tipo == "anagrafica")
+            {
+                <tbody class="el-strumento">
+                    <tr class="el-nome">
+                        <td colspan="6"><a href="@Url.Content($"~/Qualita/Strumento/{s.IdApparecchio}")">@s.Nome</a>@if (s.NonInUso) { <span class="el-sotto"> · non in uso</span> }</td>
+                        <td class="nw">@s.IdApparecchio</td>
+                        <td class="num">@(s.NumeroIstruzioni?.ToString() ?? "")</td>
+                    </tr>
+                    <tr>
+                        <td style="padding-left:1.2rem">@(string.IsNullOrWhiteSpace(s.Denominazione) ? s.Nome : s.Denominazione)</td>
+                        <td>@s.Modello</td><td>@s.Seriale</td>
+                        <td class="nw">@D(s.DataEsercizio)</td><td class="nw">@D(s.DataRicevimento)</td><td class="nw">@D(s.DataCollaudo)</td>
+                        <td colspan="2"></td>
+                    </tr>
+                </tbody>
+            }
+            else if (Model.Tipo == "operatori")
+            {
+                <tbody class="el-strumento">
+                    <tr class="el-nome">
+                        <td colspan="3"><a href="@Url.Content($"~/Qualita/Strumento/{s.IdApparecchio}")">@s.Nome</a>@if (s.NonInUso) { <span class="el-sotto"> · non in uso</span> }</td>
+                        <td class="num">@s.IdApparecchio</td>
+                    </tr>
+                    @if (s.Piani.Count == 0)
+                    {
+                        <tr><td colspan="4" class="el-int" style="color:#9B1C1C">nessun piano attivo</td></tr>
+                    }
+                    @foreach (var p in s.Piani)
+                    {
+                        <tr>
+                            <td style="padding-left:1.2rem">@p.Attivita</td>
+                            <td class="el-int">@p.NomePiano</td>
+                            <td class="el-int">@p.Responsabili</td>
+                            <td></td>
+                        </tr>
+                    }
+                </tbody>
+            }
+            else
+            {
+                var statoS = MotoreScadenzeStrumenti.StatoStrumento(s.Piani, Model.Oggi);
+                <tbody class="el-strumento">
+                    <tr class="el-nome">
+                        <td colspan="8">
+                            <a href="@Url.Content($"~/Qualita/Strumento/{s.IdApparecchio}")">@s.Nome</a>
+                            <span class="el-sotto">@(string.IsNullOrWhiteSpace(s.Seriale) ? "" : " · s/n " + s.Seriale)@(s.Collocazione is null ? "" : " · " + s.Collocazione)@(s.NonInUso ? " · non in uso" : "")</span>
+                            <span class="el-cod">Cod. SDA @s.IdApparecchio</span>
+                        </td>
+                        <td><span class="qs-stato @MotoreScadenzeStrumenti.Classe(statoS)">@MotoreScadenzeStrumenti.Etichetta(statoS)</span></td>
+                    </tr>
+                    @if (s.Piani.Count == 0)
+                    {
+                        <tr class="el-rosso"><td colspan="9" class="el-int">nessun piano @(Model.SoloTarature ? "di taratura " : "")attivo</td></tr>
+                    }
+                    @foreach (var p in s.Piani)
+                    {
+                        var st = MotoreScadenzeStrumenti.StatoPiano(p, Model.Oggi);
+                        var u = string.IsNullOrWhiteSpace(p.Unita) ? "" : " " + p.Unita!.Trim();
+                        var valore = p.ValoreImpostato ?? p.ValoreTeorico;
+                        <tr class="@(st is StatoScadenza.Scaduto or StatoScadenza.MaiEseguito ? "el-rosso" : "")">
+                            <td style="padding-left:1.2rem">@p.Attivita</td>
+                            <td class="el-int">@p.NomePiano</td>
+                            <td class="num">@(valore is null ? "" : Num(valore) + u)</td>
+                            <td class="num">@(p.LimiteInferiore is null && p.LimiteSuperiore is null ? "" : Num(p.LimiteInferiore) + " / " + Num(p.LimiteSuperiore) + u)</td>
+                            <td class="num">@Num(p.IncertezzaMaxAmmessa)</td>
+                            <td>@p.Frequenza</td>
+                            <td class="nw">@D(p.UltimaEsecuzione)</td>
+                            <td class="nw">@D(p.Scadenza)</td>
+                            <td><span class="qs-stato @MotoreScadenzeStrumenti.Classe(st)">@MotoreScadenzeStrumenti.Etichetta(st)</span></td>
+                        </tr>
+                    }
+                </tbody>
+            }
+        }
+    </table>
+    @if (ordinati.Count == 0)
+    {
+        <p class="sottotesto">Nessuno strumento per i tipi scelti.</p>
+    }
+</section>
+
+@section Script {
+    <script type="module" src="~/js/moduli/qualita.js" asp-append-version="true"></script>
+}

@@ -1581,3 +1581,11 @@ Principio: nei documenti per il cliente nessun impegno non richiesto da legge, n
 - Contatore sulla home: strumenti in uso con un piano scaduto o mai eseguito.
 - Classificatore degli strumenti: nuovi gruppi (bilance, pipette, strumenti di misura, autoclavi, cappe), visibili anche nello scadenziario.
 - Nessuna migrazione: i permessi si creano all'avvio.
+
+## 04/12/2026 — Qualità: elenchi stampabili e filtri dello storico interventi
+- Nuova pagina «Elenchi stampabili» (/Qualita/Elenchi): tre elenchi per tutti i tipi di strumento o per quelli scelti (termometri, frigo/congelatori, incubatori/termostati, bilance, pipette, strumenti di misura, autoclavi, cappe, altro), divisi per tipo o in ordine alfabetico, con stampa/PDF (intestazione MARE.A e numero di pagina) ed Excel:
+  - piani, limiti e scadenze: per ogni strumento i piani attivi (o solo le tarature) con valore, limiti, unità, incertezza max, frequenza, ultima esecuzione, scadenza e stato; scaduti e mai eseguiti in rosso;
+  - elenco strumentazione (come in Access): denominazione, modello, n° di serie, in esercizio, ricezione, collaudo, cod. SDA, n. istruzioni;
+  - strumentazione / operatori / piano (come EL.07 di Access): piani attivi e operatori abilitati.
+- Scheda strumento: storico degli interventi filtrabile per tipo di intervento, piano ed esito (solo non conformi); «N. istruzioni» al posto di «N° archivio».
+- Nessuna migrazione.

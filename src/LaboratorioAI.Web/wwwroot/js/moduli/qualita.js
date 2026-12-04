@@ -59,9 +59,36 @@ async function scaricaRapporto(pulsante) {
     }
 }
 
+// Storico degli interventi: filtro per tipo di intervento (attività), piano ed esito.
+function filtraInterventi() {
+    const t = $('qs-interventi');
+    if (!t) return;
+    const att = $('qs-int-attivita').value, piano = $('qs-int-piano').value, esito = $('qs-int-esito').value;
+    let n = 0;
+    for (const tr of t.tBodies[0].rows) {
+        const ok = (!att || tr.dataset.attivita === att) && (!piano || tr.dataset.piano === piano) && (!esito || tr.dataset.esito === esito);
+        tr.hidden = !ok;
+        if (ok) n++;
+    }
+    const tot = t.tBodies[0].rows.length;
+    $('qs-int-conteggio').textContent = n === tot ? `${tot} interventi` : `${n} di ${tot} interventi`;
+}
+
 function avviaScheda() {
     document.querySelectorAll('[data-rapporto]').forEach(b => b.addEventListener('click', () => scaricaRapporto(b)));
+    if ($('qs-interventi')) {
+        ['qs-int-attivita', 'qs-int-piano', 'qs-int-esito'].forEach(id => $(id).addEventListener('change', filtraInterventi));
+        filtraInterventi();
+    }
+}
+
+// Elenchi stampabili: «tutti» / «nessuno» sui tipi di strumento.
+function avviaElenchi() {
+    const segna = v => document.querySelectorAll('#el-form input[name="gruppi"]').forEach(c => c.checked = v);
+    $('el-tutti-tipi')?.addEventListener('click', e => { e.preventDefault(); segna(true); });
+    $('el-nessun-tipo')?.addEventListener('click', e => { e.preventDefault(); segna(false); });
 }
 
 avviaElenco();
 avviaScheda();
+avviaElenchi();

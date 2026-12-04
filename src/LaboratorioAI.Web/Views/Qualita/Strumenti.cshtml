@@ -34,6 +34,7 @@
         <p class="sottotitolo">Apparecchiature registrate in ArcLab (sola lettura) con caratteristiche, piani attivi (tarature, controlli di funzionamento, manutenzioni, pulizie) e stato delle scadenze al @Model.Oggi.ToString("dd/MM/yyyy"). Clic sul nome per la scheda. Le correzioni si fanno in ArcLab.</p>
     </div>
     <div class="qs-nostampa" style="display:flex;gap:.4rem;flex-wrap:wrap;align-items:flex-start">
+        <a class="pulsante pulsante-tenue" href="@Url.Content("~/Qualita/Elenchi")">Elenchi stampabili</a>
         <a class="pulsante pulsante-tenue" href="@Url.Content("~/Qualita/Strumenti/Excel")@(Model.Tutti ? "?tutti=true" : "")">Excel</a>
         <button type="button" class="pulsante pulsante-tenue" onclick="window.print()">Stampa / PDF</button>
     </div>

@@ -89,6 +89,123 @@ public class QualitaController : Controller
             $"Elenco_strumenti_{DateTime.Today:yyyyMMdd}.xlsx");
     }
 
+    // ── Elenchi stampabili (04/12/2026) ──────────────────────────────────────────────────
+    // Tre elenchi, per tutti i tipi di strumento o solo per quelli scelti:
+    //  «anagrafica» = elenco strumentazione di Access (denominazione, modello, seriale, date, n. istruzioni);
+    //  «operatori»  = elenco strumentazione / operatori / piano (EL.07 di Access): piani attivi e operatori abilitati;
+    //  «piani»      = strumenti con i piani (tarature e altri) con valori, limiti, frequenza, scadenza e stato.
+
+    public static readonly string[] TipiElenco = { "piani", "anagrafica", "operatori" };
+
+    [HttpGet("Qualita/Elenchi")]
+    public async Task<IActionResult> Elenchi(string? tipo, [FromQuery] int[]? gruppi, bool tutti, bool soloTarature,
+        bool alfabetico, CancellationToken ct)
+    {
+        ViewData["Titolo"] = "Elenchi strumenti";
+        var t = TipiElenco.Contains(tipo) ? tipo! : TipiElenco[0];
+        var elenco = await _repo.ElencoAsync(tutti, DateTime.Today, ct, pianiCompleti: true);
+        var disponibili = elenco.Select(s => s.Gruppo).Distinct().OrderBy(g => (int)g).ToList();
+        var scelti = (gruppi ?? Array.Empty<int>()).Select(g => (GruppoStrumento)g).Where(disponibili.Contains).ToList();
+        var filtrato = Filtra(elenco, scelti, soloTarature);
+        return View(new ModelloElenchiStrumenti(t, disponibili, scelti, tutti, soloTarature, alfabetico, filtrato, DateTime.Today));
+    }
+
+    [HttpGet("Qualita/Elenchi/Excel")]
+    public async Task<IActionResult> ElenchiExcel(string? tipo, [FromQuery] int[]? gruppi, bool tutti, bool soloTarature, CancellationToken ct)
+    {
+        var t = TipiElenco.Contains(tipo) ? tipo! : TipiElenco[0];
+        var elenco = await _repo.ElencoAsync(tutti, DateTime.Today, ct, pianiCompleti: true);
+        var scelti = (gruppi ?? Array.Empty<int>()).Select(g => (GruppoStrumento)g).ToList();
+        var filtrato = Filtra(elenco, scelti, soloTarature)
+            .OrderBy(s => (int)s.Gruppo).ThenBy(s => s.Nome, StringComparer.CurrentCultureIgnoreCase).ToList();
+
+        using var wb = new XLWorkbook();
+        var ws = wb.Worksheets.Add(t switch { "anagrafica" => "Strumentazione", "operatori" => "Operatori e piani", _ => "Piani e scadenze" });
+        var righe = new List<(object?[] Valori, StatoScadenza? Stato)>();
+        string[] intest;
+        if (t == "anagrafica")
+        {
+            intest = new[] { "Cod. SDA", "Denominazione", "Descrizione", "Tipo", "Modello", "N° di serie", "In esercizio", "Ricezione", "Collaudo", "N. istruzioni", "Collocazione", "In uso" };
+            foreach (var s in filtrato)
+                righe.Add((new object?[] { s.IdApparecchio, s.Nome, s.Denominazione, ClassificatoreStrumento.Etichetta(s.Gruppo), s.Modello, s.Seriale,
+                    s.DataEsercizio, s.DataRicevimento, s.DataCollaudo, s.NumeroIstruzioni, s.Collocazione, s.NonInUso ? "no" : "sì" }, null));
+        }
+        else if (t == "operatori")
+        {
+            intest = new[] { "Cod. SDA", "Denominazione", "Tipo", "Attività", "Intervento (piano)", "Operatori abilitati" };
+            foreach (var s in filtrato)
+            {
+                if (s.Piani.Count == 0) righe.Add((new object?[] { s.IdApparecchio, s.Nome, ClassificatoreStrumento.Etichetta(s.Gruppo), null, null, null }, null));
+                foreach (var p in s.Piani)
+                    righe.Add((new object?[] { s.IdApparecchio, s.Nome, ClassificatoreStrumento.Etichetta(s.Gruppo), p.Attivita, p.NomePiano, p.Responsabili }, null));
+            }
+        }
+        else
+        {
+            intest = new[] { "Cod. SDA", "Denominazione", "Tipo", "N° di serie", "Attività", "Piano", "Valore impostato", "Unità", "Limite inferiore",
+                "Limite superiore", "Incertezza max ammessa", "Frequenza", "Ultima esecuzione", "Scadenza", "Stato" };
+            foreach (var s in filtrato)
+            {
+                if (s.Piani.Count == 0)
+                    righe.Add((new object?[] { s.IdApparecchio, s.Nome, ClassificatoreStrumento.Etichetta(s.Gruppo), s.Seriale, null, null, null, null, null, null, null, null, null, null,
+                        MotoreScadenzeStrumenti.Etichetta(StatoScadenza.SenzaPiano) }, StatoScadenza.SenzaPiano));
+                foreach (var p in s.Piani)
+                {
+                    var st = MotoreScadenzeStrumenti.StatoPiano(p, DateTime.Today);
+                    righe.Add((new object?[] { s.IdApparecchio, s.Nome, ClassificatoreStrumento.Etichetta(s.Gruppo), s.Seriale, p.Attivita, p.NomePiano,
+                        p.ValoreImpostato ?? p.ValoreTeorico, p.Unita, p.LimiteInferiore, p.LimiteSuperiore, p.IncertezzaMaxAmmessa, p.Frequenza,
+                        p.UltimaEsecuzione, p.Scadenza, MotoreScadenzeStrumenti.Etichetta(st) }, st));
+                }
+            }
+        }
+        for (var c = 0; c < intest.Length; c++) ws.Cell(1, c + 1).Value = intest[c];
+        var r = 2;
+        foreach (var (valori, stato) in righe)
+        {
+            for (var c = 0; c < valori.Length; c++)
+            {
+                var cella = ws.Cell(r, c + 1);
+                switch (valori[c])
+                {
+                    case null: break;
+                    case DateTime d: cella.Value = d; cella.Style.DateFormat.Format = "dd/mm/yyyy"; break;
+                    case int n: cella.Value = n; break;
+                    case double x: cella.Value = x; break;
+                    default: cella.Value = valori[c]!.ToString(); break;
+                }
+            }
+            if (stato is StatoScadenza.Scaduto or StatoScadenza.MaiEseguito)
+                ws.Range(r, 1, r, valori.Length).Style.Fill.BackgroundColor = XLColor.FromHtml("#F8CBAD");
+            else if (stato is StatoScadenza.InScadenza)
+                ws.Cell(r, valori.Length).Style.Fill.BackgroundColor = XLColor.FromHtml("#FFE699");
+            r++;
+        }
+        var intestazione = ws.Range(1, 1, 1, intest.Length);
+        intestazione.Style.Font.Bold = true;
+        intestazione.Style.Fill.BackgroundColor = XLColor.FromHtml("#1F4E78");
+        intestazione.Style.Font.FontColor = XLColor.White;
+        ws.SheetView.FreezeRows(1);
+        ws.RangeUsed()?.SetAutoFilter();
+        ws.Columns().AdjustToContents(1, Math.Min(r, 300));
+        foreach (var col in ws.ColumnsUsed()) if (col.Width > 45) col.Width = 45;
+        ws.PageSetup.PageOrientation = XLPageOrientation.Landscape;
+        ws.PageSetup.FitToPages(1, 0);
+        ws.PageSetup.SetRowsToRepeatAtTop(1, 1);
+
+        await _audit.RegistraAsync(AreaFunzionale.Qualita, "qualita.elenchi.esporta", EsitoOperazione.Successo,
+            "Strumenti", null, new { Tipo = t, Gruppi = scelti.Select(g => g.ToString()), Tutti = tutti, SoloTarature = soloTarature, Righe = righe.Count }, ct);
+        using var ms = new MemoryStream();
+        wb.SaveAs(ms);
+        return File(ms.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            $"Elenco_strumenti_{t}_{DateTime.Today:yyyyMMdd}.xlsx");
+    }
+
+    /// <summary>Strumenti dei tipi scelti (nessuno = tutti); con <paramref name="soloTarature"/> solo i piani di taratura.</summary>
+    private static List<StrumentoElenco> Filtra(IReadOnlyList<StrumentoElenco> elenco, IReadOnlyCollection<GruppoStrumento> gruppi, bool soloTarature) =>
+        elenco.Where(s => gruppi.Count == 0 || gruppi.Contains(s.Gruppo))
+            .Select(s => soloTarature ? s with { Piani = s.Piani.Where(p => AttivitaStrumenti.EUnaTaratura(p.IdAttivita)).ToList() } : s)
+            .ToList();
+
     [HttpGet("Qualita/Strumento/{id:int}")]
     public async Task<IActionResult> Strumento(int id, CancellationToken ct)
     {
@@ -134,6 +251,10 @@ public class QualitaController : Controller
         return lista.OrderByDescending(x => x.Data).ToList();
     }
 }
+
+public sealed record ModelloElenchiStrumenti(string Tipo, IReadOnlyList<GruppoStrumento> GruppiDisponibili,
+    IReadOnlyList<GruppoStrumento> GruppiScelti, bool Tutti, bool SoloTarature, bool Alfabetico,
+    IReadOnlyList<StrumentoElenco> Elenco, DateTime Oggi);
 
 public sealed record ModelloElencoStrumenti(IReadOnlyList<StrumentoElenco> Elenco, bool Tutti, DateTime Oggi);
 

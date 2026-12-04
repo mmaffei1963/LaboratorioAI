@@ -118,6 +118,7 @@ public static class MenuApplicazione
         new("Qualità", "Qualità", "Strumenti, schede e scadenze", Icone.Shield, new List<VoceMenu>
         {
             new("Elenco strumenti", "/Qualita/Strumenti", Permessi.QualitaConsulta, "Strumenti di ArcLab con caratteristiche, piani e stato delle scadenze; scheda di ogni strumento."),
+            new("Elenchi stampabili", "/Qualita/Elenchi", Permessi.QualitaConsulta, "Elenco strumentazione, operatori e piani, piani con limiti e scadenze: per tipo di strumento o tutti, in PDF o Excel."),
         }),
         new("Monitor Econorma", "Monitor Econorma", "Temperature delle sonde", Icone.Thermo, new List<VoceMenu>
         {

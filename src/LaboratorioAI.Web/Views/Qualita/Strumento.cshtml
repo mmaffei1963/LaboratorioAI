@@ -80,7 +80,7 @@
         <div><dt>Fornitore</dt><dd>@T(a.Fornitore)</dd></div>
         <div><dt>Assistenza</dt><dd>@T(a.Assistenza)</dd></div>
         <div><dt>Stato acquisto</dt><dd>@T(a.StatoAcquisto)</dd></div>
-        <div><dt>N° archivio</dt><dd>@(a.NumeroArchivio?.ToString() ?? "—")</dd></div>
+        <div><dt>N. istruzioni</dt><dd>@(a.NumeroArchivio?.ToString() ?? "—")</dd></div>
         <div><dt>Ricevimento</dt><dd>@D(a.DataRicevimento)</dd></div>
         <div><dt>Collaudo</dt><dd>@D(a.DataCollaudo)</dd></div>
         <div><dt>Messa in servizio</dt><dd>@D(a.DataEsercizio)</dd></div>
@@ -232,14 +232,37 @@
     }
     else
     {
+        var attivitaInt = s.Interventi.Select(i => i.Attivita ?? "—").Distinct().OrderBy(x => x).ToList();
+        var pianiInt = s.Interventi.Select(i => i.NomePiano ?? "—").Distinct().OrderBy(x => x).ToList();
+        <div class="qs-nostampa" style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:flex-end;margin:.3rem 0 .6rem">
+            <label>Tipo di intervento
+                <select id="qs-int-attivita">
+                    <option value="">tutti</option>
+                    @foreach (var x in attivitaInt) { <option value="@x">@x (@s.Interventi.Count(i => (i.Attivita ?? "—") == x))</option> }
+                </select>
+            </label>
+            <label>Piano
+                <select id="qs-int-piano">
+                    <option value="">tutti</option>
+                    @foreach (var x in pianiInt) { <option value="@x">@x (@s.Interventi.Count(i => (i.NomePiano ?? "—") == x))</option> }
+                </select>
+            </label>
+            <label>Esito
+                <select id="qs-int-esito">
+                    <option value="">tutti</option>
+                    <option value="no">solo non conformi</option>
+                </select>
+            </label>
+            <span class="sottotesto" id="qs-int-conteggio"></span>
+        </div>
         <div class="tabella-scorrevole" style="max-height:32rem">
-            <table class="tabella">
+            <table class="tabella" id="qs-interventi">
                 <thead><tr><th>Data</th><th>Attività / piano</th><th>Eseguito da</th><th class="numerico">Valore misurato</th><th>Conforme</th><th class="numerico">Fattore corr.</th><th>Rientro</th><th>Note</th></tr></thead>
                 <tbody>
                     @foreach (var i in s.Interventi)
                     {
                         var lk = PulisciLink(i.Link);
-                        <tr>
+                        <tr data-attivita="@(i.Attivita ?? "—")" data-piano="@(i.NomePiano ?? "—")" data-esito="@(i.Conforme == false ? "no" : "")">
                             <td style="white-space:nowrap">@D(i.Data)</td>
                             <td>@T(i.Attivita)<br /><span class="sottotesto">@T(i.NomePiano)</span></td>
                             <td>@T(i.Operatore)</td>

@@ -149,7 +149,7 @@ public class RepositoryQualitaStrumenti : IRepositoryQualitaStrumenti
 
     // ── Elenco ──────────────────────────────────────────────────────────────────────────
 
-    public async Task<IReadOnlyList<StrumentoElenco>> ElencoAsync(bool ancheNonInUso, DateTime oggi, CancellationToken ct = default)
+    public async Task<IReadOnlyList<StrumentoElenco>> ElencoAsync(bool ancheNonInUso, DateTime oggi, CancellationToken ct = default, bool pianiCompleti = false)
     {
         using var cn = await _fabbrica.ApriAsync(ct);
         var filtroApp = ancheNonInUso ? "" : " WHERE ISNULL(a.NonInUso, 0) = 0";
@@ -166,10 +166,19 @@ public class RepositoryQualitaStrumenti : IRepositoryQualitaStrumenti
                 SelectAnagraficaMinima + filtroApp, cancellationToken: ct))).ToList();
         }
 
-        // Per l'elenco bastano i piani attivi (senza decodifiche).
+        // Piani attivi: per la pagina bastano senza decodifiche; per gli elenchi stampabili anche unità e operatori.
         var filtroPiani = $"WHERE ISNULL(p.Attivo, 0) = 1 AND p.[IdAttività] IN ({string.Join(",", AttivitaStrumenti.Tutte)})";
-        var piani = (await cn.QueryAsync<RigaPiano>(new CommandDefinition(SqlPiani(false, filtroPiani), cancellationToken: ct)))
-            .Select(r => r.ToPiano()).ToLookup(p => p.IdApparecchio);
+        IEnumerable<RigaPiano> righePiani;
+        try
+        {
+            righePiani = await cn.QueryAsync<RigaPiano>(new CommandDefinition(SqlPiani(pianiCompleti, filtroPiani), cancellationToken: ct));
+        }
+        catch (Exception ex) when (pianiCompleti && ex is not OperationCanceledException)
+        {
+            _log.LogWarning(ex, "Qualità strumenti: decodifiche dei piani non lette, elenco senza unità/operatori");
+            righePiani = await cn.QueryAsync<RigaPiano>(new CommandDefinition(SqlPiani(false, filtroPiani), cancellationToken: ct));
+        }
+        var piani = righePiani.Select(r => r.ToPiano()).ToLookup(p => p.IdApparecchio);
 
         return app.Select(a =>
         {
@@ -180,6 +189,8 @@ public class RepositoryQualitaStrumenti : IRepositoryQualitaStrumenti
                 IdApparecchio = a.IdApparecchio, IdStrumento = a.IdStrumento, Nome = a.Nome, CodiceStrumento = a.CodiceStrumento,
                 Denominazione = a.Denominazione, Modello = a.Modello, Seriale = a.Seriale, Costruttore = a.Costruttore,
                 Fornitore = a.Fornitore, Collocazione = NullSeVuoto(a.Collocazione), DataEsercizio = a.DataEsercizio,
+                DataRicevimento = a.DataRicevimento, DataCollaudo = a.DataCollaudo, NumeroIstruzioni = a.NumeroArchivio,
+                Piani = pa.OrderBy(p => p.IdAttivita).ThenBy(p => p.NomePiano).ToList(),
                 NonInUso = a.NonInUso, Gruppo = ClassificatoreStrumento.Classifica(a.Nome + " " + a.Denominazione),
                 PianiAttivi = pa.Count, Stato = MotoreScadenzeStrumenti.StatoStrumento(pa, oggi),
                 ProssimaScadenza = prossimo?.Scadenza, PianoProssimaScadenza = prossimo is null ? null : (prossimo.NomePiano ?? prossimo.Attivita),
