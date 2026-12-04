@@ -1,0 +1,74 @@
+@model LaboratorioAI.Web.Controllers.ModelloPt
+@{
+    var f = Model.Filtri;
+    var azione = (string)ViewData["AzionePt"]!;
+    var excel = ViewData["ExcelPt"] as string;
+}
+@* Filtri comuni delle pagine PT (04/12/2026). *@
+<style>
+    .pt-stato { display: inline-block; min-width: 1.8rem; text-align: center; padding: 1px 7px; border-radius: 4px; font-weight: 700; font-size: .8rem; }
+    .pt-A { background: #22A447; color: #fff; }
+    .pt-B { background: #FFE600; color: #111; }
+    .pt-C { background: #E02424; color: #fff; }
+    .pt-nd { background: #E5E7EB; color: #374151; }
+    .pt-fail td { background: #FDE2E1; }
+    .pt-warn td { background: #FEF3C7; }
+    .pt-z-fail { color: #B91C1C; font-weight: 700; }
+    .pt-z-warn { color: #92400E; font-weight: 700; }
+    .pt-filtri { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .5rem; align-items: end; }
+    .pt-schede { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: .6rem; }
+    .pt-schede a { padding: 4px 10px; border: 1px solid #D1D5DB; border-radius: 6px; text-decoration: none; font-size: .85rem; }
+    .pt-schede a.attiva { background: #1F4E78; color: #fff; border-color: #1F4E78; }
+    @@media print {
+        .pt-nostampa { display: none !important; }
+        .riquadro { box-shadow: none !important; }
+        .tabella-scorrevole { overflow: visible !important; max-height: none !important; }
+        .pt-stato, .pt-fail td, .pt-warn td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        @@page { size: A4 landscape; margin: 10mm; @@bottom-right { content: "Pagina " counter(page) " di " counter(pages); font-size: 8pt; } }
+    }
+</style>
+<nav class="pt-schede pt-nostampa">
+    <a href="@Url.Content("~/Qualita/Pt")" class="@(azione == "Qualita/Pt" ? "attiva" : "")">Riepilogo per operatore</a>
+    <a href="@Url.Content("~/Qualita/Pt/Risultati")" class="@(azione == "Qualita/Pt/Risultati" ? "attiva" : "")">Risultati metodo-operatore</a>
+    <a href="@Url.Content("~/Qualita/Pt/Grafico")" class="@(azione == "Qualita/Pt/Grafico" ? "attiva" : "")">Grafico z-score</a>
+    <a href="@Url.Content("~/Qualita/Pt/Copertura")">Copertura PT</a>
+</nav>
+<form method="get" action="@Url.Content("~/" + azione)" class="pt-filtri pt-nostampa">
+    <label>Dall'anno
+        <select name="anno" onchange="this.form.submit()">
+            @for (var a = DateTime.Today.Year; a >= 2005; a--)
+            {
+                <option value="@a" selected="@(a == f.Anno)">@a</option>
+            }
+        </select>
+    </label>
+    <label>Circuiti
+        <select name="tipo" onchange="this.form.submit()">
+            <option value="esterni" selected="@(f.TipoValido == "esterni")">esterni</option>
+            <option value="interni" selected="@(f.TipoValido == "interni")">interni</option>
+            <option value="tutti" selected="@(f.TipoValido == "tutti")">esterni e interni</option>
+        </select>
+    </label>
+    <label>Operatore
+        <select name="operatore" onchange="this.form.submit()">
+            <option value="">tutti</option>
+            @foreach (var o in Model.Operatori) { <option value="@o.Id" selected="@(f.Operatore == o.Id)">@o.Nome</option> }
+        </select>
+    </label>
+    <label>Metodo
+        <select name="metodo" onchange="this.form.submit()" style="max-width:28rem">
+            <option value="">tutti</option>
+            @foreach (var m in Model.Metodi) { <option value="@m.Id" selected="@(f.Metodo == m.Id)">@m.Nome</option> }
+        </select>
+    </label>
+    <label style="display:flex;align-items:center;gap:.4rem;font-weight:normal">
+        <input type="checkbox" name="ancheNonAccreditati" value="true" checked="@f.AncheNonAccreditati" onchange="this.form.submit()" /> Anche metodi non accreditati o non attivi
+    </label>
+    <div style="display:flex;gap:.4rem;flex-wrap:wrap">
+        <button type="button" class="pulsante pulsante-tenue" onclick="window.print()">Stampa / PDF</button>
+        @if (excel is not null)
+        {
+            <button type="submit" class="pulsante pulsante-tenue" formaction="@Url.Content("~/" + excel)">Excel</button>
+        }
+    </div>
+</form>

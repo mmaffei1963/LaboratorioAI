@@ -1,0 +1,76 @@
+@using LaboratorioAI.Core.Qualita
+@model LaboratorioAI.Web.Controllers.ModelloPt
+@{
+    ViewData["AzionePt"] = "Qualita/Pt";
+    ViewData["ExcelPt"] = "Qualita/Pt/Excel";
+    string P(double? v) => v is double x ? x.ToString("0%") : "";
+    string Cl(string c) => c switch { "A" => "pt-A", "B" => "pt-B", "C" => "pt-C", _ => "pt-nd" };
+    var perOperatore = Model.Riepilogo.GroupBy(r => r.Operatore).ToList();
+}
+@* Riepilogo PT per operatore (04/12/2026): come il report Access rPT_RiepilogoFinale_Operatori. *@
+<div class="barra-strumenti">
+    <div>
+        <h1>Riepilogo proficiency test per operatore</h1>
+        <p class="sottotitolo">@Model.Filtri.Descrizione · @Model.Prove.Count prove</p>
+    </div>
+</div>
+
+<section class="riquadro">
+    <partial name="_Filtri" model="Model" />
+    <details style="margin:.6rem 0" open>
+        <summary style="cursor:pointer;font-weight:600">Come si calcola la classe</summary>
+        <ul class="sottotesto" style="margin:.4rem 0 0 1.2rem">
+            <li>Esito di ogni prova dallo z-score: <strong>OK</strong> se |z| ≤ 2, <strong>WARN</strong> se 2 &lt; |z| &lt; 3, <strong>FAIL</strong> se |z| ≥ 3. Prova valida = con z-score.</li>
+            <li>Periodo recente = ultimi @MotorePt.MesiRecenti mesi prima della prova più recente di quel metodo. Se l'operatore ha almeno @MotorePt.MinimoRecente prove valide nel periodo recente la classe si calcola su quelle, altrimenti su tutto il periodo scelto («base»).</li>
+            <li><strong>C</strong> se %FAIL ≥ 5% oppure %OK &lt; 85%; <strong>B</strong> se %OK &lt; 95%; altrimenti <strong>A</strong>.</li>
+            <li>Recupero: una C diventa A con almeno 3 prove OK dopo l'ultimo FAIL, B con almeno 1 («Recuperi»).</li>
+        </ul>
+    </details>
+
+    @if (Model.Riepilogo.Count == 0)
+    {
+        <p class="sottotesto">Nessuna prova per i filtri scelti.</p>
+    }
+    else
+    {
+        <div class="tabella-scorrevole">
+            <table class="tabella">
+                <thead>
+                    <tr>
+                        <th>Metodica</th><th class="numerico">Prove valide</th><th class="numerico">N. circuiti</th><th class="numerico">Anni</th>
+                        <th class="numerico">N OK</th><th class="numerico">% OK</th><th class="numerico">N WARN</th><th class="numerico">% WARN</th>
+                        <th class="numerico">N FAIL</th><th class="numerico">% FAIL</th><th>Base</th><th class="numerico">Recuperi</th><th>Ultima prova</th><th>Classe</th>
+                    </tr>
+                </thead>
+                @foreach (var g in perOperatore)
+                {
+                    <tbody>
+                        <tr><td colspan="14" style="background:#FFF59D;font-weight:700">@g.Key</td></tr>
+                        @foreach (var r in g)
+                        {
+                            <tr>
+                                <td>@r.Metodica</td>
+                                <td class="numerico">@r.Tutto.Valide</td>
+                                <td class="numerico">@r.NCircuiti</td>
+                                <td class="numerico">@r.Anni</td>
+                                <td class="numerico">@r.Tutto.Ok</td>
+                                <td class="numerico">@P(r.Tutto.PctOk)</td>
+                                <td class="numerico">@r.Tutto.Warn</td>
+                                <td class="numerico">@P(r.Tutto.PctWarn)</td>
+                                <td class="numerico">@r.Tutto.Fail</td>
+                                <td class="numerico">@P(r.Tutto.PctFail)</td>
+                                <td class="sottotesto" title="Prove recenti: @r.Recente.Valide (OK @r.Recente.Ok, FAIL @r.Recente.Fail)">@(r.UsaRecente ? $"ultimi {MotorePt.MesiRecenti} mesi" : "tutto il periodo")</td>
+                                <td class="numerico">@(r.Recuperi > 0 ? r.Recuperi.ToString() : "")</td>
+                                <td style="white-space:nowrap">@r.UltimaProva?.ToString("dd/MM/yy")</td>
+                                <td>
+                                    <span class="pt-stato @Cl(r.ClasseFinale)" title="Classe di prestazione @(r.ClassePrestazione)@(r.ClassePrestazione != r.ClasseFinale ? ", recuperata con " + r.Recuperi + " prove OK dopo l'ultimo FAIL" : "")">@r.ClasseFinale</span>
+                                    @if (r.ClassePrestazione != r.ClasseFinale) { <span class="sottotesto">(da @r.ClassePrestazione)</span> }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                }
+            </table>
+        </div>
+    }
+</section>

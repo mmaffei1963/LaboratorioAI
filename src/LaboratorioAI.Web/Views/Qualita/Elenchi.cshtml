@@ -122,7 +122,7 @@
                     <span class="el-titolo">@titolo</span>
                     <span class="el-data">@Model.Oggi.ToString("dd/MM/yyyy")@(Model.Tipo != "scadenze" ? ""
                         : Model.Modo == "scadute" ? " · scadute negli ultimi " + Periodo(Model.Giorni) + " (dal " + Model.Oggi.AddDays(-Model.Giorni).ToString("dd/MM/yyyy") + ")"
-                        : " · in scadenza entro " + Periodo(Model.Giorni) + " (" + Model.Oggi.AddDays(Model.Giorni).ToString("dd/MM/yyyy") + ")" + (Model.Modo == "tutte" ? ", più scadute e mai eseguite" : ""))<br />@tipiScelti@(Model.SoloTarature ? " · solo tarature" : "")@(Model.Tutti ? " · anche non in uso" : "")</span>
+                        : " · in scadenza entro " + Periodo(Model.Giorni) + " (" + Model.Oggi.AddDays(Model.Giorni).ToString("dd/MM/yyyy") + ")" + (Model.Modo == "tutte" ? ", più scadute e mai eseguite" : ""))<br />@(tipiScelti)@(Model.SoloTarature ? " · solo tarature" : "")@(Model.Tutti ? " · anche non in uso" : "")</span>
                 </td>
             </tr>
             @if (Model.Tipo == "anagrafica")

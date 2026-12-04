@@ -1,0 +1,76 @@
+@model LaboratorioAI.Web.Controllers.ModelloCoperturaPt
+@{
+    var limite = Model.Oggi.AddMonths(-Model.Mesi);
+    var scoperti = Model.Righe.Count(q => q.UltimaProva is null || q.UltimaProva < limite);
+}
+@* Copertura PT (04/12/2026): metodi accreditati con procedura attiva, ultimo circuito esterno e ultimo PT di ogni operatore in servizio. *@
+<style>
+    .pt-schede { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: .6rem; }
+    .pt-schede a { padding: 4px 10px; border: 1px solid #D1D5DB; border-radius: 6px; text-decoration: none; font-size: .85rem; }
+    .pt-schede a.attiva { background: #1F4E78; color: #fff; border-color: #1F4E78; }
+    .cp td, .cp th { white-space: nowrap; }
+    .cp td.cp-metodo { white-space: normal; min-width: 22rem; }
+    .cp td.cp-rosso { background: #FDE2E1; color: #9B1C1C; }
+    .cp td.cp-verde { background: #DCFCE7; }
+    .cp th.cp-op { writing-mode: vertical-rl; transform: rotate(180deg); text-align: left; font-weight: 600; font-size: .75rem; }
+    @@media print {
+        .pt-nostampa { display: none !important; }
+        @@page { size: A4 landscape; margin: 8mm; @@bottom-right { content: "Pagina " counter(page) " di " counter(pages); font-size: 8pt; } }
+        .cp { font-size: 7pt; }
+        .tabella-scorrevole { overflow: visible !important; max-height: none !important; }
+        .cp td.cp-rosso, .cp td.cp-verde { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+</style>
+<div class="barra-strumenti">
+    <div>
+        <h1>Copertura proficiency test</h1>
+        <p class="sottotitolo">Metodi accreditati con procedura attiva in ArcLab: ultimo circuito esterno e ultimo PT di ogni operatore in servizio. In rosso: nessun PT negli ultimi @Model.Mesi mesi (dal @limite.ToString("dd/MM/yyyy")). @scoperti metodi su @Model.Righe.Count senza PT nel periodo.</p>
+    </div>
+</div>
+
+<section class="riquadro">
+    <nav class="pt-schede pt-nostampa">
+        <a href="@Url.Content("~/Qualita/Pt")">Riepilogo per operatore</a>
+        <a href="@Url.Content("~/Qualita/Pt/Risultati")">Risultati metodo-operatore</a>
+        <a href="@Url.Content("~/Qualita/Pt/Grafico")">Grafico z-score</a>
+        <a href="@Url.Content("~/Qualita/Pt/Copertura")" class="attiva">Copertura PT</a>
+    </nav>
+    <form method="get" action="@Url.Content("~/Qualita/Pt/Copertura")" class="pt-nostampa" style="display:flex;gap:.6rem;align-items:flex-end;flex-wrap:wrap;margin-bottom:.6rem">
+        <label>Periodo
+            <select name="mesi" onchange="this.form.submit()">
+                @foreach (var m in LaboratorioAI.Web.Controllers.PtController.MesiCopertura)
+                {
+                    <option value="@m" selected="@(m == Model.Mesi)">ultimi @m mesi</option>
+                }
+            </select>
+        </label>
+        <button type="button" class="pulsante pulsante-tenue" onclick="window.print()">Stampa / PDF</button>
+    </form>
+    <div class="tabella-scorrevole">
+        <table class="tabella cp">
+            <thead>
+                <tr>
+                    <th>Metodo</th><th>Ultimo PT</th><th class="numerico">PT nel periodo</th>
+                    @foreach (var o in Model.Operatori) { <th class="cp-op">@o.Nome</th> }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in Model.Righe.OrderBy(q => q.UltimaProva is null ? 0 : q.UltimaProva < limite ? 1 : 2).ThenBy(q => q.Metodo.NomeParametro))
+                {
+                    var scoperto = r.UltimaProva is null || r.UltimaProva < limite;
+                    <tr>
+                        <td class="cp-metodo">@r.Metodo.IntestazioneMetodo</td>
+                        <td class="@(scoperto ? "cp-rosso" : "cp-verde")">@(r.UltimaProva?.ToString("dd/MM/yy") ?? "mai")</td>
+                        <td class="numerico">@r.ProveNelPeriodo</td>
+                        @foreach (var o in Model.Operatori)
+                        {
+                            var d = r.UltimaPerOperatore.GetValueOrDefault(o.Id);
+                            <td class="@(d is null ? "" : d < limite ? "cp-rosso" : "cp-verde")" title="@o.Nome">@(d?.ToString("MM/yy") ?? "–")</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <p class="sottotesto" style="margin-top:.6rem">Colonne degli operatori: mese e anno dell'ultimo PT esterno sul metodo; verde se nel periodo, rosso se più vecchio, «–» se mai fatto. Operatori in servizio = con almeno un PT esterno e senza data di fine servizio in ArcLab.</p>
+</section>

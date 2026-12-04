@@ -1,0 +1,59 @@
+@using LaboratorioAI.Core.Qualita
+@model LaboratorioAI.Web.Controllers.ModelloPt
+@{
+    ViewData["AzionePt"] = "Qualita/Pt/Risultati";
+    ViewData["ExcelPt"] = "Qualita/Pt/Risultati/Excel";
+    var it = System.Globalization.CultureInfo.GetCultureInfo("it-IT");
+    string E(double? v) => v is double x ? x.ToString("0.00E+00", it) : "";
+    string Z(double? v) => v is double x ? x.ToString("0.00", it) : "";
+    var perMetodo = Model.Prove.GroupBy(p => p.IdMetodo).Select(g => g.OrderByDescending(p => p.Data).ThenBy(p => p.Operatore).ToList())
+        .OrderBy(l => l[0].NomeParametro, StringComparer.CurrentCultureIgnoreCase).ToList();
+}
+@* Proficiency test – metodo-operatore (04/12/2026): come l'EL.16 di Access. *@
+<div class="barra-strumenti">
+    <div>
+        <h1>Proficiency test – metodo-operatore</h1>
+        <p class="sottotitolo">@Model.Filtri.Descrizione · @Model.Prove.Count prove su @perMetodo.Count metodi ·
+            <span class="pt-z-fail">|z| ≥ 3 insoddisfacente</span> · <span class="pt-z-warn">2 &lt; |z| &lt; 3 dubbio</span></p>
+    </div>
+</div>
+
+<section class="riquadro">
+    <partial name="_Filtri" model="Model" />
+    @if (perMetodo.Count == 0)
+    {
+        <p class="sottotesto">Nessuna prova per i filtri scelti.</p>
+    }
+    @foreach (var lista in perMetodo)
+    {
+        var m = lista[0];
+        <h3 style="margin:1rem 0 .3rem;border-top:1px dashed #0F766E;padding-top:.5rem">Metodo: <em>@m.IntestazioneMetodo</em></h3>
+        <div class="tabella-scorrevole">
+            <table class="tabella">
+                <thead>
+                    <tr><th class="numerico">N.</th><th>Data</th><th>Cod. campione</th><th>Accr.</th><th class="numerico">Trovato</th><th class="numerico">Atteso</th><th class="numerico">Z-score</th><th>Operatore</th><th>Circuito</th><th>Matrice</th><th>Commenti</th><th>Azioni intraprese / esito</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in lista)
+                    {
+                        var es = p.Z is double z ? MotorePt.Esito(z) : (EsitoPt?)null;
+                        <tr class="@(es == EsitoPt.Fail ? "pt-fail" : es == EsitoPt.Warn ? "pt-warn" : "")">
+                            <td class="numerico">@p.IdQm</td>
+                            <td style="white-space:nowrap">@p.Data?.ToString("dd/MM/yy")</td>
+                            <td>@p.NumeroCampione</td>
+                            <td>@(p.Accreditato ? "✔" : "")</td>
+                            <td class="numerico">@E(p.Trovato)</td>
+                            <td class="numerico">@E(p.Atteso)</td>
+                            <td class="numerico @(es == EsitoPt.Fail ? "pt-z-fail" : es == EsitoPt.Warn ? "pt-z-warn" : "")">@Z(p.Z)</td>
+                            <td>@p.Operatore</td>
+                            <td>@p.Circuito</td>
+                            <td>@p.Matrice</td>
+                            <td class="sottotesto">@p.Commenti</td>
+                            <td class="sottotesto">@(p.AzioniIntraprese)@(string.IsNullOrWhiteSpace(p.EsitoAzioni) ? "" : " · esito: " + p.EsitoAzioni)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

@@ -1598,3 +1598,14 @@ Principio: nei documenti per il cliente nessun impegno non richiesto da legge, n
 
 ## 04/12/2026 — Qualità: tarature in scadenza
 - Elenchi stampabili: nuovo elenco «Tarature in scadenza» (solo piani di taratura, attività 25 e 26) per un periodo di 1 settimana, 15 giorni, 1 mese, 2, 3, 6 mesi o 1 anno, con tre scelte: in scadenza nel periodo più scadute e mai eseguite; solo in scadenza nel periodo; solo scadute nel periodo (negli ultimi giorni scelti). In ordine di scadenza, con giorni, strumento, piano, ultima esecuzione, frequenza, limiti, responsabili e stato; scadute in rosso. Filtro per tipo di strumento; stampa/PDF ed Excel. Nessuna migrazione.
+
+## 04/12/2026 — Qualità: proficiency test (PT)
+- Nuova voce «Proficiency test» nella cartella Qualità (permesso qualita.consulta), dati della tabella CQ di ArcLab in sola lettura (Esterno_Interno 1 = esterni, 0 = interni):
+  - Riepilogo per operatore (come il report Access rPT_RiepilogoFinale_Operatori): prove valide, circuiti, anni, OK/WARN/FAIL con percentuali, base (ultimi 36 mesi se almeno 5 prove, altrimenti tutto il periodo), recuperi (OK dopo l'ultimo FAIL), classe A/B/C colorata con recupero. In Access la colonna «N_OK» mostrava in realtà i recuperi: qui sono due colonne distinte.
+  - Risultati metodo-operatore (come l'EL.16): per metodo data, campione, trovato, atteso, z-score, operatore, circuito, matrice, commenti, azioni; |z| ≥ 3 in rosso, 2 < |z| < 3 in giallo.
+  - Grafico degli z-score nel tempo per metodo, con linee a ±2 e ±3 e colore per operatore.
+  - Copertura PT: metodi accreditati con procedura attiva, ultimo circuito esterno, PT nel periodo (12/24/36/48 mesi) e ultimo PT di ogni operatore in servizio.
+- Filtri: anno di partenza, esterni/interni/tutti, operatore, metodo, anche metodi non accreditati. Stampa/PDF ed Excel (registrato nel registro attività).
+- Una procedura per metodo (la attiva più recente): ogni prova conta una volta sola anche se il metodo ha più procedure.
+- Elenchi strumenti: piccola correzione dell'intestazione di stampa.
+- Nessuna migrazione.
