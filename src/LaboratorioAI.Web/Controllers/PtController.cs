@@ -115,7 +115,7 @@ public class PtController : Controller
 
     // ── Copertura PT ──────────────────────────────────────────────────────────────────────
 
-    public static readonly int[] MesiCopertura = { 12, 24, 36, 48 };
+    public static readonly int[] MesiCopertura = { 12, 24, 36, 48, 60, 72, 84, 96 };
 
     [HttpGet("Qualita/Pt/Copertura")]
     public async Task<IActionResult> Copertura(int? mesi, CancellationToken ct)
