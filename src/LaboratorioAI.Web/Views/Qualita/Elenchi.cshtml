@@ -19,7 +19,7 @@
         : Model.Elenco.OrderBy(s => (int)s.Gruppo).ThenBy(s => s.Nome, StringComparer.CurrentCultureIgnoreCase).ThenBy(s => s.IdApparecchio).ToList();
     var colonne = Model.Tipo switch { "anagrafica" => 8, "operatori" => 4, "scadenze" => 10, _ => 9 };
     var scadenze = Model.Tipo == "scadenze"
-        ? LaboratorioAI.Web.Controllers.QualitaController.Scadenze(Model.Elenco, Model.Oggi, Model.Giorni, !Model.EsclusiScaduti)
+        ? LaboratorioAI.Web.Controllers.QualitaController.Scadenze(Model.Elenco, Model.Oggi, Model.Giorni, Model.Modo)
         : new List<LaboratorioAI.Web.Controllers.QualitaController.RigaScadenza>();
     string Periodo(int g) => g switch { 7 => "1 settimana", 15 => "15 giorni", 30 => "1 mese", 60 => "2 mesi", 90 => "3 mesi", 180 => "6 mesi", 365 => "1 anno", _ => g + " giorni" };
     var gruppiSel = Model.GruppiScelti.Count == 0 ? Model.GruppiDisponibili : Model.GruppiScelti;
@@ -85,7 +85,7 @@
         </fieldset>
         <fieldset>
             <legend>Periodo (solo per «Tarature in scadenza»)</legend>
-            <label>Entro
+            <label>Periodo
                 <select name="giorni">
                     @foreach (var g in LaboratorioAI.Web.Controllers.QualitaController.PeriodiScadenze)
                     {
@@ -93,7 +93,10 @@
                     }
                 </select>
             </label>
-            <label><input type="checkbox" name="esclusiScaduti" value="true" checked="@Model.EsclusiScaduti" /> Escludi scaduti e mai eseguiti</label>
+            @foreach (var m in LaboratorioAI.Web.Controllers.QualitaController.ModiScadenze)
+            {
+                <label><input type="radio" name="modo" value="@m.Codice" checked="@(Model.Modo == m.Codice)" /> @m.Testo</label>
+            }
         </fieldset>
         <fieldset>
             <legend>Opzioni</legend>
@@ -117,7 +120,9 @@
                 <td colspan="@colonne">
                     <img src="~/img/logo_marea.png" alt="MARE.A" />
                     <span class="el-titolo">@titolo</span>
-                    <span class="el-data">@Model.Oggi.ToString("dd/MM/yyyy")@(Model.Tipo == "scadenze" ? " · entro " + Periodo(Model.Giorni) + " (" + Model.Oggi.AddDays(Model.Giorni).ToString("dd/MM/yyyy") + ")" + (Model.EsclusiScaduti ? "" : " e scaduti") : "")<br />@tipiScelti@(Model.SoloTarature ? " · solo tarature" : "")@(Model.Tutti ? " · anche non in uso" : "")</span>
+                    <span class="el-data">@Model.Oggi.ToString("dd/MM/yyyy")@(Model.Tipo != "scadenze" ? ""
+                        : Model.Modo == "scadute" ? " · scadute negli ultimi " + Periodo(Model.Giorni) + " (dal " + Model.Oggi.AddDays(-Model.Giorni).ToString("dd/MM/yyyy") + ")"
+                        : " · in scadenza entro " + Periodo(Model.Giorni) + " (" + Model.Oggi.AddDays(Model.Giorni).ToString("dd/MM/yyyy") + ")" + (Model.Modo == "tutte" ? ", più scadute e mai eseguite" : ""))<br />@tipiScelti@(Model.SoloTarature ? " · solo tarature" : "")@(Model.Tutti ? " · anche non in uso" : "")</span>
                 </td>
             </tr>
             @if (Model.Tipo == "anagrafica")

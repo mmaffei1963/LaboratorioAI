@@ -1595,3 +1595,6 @@ Principio: nei documenti per il cliente nessun impegno non richiesto da legge, n
 
 ## 04/12/2026 — Qualità: tarature in scadenza
 - Elenchi stampabili: nuovo elenco «Tarature in scadenza entro un periodo» (1 settimana, 15 giorni, 1 mese, 2, 3, 6 mesi, 1 anno): solo i piani di taratura (attività 25 e 26) che scadono nel periodo, in ordine di scadenza, con giorni mancanti, strumento, piano, ultima esecuzione, frequenza, limiti, responsabili e stato; scadute e mai eseguite in testa e in rosso (escludibili). Filtro per tipo di strumento; stampa/PDF ed Excel. Nessuna migrazione.
+
+## 04/12/2026 — Qualità: tarature in scadenza
+- Elenchi stampabili: nuovo elenco «Tarature in scadenza» (solo piani di taratura, attività 25 e 26) per un periodo di 1 settimana, 15 giorni, 1 mese, 2, 3, 6 mesi o 1 anno, con tre scelte: in scadenza nel periodo più scadute e mai eseguite; solo in scadenza nel periodo; solo scadute nel periodo (negli ultimi giorni scelti). In ordine di scadenza, con giorni, strumento, piano, ultima esecuzione, frequenza, limiti, responsabili e stato; scadute in rosso. Filtro per tipo di strumento; stampa/PDF ed Excel. Nessuna migrazione.

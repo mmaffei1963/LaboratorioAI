@@ -102,20 +102,39 @@ public class QualitaController : Controller
     /// <summary>Una riga dell'elenco delle scadenze: un piano di uno strumento.</summary>
     public sealed record RigaScadenza(StrumentoElenco Strumento, PianoStrumento Piano, StatoScadenza Stato, int? Giorni);
 
-    /// <summary>Piani che scadono entro <paramref name="giorni"/> giorni (con <paramref name="conScaduti"/> anche scaduti e mai
-    /// eseguiti), in ordine di scadenza; i mai eseguiti in testa. I piani senza data (a ore, a campioni) non ci sono.</summary>
-    public static List<RigaScadenza> Scadenze(IEnumerable<StrumentoElenco> strumenti, DateTime oggi, int giorni, bool conScaduti) =>
+    /// <summary>Cosa mostra l'elenco delle tarature in scadenza (04/12/2026).</summary>
+    public static readonly (string Codice, string Testo)[] ModiScadenze =
+    {
+        ("tutte", "in scadenza nel periodo, più scadute e mai eseguite"),
+        ("future", "solo in scadenza nel periodo (da oggi in avanti)"),
+        ("scadute", "solo scadute nel periodo (negli ultimi giorni scelti)"),
+    };
+
+    /// <summary>
+    /// Tarature per l'elenco delle scadenze, in ordine di scadenza (mai eseguite in testa). <paramref name="modo"/>:
+    /// «tutte» = scadenza da oggi a oggi + <paramref name="giorni"/>, più tutte le scadute e le mai eseguite;
+    /// «future» = solo da oggi a oggi + giorni; «scadute» = solo scadute da oggi − giorni a ieri.
+    /// I piani senza data (a ore, a campioni) non ci sono.
+    /// </summary>
+    public static List<RigaScadenza> Scadenze(IEnumerable<StrumentoElenco> strumenti, DateTime oggi, int giorni, string modo) =>
         // Solo le tarature (attività 25 e 26, comprese verifiche intermedie e mappature registrate come taratura): decisione di Mirko 04/12/2026.
         strumenti.SelectMany(s => s.Piani.Where(p => AttivitaStrumenti.EUnaTaratura(p.IdAttivita)).Select(p => new RigaScadenza(s, p, MotoreScadenzeStrumenti.StatoPiano(p, oggi),
                 p.Scadenza is DateTime d ? (int)(d.Date - oggi.Date).TotalDays : null)))
-            .Where(r => r.Stato == StatoScadenza.MaiEseguito ? conScaduti
-                : r.Giorni is int g && (g < 0 ? conScaduti : g <= giorni))
+            .Where(r => r.Stato == StatoScadenza.MaiEseguito ? modo == "tutte"
+                : r.Giorni is int g && modo switch
+                {
+                    "future" => g >= 0 && g <= giorni,
+                    "scadute" => g < 0 && g >= -giorni,
+                    _ => g <= giorni
+                })
             .OrderBy(r => r.Stato == StatoScadenza.MaiEseguito ? 0 : 1).ThenBy(r => r.Piano.Scadenza)
             .ThenBy(r => r.Strumento.Nome, StringComparer.CurrentCultureIgnoreCase).ToList();
 
+    public static string ModoValido(string? modo) => ModiScadenze.Any(m => m.Codice == modo) ? modo! : "tutte";
+
     [HttpGet("Qualita/Elenchi")]
     public async Task<IActionResult> Elenchi(string? tipo, [FromQuery] int[]? gruppi, bool tutti, bool soloTarature,
-        bool alfabetico, int? giorni, bool esclusiScaduti, CancellationToken ct)
+        bool alfabetico, int? giorni, string? modo, CancellationToken ct)
     {
         ViewData["Titolo"] = "Elenchi strumenti";
         var t = TipiElenco.Contains(tipo) ? tipo! : TipiElenco[0];
@@ -126,13 +145,13 @@ public class QualitaController : Controller
         return View(new ModelloElenchiStrumenti(t, disponibili, scelti, tutti, soloTarature, alfabetico, filtrato, DateTime.Today)
         {
             Giorni = giorni is int gg && gg > 0 ? Math.Min(gg, 3650) : 30,
-            EsclusiScaduti = esclusiScaduti
+            Modo = ModoValido(modo)
         });
     }
 
     [HttpGet("Qualita/Elenchi/Excel")]
     public async Task<IActionResult> ElenchiExcel(string? tipo, [FromQuery] int[]? gruppi, bool tutti, bool soloTarature,
-        int? giorni, bool esclusiScaduti, CancellationToken ct)
+        int? giorni, string? modo, CancellationToken ct)
     {
         var t = TipiElenco.Contains(tipo) ? tipo! : TipiElenco[0];
         var elenco = await _repo.ElencoAsync(tutti, DateTime.Today, ct, pianiCompleti: true);
@@ -149,7 +168,7 @@ public class QualitaController : Controller
             var gg = giorni is int g0 && g0 > 0 ? Math.Min(g0, 3650) : 30;
             intest = new[] { "Scadenza", "Giorni", "Stato", "Cod. SDA", "Strumento", "Tipo", "N° di serie", "Collocazione", "Attività", "Piano",
                 "Ultima esecuzione", "Frequenza", "Valore impostato", "Unità", "Limite inferiore", "Limite superiore", "Incertezza max ammessa", "Responsabili" };
-            foreach (var x in Scadenze(filtrato, DateTime.Today, gg, !esclusiScaduti))
+            foreach (var x in Scadenze(filtrato, DateTime.Today, gg, ModoValido(modo)))
                 righe.Add((new object?[] { x.Piano.Scadenza, x.Giorni, MotoreScadenzeStrumenti.Etichetta(x.Stato), x.Strumento.IdApparecchio, x.Strumento.Nome,
                     ClassificatoreStrumento.Etichetta(x.Strumento.Gruppo), x.Strumento.Seriale, x.Strumento.Collocazione, x.Piano.Attivita, x.Piano.NomePiano,
                     x.Piano.UltimaEsecuzione, x.Piano.Frequenza, x.Piano.ValoreImpostato ?? x.Piano.ValoreTeorico, x.Piano.Unita,
@@ -291,7 +310,7 @@ public sealed record ModelloElenchiStrumenti(string Tipo, IReadOnlyList<GruppoSt
 {
     /// <summary>Elenco delle scadenze: periodo in giorni da oggi e se escludere scaduti e mai eseguiti.</summary>
     public int Giorni { get; init; } = 30;
-    public bool EsclusiScaduti { get; init; }
+    public string Modo { get; init; } = "tutte";
 }
 
 public sealed record ModelloElencoStrumenti(IReadOnlyList<StrumentoElenco> Elenco, bool Tutti, DateTime Oggi);
