@@ -6,6 +6,9 @@
     string P(double? v) => v is double x ? x.ToString("0%") : "";
     string Cl(string c) => c switch { "A" => "dp-A", "B" => "dp-B", "C" => "dp-C", _ => "dp-nd" };
     var perOperatore = Model.Righe.GroupBy(r => r.Operatore).ToList();
+    // 05/12/2026: dal numero di prove fuori limite (o in attenzione) al dettaglio di quelle prove, per metodo e operatore.
+    string Dettaglio(SintesiDoppi r, string esito) => Url.Content("~/Qualita/Doppi") +
+        $"?tipo={DoppiController.Codice(r.Tipo)}&dal={f.Dal:yyyy-MM-dd}&al={f.Al:yyyy-MM-dd}&metodo={r.IdMetodo}&operatore={r.IdOperatore}&esito={esito}";
     string Q(string t) => $"tipo={t}&dal={f.Dal:yyyy-MM-dd}&al={f.Al:yyyy-MM-dd}";
 }
 @* Sintesi delle prove in doppio per operatore e metodo (05/12/2026). Classe con le regole dei PT. *@
@@ -91,8 +94,8 @@
                                 <td class="numerico" style="color:#92400E">@(r.NonValutabili > 0 ? r.NonValutabili.ToString() : "")</td>
                                 <td class="numerico">@r.Conti.Ok</td>
                                 <td class="numerico">@P(r.Conti.PctOk)</td>
-                                <td class="numerico">@(r.Conti.Warn > 0 ? r.Conti.Warn.ToString() : "")</td>
-                                <td class="numerico">@(r.Conti.Fail > 0 ? r.Conti.Fail.ToString() : "")</td>
+                                <td class="numerico">@if (r.Conti.Warn > 0) { <a href="@Dettaglio(r, "attenzione")" title="Vedi le prove oltre il limite di attenzione" style="color:#92400E;font-weight:700">@r.Conti.Warn</a> }</td>
+                                <td class="numerico">@if (r.Conti.Fail > 0) { <a href="@Dettaglio(r, "fuori")" title="Vedi le prove fuori limite" style="color:#B91C1C;font-weight:700">@r.Conti.Fail</a> }</td>
                                 <td class="numerico">@P(r.Conti.PctFail)</td>
                                 <td style="white-space:nowrap">@r.UltimaProva?.ToString("dd/MM/yy")</td>
                                 <td><span class="dp-stato @Cl(r.Classe)">@r.Classe</span></td>

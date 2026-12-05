@@ -57,21 +57,23 @@ public class DoppiController : Controller
     // ── Elenco per metodo (i tre report) ──────────────────────────────────────────────────
 
     [HttpGet("Qualita/Doppi")]
-    public async Task<IActionResult> Index(string? tipo, DateTime? dal, DateTime? al, int? metodo, int? operatore, CancellationToken ct)
+    public async Task<IActionResult> Index(string? tipo, DateTime? dal, DateTime? al, int? metodo, int? operatore, string? esito, CancellationToken ct)
     {
         var f = Filtri(tipo, dal, al, metodo, operatore, true);
         ViewData["Titolo"] = "Prove in doppio · " + Nome(f.Tipo!.Value);
         var tutte = await LeggiAsync(f.Tipo!.Value, f, ct);
-        var filtrate = tutte.Where(p => (f.Metodo is null || p.IdMetodo == f.Metodo) && (f.Operatore is null || p.IdOperatore == f.Operatore)).ToList();
-        return View(new ModelloDoppi(f, tutte, filtrate));
+        var filtrate = tutte.Where(p => (f.Metodo is null || p.IdMetodo == f.Metodo) && (f.Operatore is null || p.IdOperatore == f.Operatore)
+            && FiltroEsito(p, esito)).ToList();
+        return View(new ModelloDoppi(f, tutte, filtrate) { Esito = EsitoValido(esito) });
     }
 
     [HttpGet("Qualita/Doppi/Excel")]
-    public async Task<IActionResult> IndexExcel(string? tipo, DateTime? dal, DateTime? al, int? metodo, int? operatore, CancellationToken ct)
+    public async Task<IActionResult> IndexExcel(string? tipo, DateTime? dal, DateTime? al, int? metodo, int? operatore, string? esito, CancellationToken ct)
     {
         var f = Filtri(tipo, dal, al, metodo, operatore, true);
         var t = f.Tipo!.Value;
-        var righe = (await LeggiAsync(t, f, ct)).Where(p => (f.Metodo is null || p.IdMetodo == f.Metodo) && (f.Operatore is null || p.IdOperatore == f.Operatore)).ToList();
+        var righe = (await LeggiAsync(t, f, ct)).Where(p => (f.Metodo is null || p.IdMetodo == f.Metodo) && (f.Operatore is null || p.IdOperatore == f.Operatore)
+            && FiltroEsito(p, esito)).ToList();
         string[] intest = t switch
         {
             TipoDoppio.Micro => new[] { "Parametro", "Metodo", "Campione", "Tipo matrice 19036", "Data ricevimento", "Data fine prova", "Val 1", "Val 2", "Log val1", "Log val2", "Kp", "r (logC1-logC2)", "Limite di ripetibilità", "Max colonie", "Esito", "Operatore" },
@@ -86,6 +88,17 @@ public class DoppiController : Controller
         }).ToList();
         return await ExcelAsync(Nome(t), intest, dati, righe.Select(p => p.Esito).ToList(), f, "qualita.doppi.esporta", ct);
     }
+
+    /// <summary>Filtro per esito (05/12/2026, dal clic sulla sintesi): «fuori», «attenzione», «problemi» (fuori o attenzione), altrimenti tutte.</summary>
+    public static string? EsitoValido(string? esito) => esito is "fuori" or "attenzione" or "problemi" ? esito : null;
+
+    private static bool FiltroEsito(ProvaDoppio p, string? esito) => EsitoValido(esito) switch
+    {
+        "fuori" => p.Esito == EsitoDoppio.Fuori,
+        "attenzione" => p.Esito == EsitoDoppio.Attenzione,
+        "problemi" => p.Esito is EsitoDoppio.Fuori or EsitoDoppio.Attenzione,
+        _ => true
+    };
 
     // ── Sintesi per operatore ─────────────────────────────────────────────────────────────
 
@@ -194,6 +207,7 @@ public class DoppiController : Controller
 
 public sealed record ModelloDoppi(DoppiController.FiltriDoppi Filtri, IReadOnlyList<ProvaDoppio> Tutte, IReadOnlyList<ProvaDoppio> Prove)
 {
+    public string? Esito { get; init; }
     public IReadOnlyList<(int Id, string Nome)> Operatori => Tutte.Where(p => p.IdOperatore is not null).GroupBy(p => p.IdOperatore!.Value)
         .Select(g => (Id: g.Key, Nome: g.First().Operatore ?? "")).OrderBy(x => x.Nome, StringComparer.CurrentCultureIgnoreCase).ToList();
     public IReadOnlyList<(int Id, string Nome)> Metodi => Tutte.GroupBy(p => p.IdMetodo)

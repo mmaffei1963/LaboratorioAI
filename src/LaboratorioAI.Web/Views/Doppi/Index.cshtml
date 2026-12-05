@@ -77,6 +77,14 @@
                 @foreach (var m in Model.Metodi) { <option value="@m.Id" selected="@(f.Metodo == m.Id)">@m.Nome</option> }
             </select>
         </label>
+        <label>Esito
+            <select name="esito">
+                <option value="">tutte le prove</option>
+                <option value="problemi" selected="@(Model.Esito == "problemi")">fuori limite o attenzione</option>
+                <option value="fuori" selected="@(Model.Esito == "fuori")">solo fuori limite</option>
+                <option value="attenzione" selected="@(Model.Esito == "attenzione")">solo attenzione</option>
+            </select>
+        </label>
         <label>Operatore
             <select name="operatore">
                 <option value="">tutti</option>
@@ -170,7 +178,9 @@
             </div>
             @{
                 // Punti in ordine di tempo (dal più vecchio), come nei grafici di Access.
-                var punti = lista.Where(p => p.ValoreCarta is not null).OrderBy(p => p.Data).ThenBy(p => p.IdProva).ToList();
+                // La carta mostra tutte le prove del metodo (e dell'operatore scelto), anche quando l'elenco è filtrato per esito.
+                var punti = Model.Tutte.Where(p => p.IdMetodo == p0.IdMetodo && (f.Operatore is null || p.IdOperatore == f.Operatore) && p.ValoreCarta is not null)
+                    .OrderBy(p => p.Data).ThenBy(p => p.IdProva).ToList();
                 var linee = p0.LineeCarta;
                 const double W = 900, Hc = 280, ml = 56, mr = 90, mt = 28, mb = 46;
                 var yMax = Math.Max(punti.Count == 0 ? 1 : punti.Max(p => p.ValoreCarta!.Value), linee.Count == 0 ? 0 : linee.Max(l => l.Valore)) * 1.15;

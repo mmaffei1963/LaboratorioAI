@@ -1634,3 +1634,8 @@ Principio: nei documenti per il cliente nessun impegno non richiesto da legge, n
 - Corretta la lettura di precisione e max colonie del metodo quando in ArcLab sono scritte con la virgola (la sintesi dava 0 prove valutabili).
 - Sintesi: «Prove in doppio» conta tutte le prove; nuova colonna «Senza limite» per quelle senza precisione nel metodo.
 - Descrizione del metodo senza i collegamenti ipertestuali di Access.
+
+## 05/12/2026 — Prove in doppio: dal riepilogo al dettaglio
+- Sintesi per operatore: i numeri «Fuori limite» e «Attenzione» sono collegamenti alle prove in questione (stesso metodo, operatore e periodo).
+- Elenco delle prove in doppio: nuovo filtro «Esito» (tutte, fuori limite o attenzione, solo fuori limite, solo attenzione), anche per l'Excel; la carta di controllo mostra comunque tutte le prove del metodo con quelle fuori limite in rosso.
+- Comprende le correzioni e i grafici di «doppi_grafici».
