@@ -42,6 +42,7 @@
         <a href="@Url.Content("~/Qualita/Doppi?" + Q("micro"))">Microbiologici</a>
         <a href="@Url.Content("~/Qualita/Doppi?" + Q("chimici"))">Chimici</a>
         <a href="@Url.Content("~/Qualita/Doppi?" + Q("mpn"))">MPN</a>
+        <a href="@Url.Content("~/Qualita/Doppi?" + Q("diluizioni"))">χ² diluizioni</a>
         <a href="#" class="attiva">Sintesi per operatore</a>
     </nav>
     <form method="get" action="@Url.Content("~/Qualita/Doppi/Sintesi")" class="dp-filtri dp-nostampa">
@@ -53,6 +54,7 @@
                 <option value="micro" selected="@(f.Tipo == TipoDoppio.Micro)">microbiologici</option>
                 <option value="chimici" selected="@(f.Tipo == TipoDoppio.Chimici)">chimici</option>
                 <option value="mpn" selected="@(f.Tipo == TipoDoppio.Mpn)">MPN</option>
+                <option value="diluizioni" selected="@(f.Tipo == TipoDoppio.Diluizioni)">χ² diluizioni</option>
             </select>
         </label>
         <label>Operatore
@@ -88,7 +90,7 @@
                         @foreach (var r in g)
                         {
                             <tr>
-                                <td>@DoppiController.Nome(r.Tipo).Replace("Metodi ", "")</td>
+                                <td>@DoppiController.NomeBreve(r.Tipo)</td>
                                 <td><strong>@r.Parametro</strong><br /><span class="sottotesto">@r.Metodo</span></td>
                                 <td class="numerico">@r.Totale</td>
                                 <td class="numerico" style="color:#92400E">@(r.NonValutabili > 0 ? r.NonValutabili.ToString() : "")</td>

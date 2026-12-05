@@ -16,9 +16,9 @@
     {
         TipoDoppio.Micro => "In rosso: superamento del limite di ripetibilità (|logC1 − logC2| maggiore della precisione del metodo).",
         TipoDoppio.Chimici => "In rosso: la differenza tra le prove in doppio è maggiore di r (precisione del metodo); in giallo: maggiore del limite di attenzione (r × 0,3084).",
+        TipoDoppio.Diluizioni => "Congruità della diluizione seriale (Val 1–2 prima diluizione, Val 3–4 diluizione successiva): in rosso χ² calcolato maggiore del χ² teorico (3,842). Se mancano i valori per il calcolo completo si usano le sole piastre 1 e 3 (segnato con *).",
         _ => "In rosso: χ² calcolato maggiore del χ² al 95% (3,841)."
     };
-    var colonne = tipo switch { TipoDoppio.Micro => 11, TipoDoppio.Chimici => 9, _ => 11 };
     string Q(string t) => $"tipo={t}&dal={f.Dal:yyyy-MM-dd}&al={f.Al:yyyy-MM-dd}";
     // Carta di controllo (SVG): l'elemento <text> si scrive con Html.Raw perché in Razor <text> è riservato.
     var inv = System.Globalization.CultureInfo.InvariantCulture;
@@ -29,9 +29,10 @@
     {
         TipoDoppio.Micro => "Carta di controllo di Shewhart, sequenza temporale rispetto a Kp",
         TipoDoppio.Chimici => "Carta di controllo di Shewhart, sequenza temporale prove in doppio |X1−X2|",
+        TipoDoppio.Diluizioni => "Carta di controllo, sequenza temporale χ² congruità della diluizione seriale",
         _ => "Carta di controllo di Shewhart, sequenza temporale prove in doppio MPN G = |D|/√(c(1−c/n))"
     };
-    var asseY = tipo switch { TipoDoppio.Micro => "Kp", TipoDoppio.Chimici => "|X1−X2|", _ => "G" };
+    var asseY = tipo switch { TipoDoppio.Micro => "Kp", TipoDoppio.Chimici => "|X1−X2|", TipoDoppio.Diluizioni => "χ²", _ => "G" };
 }
 @* Prove in doppio (05/12/2026): come i report Access «Controllo Qualità Metodi MICROBIOLOGICI / CHIMICI / MPN». *@
 <style>
@@ -65,6 +66,7 @@
         <a href="@Url.Content("~/Qualita/Doppi?" + Q("micro"))" class="@(tipo == TipoDoppio.Micro ? "attiva" : "")">Microbiologici</a>
         <a href="@Url.Content("~/Qualita/Doppi?" + Q("chimici"))" class="@(tipo == TipoDoppio.Chimici ? "attiva" : "")">Chimici</a>
         <a href="@Url.Content("~/Qualita/Doppi?" + Q("mpn"))" class="@(tipo == TipoDoppio.Mpn ? "attiva" : "")">MPN</a>
+        <a href="@Url.Content("~/Qualita/Doppi?" + Q("diluizioni"))" class="@(tipo == TipoDoppio.Diluizioni ? "attiva" : "")">χ² diluizioni</a>
         <a href="@Url.Content("~/Qualita/Doppi/Sintesi?" + $"dal={f.Dal:yyyy-MM-dd}&al={f.Al:yyyy-MM-dd}")">Sintesi per operatore</a>
     </nav>
     <form method="get" action="@Url.Content("~/Qualita/Doppi")" class="dp-filtri dp-nostampa">
@@ -113,6 +115,7 @@
                     · @($"{lista.Count} prove")@(fuori > 0 ? $" · {fuori} fuori limite" : "")
                     @if (tipo == TipoDoppio.Micro) { <text> · limite di ripetibilità @N(p0.Precisione, "0.00") · max colonie @(p0.MaxColonie?.ToString() ?? "—")</text> }
                     @if (tipo == TipoDoppio.Chimici) { <text> · r @N(p0.LimiteAccettabilita, "0.00E+00") · attenzione @N(p0.LimiteAttenzione, "0.00E+00")</text> }
+                    @if (tipo == TipoDoppio.Diluizioni) { <text> · χ² teorico 3,842</text> }
                 </span>
             </h3>
             <div class="tabella-scorrevole">
@@ -125,6 +128,10 @@
                         else if (tipo == TipoDoppio.Chimici)
                         {
                             <tr><th>Campione</th><th>Data inizio prova</th><th class="numerico">Val 1</th><th class="numerico">Val 2</th><th class="numerico">|X1−X2|</th><th class="numerico">L. di attenzione</th><th class="numerico">L. di accettabilità (r)</th><th>Unità</th><th>Operatore</th></tr>
+                        }
+                        else if (tipo == TipoDoppio.Diluizioni)
+                        {
+                            <tr><th>Campione</th><th>Tipo matrice 19036</th><th>Data ric.</th><th>Data fine prova</th><th class="numerico">Risultato</th><th class="numerico">Val 1</th><th class="numerico">Val 2</th><th class="numerico">Val 3</th><th class="numerico">Val 4</th><th class="numerico">χ² calcolato</th><th class="numerico">χ² teorico</th><th>Operatore</th></tr>
                         }
                         else
                         {
@@ -157,6 +164,19 @@
                                     <td class="numerico">@N(p.LimiteAttenzione, "0.00E+00")</td>
                                     <td class="numerico">@N(p.LimiteAccettabilita, "0.00E+00")</td>
                                     <td>@p.UnitaMisura</td>
+                                }
+                                else if (tipo == TipoDoppio.Diluizioni)
+                                {
+                                    <td>@p.TipoMatrice19036</td>
+                                    <td>@D(p.DataRicevimento)</td>
+                                    <td>@D(p.DataFineProva)</td>
+                                    <td class="numerico">@N(p.ValoreCalcolato, "0.##")</td>
+                                    <td class="numerico">@N(p.V1, "0")</td>
+                                    <td class="numerico">@N(p.V2, "0")</td>
+                                    <td class="numerico">@N(p.V3, "0")</td>
+                                    <td class="numerico">@N(p.V4, "0")</td>
+                                    <td class="numerico dp-chiave" title="@(p.Chi2DaPiastre13 ? "calcolato sulle sole piastre 1 e 3" : "")">@N(p.Chi2DiluizioniUsato, "0.000")@(p.Chi2DaPiastre13 ? " *" : "")</td>
+                                    <td class="numerico">@ProvaDoppio.Chi2DiluizioniTeorico.ToString("0.000", it)</td>
                                 }
                                 else
                                 {
@@ -200,7 +220,7 @@
                         {
                             var v = yMax * k / 4;
                             <line x1="@Ni(ml - 4)" x2="@Ni(ml)" y1="@Ni(Yc(v))" y2="@Ni(Yc(v))" stroke="#6B7280" />
-                            <text>@Testo(ml - 7, Yc(v) + 4, "font-size=\"10\" text-anchor=\"end\" fill=\"#374151\"", tipo == TipoDoppio.Chimici ? v.ToString("0.###", it) : v.ToString("0.0", it))</text>
+                            <text>@Testo(ml - 7, Yc(v) + 4, "font-size=\"10\" text-anchor=\"end\" fill=\"#374151\"", tipo == TipoDoppio.Chimici ? v.ToString("0.###", it) : v.ToString(yMax < 10 ? "0.0" : "0", it))</text>
                         }
                         @Testo(14, (mt + Hc - mb) / 2, $"font-size=\"11\" font-weight=\"700\" text-anchor=\"middle\" transform=\"rotate(-90 14 {Ni((mt + Hc - mb) / 2)})\"", asseY)
                         @foreach (var l in linee)

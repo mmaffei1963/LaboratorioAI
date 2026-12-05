@@ -1639,3 +1639,11 @@ Principio: nei documenti per il cliente nessun impegno non richiesto da legge, n
 - Sintesi per operatore: i numeri «Fuori limite» e «Attenzione» sono collegamenti alle prove in questione (stesso metodo, operatore e periodo).
 - Elenco delle prove in doppio: nuovo filtro «Esito» (tutte, fuori limite o attenzione, solo fuori limite, solo attenzione), anche per l'Excel; la carta di controllo mostra comunque tutte le prove del metodo con quelle fuori limite in rosso.
 - Comprende le correzioni e i grafici di «doppi_grafici».
+
+## 05/12/2026 – Prove in doppio: χ² congruità della diluizione seriale
+- Nuovo tipo «χ² diluizioni» in Qualità › Prove in doppio (come il report Access CarteControlloTutteKiQuadroDil).
+- Dati da ArcLab (sola lettura): Valore1 > 14, Valore1+Valore2 > 0, Valore3 > 1, parametri senza «ACQUA», procedura del metodo attiva; periodo sulla data di fine prova.
+- χ² = 2·[S·log10(S/10) + S34·log10(S34) − T·log10(T/11)]; se non calcolabile si usano le sole piastre 1 e 3 (segnato con *). Fuori se > 3,842.
+- Stessi strumenti della ripetibilità: filtri periodo/metodo/operatore/esito, righe fuori in rosso, Stampa/PDF, Excel, carta di controllo con linea a 3,842.
+- Incluso nella sintesi per operatore (classe A/B/C) con i numeri «fuori limite» cliccabili verso il dettaglio.
+- File: Core/Qualita/MotoreDoppi.cs, Dati/ArcLab/Repository/RepositoryDoppi.cs, Web/Controllers/DoppiController.cs, Web/Views/Doppi/Index.cshtml, Sintesi.cshtml.

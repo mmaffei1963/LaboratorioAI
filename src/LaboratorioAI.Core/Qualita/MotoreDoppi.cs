@@ -4,7 +4,8 @@ namespace LaboratorioAI.Core.Qualita;
 // Calcoli delle query Access DatiAnalisiXCQ (micro), DatiAnalisiXCQChimicaMPN (chimici) e DatiAnalisiXCQMPN (MPN),
 // verificati sulle righe dei report PDF. Regole pure, senza accesso ai dati.
 
-public enum TipoDoppio { Micro, Chimici, Mpn }
+/// <summary>Diluizioni (05/12/2026): congruità della diluizione seriale (query Access CalcoloKiQuadroDiluizioni).</summary>
+public enum TipoDoppio { Micro, Chimici, Mpn, Diluizioni }
 
 public enum EsitoDoppio { Entro, Attenzione, Fuori, NonCalcolabile }
 
@@ -36,12 +37,17 @@ public record ProvaDoppio
     /// <summary>Micro: colonie (prove.Valore1/2). Chimici: valori misurati (ValoreMisurato/2). MPN: valori calcolati (ValoreCalcolato/2).</summary>
     public double? V1 { get; init; }
     public double? V2 { get; init; }
+    /// <summary>Diluizioni: colonie delle due piastre della diluizione successiva (prove.Valore3/4).</summary>
+    public double? V3 { get; init; }
+    public double? V4 { get; init; }
+    /// <summary>Risultato della prova (prove.ValoreCalcolato), mostrato nel report delle diluizioni.</summary>
+    public double? ValoreCalcolato { get; init; }
     public int? Tubi1 { get; init; }
     public int? Tubi2 { get; init; }
 
     public string Campione => $"{CodLotto?.Trim()}\\ {CodCampione?.Trim()}";
     /// <summary>Data del report Access: fine prova per i micro, inizio prova per chimici e MPN.</summary>
-    public DateTime? Data => Tipo == TipoDoppio.Micro ? DataFineProva : DataInizioProva;
+    public DateTime? Data => Tipo is TipoDoppio.Micro or TipoDoppio.Diluizioni ? DataFineProva : DataInizioProva;
     /// <summary>Descrizione + riferimento, senza i collegamenti ipertestuali di Access («#percorso del file#»).</summary>
     public string Metodo
     {
@@ -58,7 +64,7 @@ public record ProvaDoppio
             ? System.Text.RegularExpressions.Regex.Replace(r, @"\s+", " ") : null;
 
     /// <summary>Valore della carta di controllo: Kp (micro), |X1−X2| (chimici), G (MPN).</summary>
-    public double? ValoreCarta => Tipo switch { TipoDoppio.Micro => Kp, TipoDoppio.Chimici => Differenza, _ => G };
+    public double? ValoreCarta => Tipo switch { TipoDoppio.Micro => Kp, TipoDoppio.Chimici => Differenza, TipoDoppio.Diluizioni => Chi2DiluizioniUsato, _ => G };
 
     /// <summary>Linee della carta di controllo come nei report Access: micro Kp 2 e 2,6; chimici r e attenzione; MPN 2,772 e 0,954.</summary>
     public IReadOnlyList<(double Valore, string Nome, bool Tratteggio)> LineeCarta => Tipo switch
@@ -67,6 +73,7 @@ public record ProvaDoppio
         TipoDoppio.Chimici => Precisione is double p && p > 0
             ? new[] { (p, "r (accettabilità)", false), (p * 0.3084, "attenzione", true) }
             : Array.Empty<(double, string, bool)>(),
+        TipoDoppio.Diluizioni => new[] { (Chi2DiluizioniTeorico, "χ² teorico 3,842", false) },
         _ => new[] { (2.772, "P95 2,772", false), (0.954, "P50 0,954", true) }
     };
 
@@ -120,6 +127,39 @@ public record ProvaDoppio
 
     public const double Chi2Limite95 = 3.841;
 
+    // ── Diluizioni (CalcoloKiQuadroDiluizioni) ──
+    public const double Chi2DiluizioniTeorico = 3.842;
+
+    /// <summary>
+    /// χ² di congruità della diluizione seriale, come la query Access (con i logaritmi in base 10):
+    /// 2·(S·log(S/10) + S34·log(S34) − T·log(T/11)), S = V1+V2, S34 = V3+V4, T = S+S34. Null se manca una piastra.
+    /// </summary>
+    public double? Chi2Diluizioni
+    {
+        get
+        {
+            if (V1 is not double a || V2 is not double b || V3 is not double c || V4 is not double d) return null;
+            var s = a + b; var s34 = c + d; var tot = s + s34;
+            if (s <= 0 || s34 <= 0) return null;
+            return 2 * (s * Math.Log10(s / 10) + s34 * Math.Log10(s34) - tot * Math.Log10(tot / 11));
+        }
+    }
+
+    /// <summary>Stesso χ² con le sole piastre 1 e 3 (Kp1_3 della query Access), usato se mancano le piastre 2 o 4.</summary>
+    public double? Chi2Diluizioni13
+    {
+        get
+        {
+            if (V1 is not double a || V3 is not double c || a <= 0 || c <= 0) return null;
+            var tot = a + c;
+            return 2 * (a * Math.Log10(a / 10) + c * Math.Log10(c) - tot * Math.Log10(tot / 11));
+        }
+    }
+
+    /// <summary>χ² usato per il controllo: 4 piastre, oppure 1 e 3 se le altre mancano.</summary>
+    public double? Chi2DiluizioniUsato => Chi2Diluizioni ?? Chi2Diluizioni13;
+    public bool Chi2DaPiastre13 => Chi2Diluizioni is null && Chi2Diluizioni13 is not null;
+
     /// <summary>Esito come i riquadri rossi dei report Access (e l'attenzione per i chimici).</summary>
     public EsitoDoppio Esito => Tipo switch
     {
@@ -127,6 +167,8 @@ public record ProvaDoppio
             ? (r > p ? EsitoDoppio.Fuori : EsitoDoppio.Entro) : EsitoDoppio.NonCalcolabile,
         TipoDoppio.Chimici => Differenza is double d && Precisione is double p2 && p2 > 0
             ? (d > p2 ? EsitoDoppio.Fuori : d > p2 * 0.3084 ? EsitoDoppio.Attenzione : EsitoDoppio.Entro) : EsitoDoppio.NonCalcolabile,
+        TipoDoppio.Diluizioni => Chi2DiluizioniUsato is double k
+            ? (k > Chi2DiluizioniTeorico ? EsitoDoppio.Fuori : EsitoDoppio.Entro) : EsitoDoppio.NonCalcolabile,
         _ => Chi2 is double c ? (c > Chi2Limite95 ? EsitoDoppio.Fuori : EsitoDoppio.Entro) : EsitoDoppio.NonCalcolabile
     };
 }

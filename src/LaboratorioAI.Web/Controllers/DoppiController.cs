@@ -36,7 +36,7 @@ public class DoppiController : Controller
 
     private static FiltriDoppi Filtri(string? tipo, DateTime? dal, DateTime? al, int? metodo, int? operatore, bool tipoObbligatorio)
     {
-        TipoDoppio? t = tipo switch { "chimici" => TipoDoppio.Chimici, "mpn" => TipoDoppio.Mpn, "micro" => TipoDoppio.Micro, _ => null };
+        TipoDoppio? t = tipo switch { "chimici" => TipoDoppio.Chimici, "mpn" => TipoDoppio.Mpn, "micro" => TipoDoppio.Micro, "diluizioni" => TipoDoppio.Diluizioni, _ => null };
         if (tipoObbligatorio) t ??= TipoDoppio.Micro;
         var a = al?.Date ?? DateTime.Today;
         var d = dal?.Date ?? new DateTime(DateTime.Today.Year - 4, 1, 1);
@@ -44,8 +44,17 @@ public class DoppiController : Controller
         return new FiltriDoppi(t, d, a, metodo, operatore);
     }
 
-    public static string Codice(TipoDoppio t) => t switch { TipoDoppio.Chimici => "chimici", TipoDoppio.Mpn => "mpn", _ => "micro" };
-    public static string Nome(TipoDoppio t) => t switch { TipoDoppio.Chimici => "Metodi CHIMICI", TipoDoppio.Mpn => "Metodi MPN", _ => "Metodi MICROBIOLOGICI" };
+    public static string Codice(TipoDoppio t) => t switch { TipoDoppio.Chimici => "chimici", TipoDoppio.Mpn => "mpn", TipoDoppio.Diluizioni => "diluizioni", _ => "micro" };
+    public static string Nome(TipoDoppio t) => t switch
+    {
+        TipoDoppio.Chimici => "Metodi CHIMICI", TipoDoppio.Mpn => "Metodi MPN",
+        TipoDoppio.Diluizioni => "Metodi MICROBIOLOGICI – congruità diluizione seriale", _ => "Metodi MICROBIOLOGICI"
+    };
+    /// <summary>Nome breve per la sintesi.</summary>
+    public static string NomeBreve(TipoDoppio t) => t switch
+    {
+        TipoDoppio.Chimici => "Chimici", TipoDoppio.Mpn => "MPN", TipoDoppio.Diluizioni => "χ² diluizioni", _ => "Ripetibilità micro"
+    };
 
     private async Task<List<ProvaDoppio>> LeggiAsync(TipoDoppio tipo, FiltriDoppi f, CancellationToken ct)
     {
@@ -78,12 +87,14 @@ public class DoppiController : Controller
         {
             TipoDoppio.Micro => new[] { "Parametro", "Metodo", "Campione", "Tipo matrice 19036", "Data ricevimento", "Data fine prova", "Val 1", "Val 2", "Log val1", "Log val2", "Kp", "r (logC1-logC2)", "Limite di ripetibilità", "Max colonie", "Esito", "Operatore" },
             TipoDoppio.Chimici => new[] { "Parametro", "Metodo", "Campione", "Data inizio prova", "Val 1", "Val 2", "|X1-X2|", "Limite di attenzione", "Limite di accettabilità (r)", "Esito", "Operatore" },
+            TipoDoppio.Diluizioni => new[] { "Parametro", "Metodo", "Campione", "Tipo matrice 19036", "Data ricevimento", "Data fine prova", "Risultato", "Val 1", "Val 2", "Val 3", "Val 4", "χ² calcolato", "χ² solo piastre 1 e 3", "χ² teorico", "Esito", "Operatore" },
             _ => new[] { "Parametro", "Metodo", "Campione", "Data ricevimento", "Data inizio prova", "Risultato 1", "Risultato 2", "Tubi +", "Tubi + 2", "G", "χ²", "χ² 95%", "Esito", "Operatore" }
         };
         var dati = righe.Select(p => t switch
         {
             TipoDoppio.Micro => new object?[] { p.NomeParametro, p.Metodo, p.Campione, p.TipoMatrice19036, p.DataRicevimento, p.DataFineProva, p.V1, p.V2, p.Log1, p.Log2, p.Kp, p.DifferenzaLog, p.Precisione, p.MaxColonie, Etichetta(p.Esito), p.Operatore },
             TipoDoppio.Chimici => new object?[] { p.NomeParametro, p.Metodo, p.Campione, p.DataInizioProva, p.V1, p.V2, p.Differenza, p.LimiteAttenzione, p.LimiteAccettabilita, Etichetta(p.Esito), p.Operatore },
+            TipoDoppio.Diluizioni => new object?[] { p.NomeParametro, p.Metodo, p.Campione, p.TipoMatrice19036, p.DataRicevimento, p.DataFineProva, p.ValoreCalcolato, p.V1, p.V2, p.V3, p.V4, p.Chi2Diluizioni, p.Chi2Diluizioni13, ProvaDoppio.Chi2DiluizioniTeorico, Etichetta(p.Esito), p.Operatore },
             _ => new object?[] { p.NomeParametro, p.Metodo, p.Campione, p.DataRicevimento, p.DataInizioProva, p.V1, p.V2, p.Tubi1, p.Tubi2, p.G, p.Chi2, ProvaDoppio.Chi2Limite95, Etichetta(p.Esito), p.Operatore }
         }).ToList();
         return await ExcelAsync(Nome(t), intest, dati, righe.Select(p => p.Esito).ToList(), f, "qualita.doppi.esporta", ct);
@@ -127,7 +138,7 @@ public class DoppiController : Controller
     private async Task<(IReadOnlyList<SintesiDoppi> Righe, IReadOnlyList<(int Id, string Nome)> Operatori, int Esclusi)> SintesiAsync(FiltriDoppi f, CancellationToken ct)
     {
         var prove = new List<ProvaDoppio>();
-        foreach (var t in f.Tipo is TipoDoppio sc ? new[] { sc } : new[] { TipoDoppio.Micro, TipoDoppio.Chimici, TipoDoppio.Mpn })
+        foreach (var t in f.Tipo is TipoDoppio sc ? new[] { sc } : new[] { TipoDoppio.Micro, TipoDoppio.Chimici, TipoDoppio.Mpn, TipoDoppio.Diluizioni })
             prove.AddRange(await LeggiAsync(t, f, ct));
         var conf = await _ctx.Configurazioni.AsNoTracking().FirstOrDefaultAsync(c => c.Chiave == PtController.ChiaveOperatoriEsclusi, ct);
         var nomiEsclusi = (string.IsNullOrWhiteSpace(conf?.Valore) ? PtController.OperatoriEsclusiPredefiniti : conf!.Valore!)

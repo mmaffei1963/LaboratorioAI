@@ -38,6 +38,17 @@ public class RepositoryDoppi : IRepositoryDoppi
                 AND (NOT EXISTS (SELECT 1 FROM DatiIncertezza di WHERE di.IdMetodo = m.IdMetodo)
                      OR EXISTS (SELECT 1 FROM DatiIncertezza di WHERE di.IdMetodo = m.IdMetodo AND ISNULL(di.Scaduto, 0) = 0))
                 """),
+            TipoDoppio.Diluizioni => (
+                // 05/12/2026: congruità della diluizione seriale. Filtri delle query Access DatiAnalisiXCQKp
+                // (Valore1 > 14, Valore1+Valore2 > 0, Valore3 > 1), CalcoloKiQuadroDiluizioni (Valore3 > 0) e del report
+                // (parametro senza «ACQUA», procedura del metodo attiva; periodo sulla data di fine prova).
+                "CAST(pr.Valore1 AS float) AS V1, CAST(pr.Valore2 AS float) AS V2, CAST(pr.Valore3 AS float) AS V3, CAST(pr.Valore4 AS float) AS V4, CAST(pr.ValoreCalcolato AS float) AS ValoreCalcolato",
+                """
+                pr.DataFineProva >= @Dal AND pr.DataFineProva < @AlFine
+                AND pr.Valore1 > 14 AND ISNULL(pr.Valore1, 0) + ISNULL(pr.Valore2, 0) > 0 AND pr.Valore3 > 1
+                AND CONVERT(nvarchar(300), par.NomeParametro) NOT LIKE '%ACQUA%'
+                AND EXISTS (SELECT 1 FROM ProceduraMetodo pm WHERE pm.IdMetodi = m.IdMetodo AND pm.Attivo = 1)
+                """),
             _ => (
                 "CAST(pr.ValoreCalcolato AS float) AS V1, CAST(pr.ValoreCalcolato2 AS float) AS V2",
                 """
@@ -69,7 +80,7 @@ public class RepositoryDoppi : IRepositoryDoppi
                 LEFT JOIN mansione ms ON ms.IdMansione = pr.OperatoreFine
                 LEFT JOIN Organico o ON o.IdOrganico = ms.IdOrganico
             WHERE m.IdTipoMetodo = 1 AND {filtro}
-            ORDER BY par.NomeParametro, m.IdMetodo, pr.{(tipo == TipoDoppio.Micro ? "DataFineProva" : "DataInizioProva")} DESC, pr.IdProva DESC
+            ORDER BY par.NomeParametro, m.IdMetodo, pr.{(tipo is TipoDoppio.Micro or TipoDoppio.Diluizioni ? "DataFineProva" : "DataInizioProva")} DESC, pr.IdProva DESC
             """;
         using var cn = await _fabbrica.ApriAsync(ct);
         return (await cn.QueryAsync<ProvaDoppio>(new CommandDefinition(sql,
