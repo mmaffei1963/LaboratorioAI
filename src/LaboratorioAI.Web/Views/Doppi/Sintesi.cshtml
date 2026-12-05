@@ -1,0 +1,105 @@
+@using LaboratorioAI.Core.Qualita
+@using LaboratorioAI.Web.Controllers
+@model ModelloSintesiDoppi
+@{
+    var f = Model.Filtri;
+    string P(double? v) => v is double x ? x.ToString("0%") : "";
+    string Cl(string c) => c switch { "A" => "dp-A", "B" => "dp-B", "C" => "dp-C", _ => "dp-nd" };
+    var perOperatore = Model.Righe.GroupBy(r => r.Operatore).ToList();
+    string Q(string t) => $"tipo={t}&dal={f.Dal:yyyy-MM-dd}&al={f.Al:yyyy-MM-dd}";
+}
+@* Sintesi delle prove in doppio per operatore e metodo (05/12/2026). Classe con le regole dei PT. *@
+<style>
+    .dp-schede { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: .6rem; }
+    .dp-schede a { padding: 4px 10px; border: 1px solid #D1D5DB; border-radius: 6px; text-decoration: none; font-size: .85rem; }
+    .dp-schede a.attiva { background: #0F766E; color: #fff; border-color: #0F766E; }
+    .dp-filtri { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: .5rem; align-items: end; }
+    .dp-stato { display: inline-block; min-width: 1.8rem; text-align: center; padding: 1px 7px; border-radius: 4px; font-weight: 700; font-size: .8rem; }
+    .dp-A { background: #22A447; color: #fff; }
+    .dp-B { background: #FFE600; color: #111; }
+    .dp-C { background: #E02424; color: #fff; }
+    .dp-nd { background: #E5E7EB; color: #374151; }
+    @@media print {
+        .dp-nostampa { display: none !important; }
+        .tabella-scorrevole { overflow: visible !important; max-height: none !important; }
+        .dp-stato, .dp-op td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        @@page { size: A4 landscape; margin: 10mm; @@bottom-right { content: "Pagina " counter(page) " di " counter(pages); font-size: 8pt; } }
+    }
+</style>
+<div class="barra-strumenti">
+    <div>
+        <h1>Prove in doppio – sintesi per operatore</h1>
+        <p class="sottotitolo">@f.Descrizione · @("operatori in servizio")@(Model.OperatoriEsclusi > 0 ? $" (esclusi {Model.OperatoriEsclusi} non più in servizio)" : "") ·
+            classe come per i PT: <strong>C</strong> se fuori limite ≥ 5% o entro limite &lt; 85%, <strong>B</strong> se entro limite &lt; 95%, altrimenti <strong>A</strong> (chimici: «attenzione» conta come WARN).</p>
+    </div>
+</div>
+
+<section class="riquadro">
+    <nav class="dp-schede dp-nostampa">
+        <a href="@Url.Content("~/Qualita/Doppi?" + Q("micro"))">Microbiologici</a>
+        <a href="@Url.Content("~/Qualita/Doppi?" + Q("chimici"))">Chimici</a>
+        <a href="@Url.Content("~/Qualita/Doppi?" + Q("mpn"))">MPN</a>
+        <a href="#" class="attiva">Sintesi per operatore</a>
+    </nav>
+    <form method="get" action="@Url.Content("~/Qualita/Doppi/Sintesi")" class="dp-filtri dp-nostampa">
+        <label>Dal<input type="date" name="dal" value="@f.Dal.ToString("yyyy-MM-dd")" /></label>
+        <label>Al<input type="date" name="al" value="@f.Al.ToString("yyyy-MM-dd")" /></label>
+        <label>Tipo
+            <select name="tipo">
+                <option value="">tutti</option>
+                <option value="micro" selected="@(f.Tipo == TipoDoppio.Micro)">microbiologici</option>
+                <option value="chimici" selected="@(f.Tipo == TipoDoppio.Chimici)">chimici</option>
+                <option value="mpn" selected="@(f.Tipo == TipoDoppio.Mpn)">MPN</option>
+            </select>
+        </label>
+        <label>Operatore
+            <select name="operatore">
+                <option value="">tutti</option>
+                @foreach (var o in Model.Operatori) { <option value="@o.Id" selected="@(f.Operatore == o.Id)">@o.Nome</option> }
+            </select>
+        </label>
+        <div style="display:flex;gap:.4rem;flex-wrap:wrap">
+            <button type="submit" class="pulsante">Mostra</button>
+            <button type="button" class="pulsante pulsante-tenue" onclick="window.print()">Stampa / PDF</button>
+            <button type="submit" class="pulsante pulsante-tenue" formaction="@Url.Content("~/Qualita/Doppi/Sintesi/Excel")">Excel</button>
+        </div>
+    </form>
+
+    @if (Model.Righe.Count == 0)
+    {
+        <p class="sottotesto" style="margin-top:1rem">Nessuna prova in doppio per i filtri scelti.</p>
+    }
+    else
+    {
+        <div class="tabella-scorrevole" style="margin-top:.8rem">
+            <table class="tabella">
+                <thead>
+                    <tr><th>Tipo</th><th>Parametro / metodo</th><th class="numerico">Prove in doppio</th><th class="numerico">Entro limite</th><th class="numerico">% entro</th><th class="numerico">Attenzione</th><th class="numerico">Fuori limite</th><th class="numerico">% fuori</th><th>Ultima prova</th><th>Classe</th></tr>
+                </thead>
+                @foreach (var g in perOperatore)
+                {
+                    var tot = g.Sum(r => r.Conti.Valide);
+                    var fuori = g.Sum(r => r.Conti.Fail);
+                    <tbody>
+                        <tr class="dp-op"><td colspan="10" style="background:#FFF59D;font-weight:700">@g.Key — @($"{tot} prove in doppio su {g.Count()} metodi")@(fuori > 0 ? $", {fuori} fuori limite" : "")</td></tr>
+                        @foreach (var r in g)
+                        {
+                            <tr>
+                                <td>@DoppiController.Nome(r.Tipo).Replace("Metodi ", "")</td>
+                                <td><strong>@r.Parametro</strong><br /><span class="sottotesto">@r.Metodo</span></td>
+                                <td class="numerico">@r.Conti.Valide</td>
+                                <td class="numerico">@r.Conti.Ok</td>
+                                <td class="numerico">@P(r.Conti.PctOk)</td>
+                                <td class="numerico">@(r.Conti.Warn > 0 ? r.Conti.Warn.ToString() : "")</td>
+                                <td class="numerico">@(r.Conti.Fail > 0 ? r.Conti.Fail.ToString() : "")</td>
+                                <td class="numerico">@P(r.Conti.PctFail)</td>
+                                <td style="white-space:nowrap">@r.UltimaProva?.ToString("dd/MM/yy")</td>
+                                <td><span class="dp-stato @Cl(r.Classe)">@r.Classe</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                }
+            </table>
+        </div>
+    }
+</section>

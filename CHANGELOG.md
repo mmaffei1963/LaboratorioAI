@@ -1619,3 +1619,12 @@ Principio: nei documenti per il cliente nessun impegno non richiesto da legge, n
 ## 04/12/2026 — PT: copertura senza codice e revisione del metodo
 - Copertura PT e Scoperti per operatore: i metodi con lo stesso parametro e riferimento normativo sono un solo metodo anche se cambiano codice e revisione (es. pH C664 e C671): codici uniti, senza revisione; un PT su uno copre tutti.
 - Esclusione dei metodi con più di 1 U.C. (scritti «5 U.C.», «2 U.C.» in ArcLab).
+
+## 05/12/2026 — Qualità: prove in doppio (carte di controllo)
+- Nuova voce «Prove in doppio» nella cartella Qualità (permesso qualita.consulta): i tre report Access «Controllo Qualità Metodi MICROBIOLOGICI / CHIMICI / MPN» letti direttamente da ArcLab in sola lettura, con gli stessi filtri e calcoli delle query Access (DatiAnalisiXCQ, DatiAnalisiXCQChimicaMPN, DatiAnalisiXCQMPN):
+  - microbiologici: colonie > 14 e < metodo.MaxColonie, log, Kp = |C1−C2|/√(C1+C2), r = |logC1−logC2| confrontato con la precisione del metodo;
+  - chimici: |X1−X2| con limite di accettabilità r (precisione del metodo) e di attenzione (r × 0,3084), esclusi i «minore di» e i metodi con incertezza scaduta;
+  - MPN (MPN/100g): G, χ² e χ² 95% (3,841).
+  Filtri per periodo, metodo e operatore; un blocco per metodo; fuori limite in rosso, attenzione in giallo; stampa/PDF ed Excel.
+- Sintesi per operatore e metodo: prove in doppio, entro limite, attenzione, fuori limite, percentuali, ultima prova e classe A/B/C con le regole dei PT; esclusi gli operatori non più in servizio (fine servizio in ArcLab o impostazione «Operatori esclusi»). Stampa/PDF ed Excel.
+- Nessuna migrazione.

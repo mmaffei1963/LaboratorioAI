@@ -1,0 +1,161 @@
+@using LaboratorioAI.Core.Qualita
+@using LaboratorioAI.Web.Controllers
+@model ModelloDoppi
+@{
+    var f = Model.Filtri;
+    var tipo = f.Tipo!.Value;
+    var it = System.Globalization.CultureInfo.GetCultureInfo("it-IT");
+    string N(double? v, string fmt) => v is double x ? x.ToString(fmt, it) : "";
+    string D(DateTime? d) => d?.ToString("dd/MM/yy") ?? "";
+    string Cl(EsitoDoppio e) => e switch { EsitoDoppio.Fuori => "dp-fuori", EsitoDoppio.Attenzione => "dp-att", _ => "" };
+    var perMetodo = Model.Prove.GroupBy(p => p.IdMetodo).Select(g => g.ToList())
+        .OrderBy(l => l[0].NomeParametro, StringComparer.CurrentCultureIgnoreCase).ToList();
+    var nFuori = Model.Prove.Count(p => p.Esito == EsitoDoppio.Fuori);
+    var nAtt = Model.Prove.Count(p => p.Esito == EsitoDoppio.Attenzione);
+    var legenda = tipo switch
+    {
+        TipoDoppio.Micro => "In rosso: superamento del limite di ripetibilità (|logC1 − logC2| maggiore della precisione del metodo).",
+        TipoDoppio.Chimici => "In rosso: la differenza tra le prove in doppio è maggiore di r (precisione del metodo); in giallo: maggiore del limite di attenzione (r × 0,3084).",
+        _ => "In rosso: χ² calcolato maggiore del χ² al 95% (3,841)."
+    };
+    var colonne = tipo switch { TipoDoppio.Micro => 11, TipoDoppio.Chimici => 9, _ => 11 };
+    string Q(string t) => $"tipo={t}&dal={f.Dal:yyyy-MM-dd}&al={f.Al:yyyy-MM-dd}";
+}
+@* Prove in doppio (05/12/2026): come i report Access «Controllo Qualità Metodi MICROBIOLOGICI / CHIMICI / MPN». *@
+<style>
+    .dp-schede { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: .6rem; }
+    .dp-schede a { padding: 4px 10px; border: 1px solid #D1D5DB; border-radius: 6px; text-decoration: none; font-size: .85rem; }
+    .dp-schede a.attiva { background: #0F766E; color: #fff; border-color: #0F766E; }
+    .dp-filtri { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: .5rem; align-items: end; }
+    .dp tr.dp-fuori td { background: #FDE2E1; }
+    .dp tr.dp-fuori td.dp-chiave { outline: 2px dashed #DC2626; outline-offset: -3px; font-weight: 700; color: #B91C1C; }
+    .dp tr.dp-att td { background: #FEF3C7; }
+    .dp td, .dp th { white-space: nowrap; }
+    .dp h3 { margin: 1rem 0 .3rem; padding-top: .5rem; border-top: 2px solid #0F766E; font-size: 1rem; }
+    @@media print {
+        .dp-nostampa { display: none !important; }
+        .riquadro { box-shadow: none !important; }
+        .tabella-scorrevole { overflow: visible !important; max-height: none !important; }
+        .dp tr.dp-fuori td, .dp tr.dp-att td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .dp-metodo { break-inside: avoid-page; }
+        @@page { size: A4 landscape; margin: 10mm; @@bottom-right { content: "Pagina " counter(page) " di " counter(pages); font-size: 8pt; } }
+    }
+</style>
+<div class="barra-strumenti">
+    <div>
+        <h1>Controllo Qualità @DoppiController.Nome(tipo)</h1>
+        <p class="sottotitolo">Prove in doppio da ArcLab · @f.Descrizione · @($"{Model.Prove.Count} prove")@(nFuori > 0 ? $" · {nFuori} fuori limite" : "")@(nAtt > 0 ? $" · {nAtt} oltre l'attenzione" : "") · @legenda</p>
+    </div>
+</div>
+
+<section class="riquadro dp">
+    <nav class="dp-schede dp-nostampa">
+        <a href="@Url.Content("~/Qualita/Doppi?" + Q("micro"))" class="@(tipo == TipoDoppio.Micro ? "attiva" : "")">Microbiologici</a>
+        <a href="@Url.Content("~/Qualita/Doppi?" + Q("chimici"))" class="@(tipo == TipoDoppio.Chimici ? "attiva" : "")">Chimici</a>
+        <a href="@Url.Content("~/Qualita/Doppi?" + Q("mpn"))" class="@(tipo == TipoDoppio.Mpn ? "attiva" : "")">MPN</a>
+        <a href="@Url.Content("~/Qualita/Doppi/Sintesi?" + $"dal={f.Dal:yyyy-MM-dd}&al={f.Al:yyyy-MM-dd}")">Sintesi per operatore</a>
+    </nav>
+    <form method="get" action="@Url.Content("~/Qualita/Doppi")" class="dp-filtri dp-nostampa">
+        <input type="hidden" name="tipo" value="@DoppiController.Codice(tipo)" />
+        <label>Dal<input type="date" name="dal" value="@f.Dal.ToString("yyyy-MM-dd")" /></label>
+        <label>Al<input type="date" name="al" value="@f.Al.ToString("yyyy-MM-dd")" /></label>
+        <label>Metodo
+            <select name="metodo" style="max-width:26rem">
+                <option value="">tutti</option>
+                @foreach (var m in Model.Metodi) { <option value="@m.Id" selected="@(f.Metodo == m.Id)">@m.Nome</option> }
+            </select>
+        </label>
+        <label>Operatore
+            <select name="operatore">
+                <option value="">tutti</option>
+                @foreach (var o in Model.Operatori) { <option value="@o.Id" selected="@(f.Operatore == o.Id)">@o.Nome</option> }
+            </select>
+        </label>
+        <div style="display:flex;gap:.4rem;flex-wrap:wrap">
+            <button type="submit" class="pulsante">Mostra</button>
+            <button type="button" class="pulsante pulsante-tenue" onclick="window.print()">Stampa / PDF</button>
+            <button type="submit" class="pulsante pulsante-tenue" formaction="@Url.Content("~/Qualita/Doppi/Excel")">Excel</button>
+        </div>
+    </form>
+
+    @if (perMetodo.Count == 0)
+    {
+        <p class="sottotesto" style="margin-top:1rem">Nessuna prova in doppio per i filtri scelti.</p>
+    }
+    @foreach (var lista in perMetodo)
+    {
+        var p0 = lista[0];
+        var fuori = lista.Count(p => p.Esito == EsitoDoppio.Fuori);
+        <div class="dp-metodo">
+            <h3>
+                Codice parametro @p0.IdParametro · <em>@p0.NomeParametro</em> · @p0.Metodo
+                <span class="sottotesto" style="font-weight:normal">
+                    · @($"{lista.Count} prove")@(fuori > 0 ? $" · {fuori} fuori limite" : "")
+                    @if (tipo == TipoDoppio.Micro) { <text> · limite di ripetibilità @N(p0.Precisione, "0.00") · max colonie @(p0.MaxColonie?.ToString() ?? "—")</text> }
+                    @if (tipo == TipoDoppio.Chimici) { <text> · r @N(p0.LimiteAccettabilita, "0.00E+00") · attenzione @N(p0.LimiteAttenzione, "0.00E+00")</text> }
+                </span>
+            </h3>
+            <div class="tabella-scorrevole">
+                <table class="tabella">
+                    <thead>
+                        @if (tipo == TipoDoppio.Micro)
+                        {
+                            <tr><th>Campione</th><th>Tipo matrice 19036</th><th>Data ric.</th><th class="numerico">Val 1</th><th class="numerico">Val 2</th><th class="numerico">Log val1</th><th class="numerico">Log val2</th><th class="numerico">Kp</th><th class="numerico">r (logC1−logC2)</th><th>Data fine prova</th><th>Operatore</th></tr>
+                        }
+                        else if (tipo == TipoDoppio.Chimici)
+                        {
+                            <tr><th>Campione</th><th>Data inizio prova</th><th class="numerico">Val 1</th><th class="numerico">Val 2</th><th class="numerico">|X1−X2|</th><th class="numerico">L. di attenzione</th><th class="numerico">L. di accettabilità (r)</th><th>Unità</th><th>Operatore</th></tr>
+                        }
+                        else
+                        {
+                            <tr><th>Campione</th><th>Data ric.</th><th>Data inizio prova</th><th class="numerico">Risultato 1</th><th class="numerico">Risultato 2</th><th class="numerico">Tubi +</th><th class="numerico">Tubi + 2</th><th class="numerico">G</th><th class="numerico">χ²</th><th class="numerico">χ² 95%</th><th>Operatore</th></tr>
+                        }
+                    </thead>
+                    <tbody>
+                        @foreach (var p in lista)
+                        {
+                            <tr class="@Cl(p.Esito)" title="@DoppiController.Etichetta(p.Esito)">
+                                <td>@p.Campione</td>
+                                @if (tipo == TipoDoppio.Micro)
+                                {
+                                    <td>@p.TipoMatrice19036</td>
+                                    <td>@D(p.DataRicevimento)</td>
+                                    <td class="numerico">@N(p.V1, "0")</td>
+                                    <td class="numerico">@N(p.V2, "0")</td>
+                                    <td class="numerico">@N(p.Log1, "0.000000")</td>
+                                    <td class="numerico">@N(p.Log2, "0.000000")</td>
+                                    <td class="numerico">@N(p.Kp, "0.00")</td>
+                                    <td class="numerico dp-chiave">@N(p.DifferenzaLog, "0.000")</td>
+                                    <td>@D(p.DataFineProva)</td>
+                                }
+                                else if (tipo == TipoDoppio.Chimici)
+                                {
+                                    <td>@D(p.DataInizioProva)</td>
+                                    <td class="numerico">@N(p.V1, "0.####")</td>
+                                    <td class="numerico">@N(p.V2, "0.####")</td>
+                                    <td class="numerico dp-chiave">@N(p.Differenza, "0.00E+00")</td>
+                                    <td class="numerico">@N(p.LimiteAttenzione, "0.00E+00")</td>
+                                    <td class="numerico">@N(p.LimiteAccettabilita, "0.00E+00")</td>
+                                    <td>@p.UnitaMisura</td>
+                                }
+                                else
+                                {
+                                    <td>@D(p.DataRicevimento)</td>
+                                    <td>@D(p.DataInizioProva)</td>
+                                    <td class="numerico">@N(p.V1, "0.##")</td>
+                                    <td class="numerico">@N(p.V2, "0.##")</td>
+                                    <td class="numerico">@p.Tubi1</td>
+                                    <td class="numerico">@p.Tubi2</td>
+                                    <td class="numerico">@N(p.G, "0.000")</td>
+                                    <td class="numerico dp-chiave">@N(p.Chi2, "0.000")</td>
+                                    <td class="numerico">@ProvaDoppio.Chi2Limite95.ToString("0.000", it)</td>
+                                }
+                                <td>@p.Operatore</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</section>
