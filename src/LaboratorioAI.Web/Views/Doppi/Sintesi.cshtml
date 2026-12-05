@@ -74,20 +74,21 @@
         <div class="tabella-scorrevole" style="margin-top:.8rem">
             <table class="tabella">
                 <thead>
-                    <tr><th>Tipo</th><th>Parametro / metodo</th><th class="numerico">Prove in doppio</th><th class="numerico">Entro limite</th><th class="numerico">% entro</th><th class="numerico">Attenzione</th><th class="numerico">Fuori limite</th><th class="numerico">% fuori</th><th>Ultima prova</th><th>Classe</th></tr>
+                    <tr><th>Tipo</th><th>Parametro / metodo</th><th class="numerico">Prove in doppio</th><th class="numerico" title="Prove senza esito: manca il limite (precisione) del metodo in ArcLab o i valori non permettono il calcolo">Senza limite</th><th class="numerico">Entro limite</th><th class="numerico">% entro</th><th class="numerico">Attenzione</th><th class="numerico">Fuori limite</th><th class="numerico">% fuori</th><th>Ultima prova</th><th>Classe</th></tr>
                 </thead>
                 @foreach (var g in perOperatore)
                 {
-                    var tot = g.Sum(r => r.Conti.Valide);
+                    var tot = g.Sum(r => r.Totale);
                     var fuori = g.Sum(r => r.Conti.Fail);
                     <tbody>
-                        <tr class="dp-op"><td colspan="10" style="background:#FFF59D;font-weight:700">@g.Key — @($"{tot} prove in doppio su {g.Count()} metodi")@(fuori > 0 ? $", {fuori} fuori limite" : "")</td></tr>
+                        <tr class="dp-op"><td colspan="11" style="background:#FFF59D;font-weight:700">@g.Key — @($"{tot} prove in doppio su {g.Count()} metodi")@(fuori > 0 ? $", {fuori} fuori limite" : "")</td></tr>
                         @foreach (var r in g)
                         {
                             <tr>
                                 <td>@DoppiController.Nome(r.Tipo).Replace("Metodi ", "")</td>
                                 <td><strong>@r.Parametro</strong><br /><span class="sottotesto">@r.Metodo</span></td>
-                                <td class="numerico">@r.Conti.Valide</td>
+                                <td class="numerico">@r.Totale</td>
+                                <td class="numerico" style="color:#92400E">@(r.NonValutabili > 0 ? r.NonValutabili.ToString() : "")</td>
                                 <td class="numerico">@r.Conti.Ok</td>
                                 <td class="numerico">@P(r.Conti.PctOk)</td>
                                 <td class="numerico">@(r.Conti.Warn > 0 ? r.Conti.Warn.ToString() : "")</td>

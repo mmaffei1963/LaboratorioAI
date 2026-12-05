@@ -103,11 +103,11 @@ public class DoppiController : Controller
     {
         var f = Filtri(tipo, dal, al, null, operatore, false);
         var (righe, _, _) = await SintesiAsync(f, ct);
-        var intest = new[] { "Operatore", "Tipo", "Parametro", "Metodo", "Prove in doppio", "Entro limite", "% entro", "Attenzione", "Fuori limite", "% fuori", "Ultima prova", "Classe" };
-        var dati = righe.Select(s => new object?[] { s.Operatore, Nome(s.Tipo), s.Parametro, s.Metodo, s.Conti.Valide, s.Conti.Ok, s.Conti.PctOk,
+        var intest = new[] { "Operatore", "Tipo", "Parametro", "Metodo", "Prove in doppio", "Senza limite", "Entro limite", "% entro", "Attenzione", "Fuori limite", "% fuori", "Ultima prova", "Classe" };
+        var dati = righe.Select(s => new object?[] { s.Operatore, Nome(s.Tipo), s.Parametro, s.Metodo, s.Totale, s.NonValutabili, s.Conti.Ok, s.Conti.PctOk,
             s.Conti.Warn, s.Conti.Fail, s.Conti.PctFail, s.UltimaProva, s.Classe }).ToList();
         var esiti = righe.Select(s => s.Classe switch { "C" => EsitoDoppio.Fuori, "B" => EsitoDoppio.Attenzione, _ => EsitoDoppio.Entro }).ToList();
-        return await ExcelAsync("Sintesi prove in doppio", intest, dati, esiti, f, "qualita.doppi.sintesi.esporta", ct, percentuali: new[] { 7, 10 });
+        return await ExcelAsync("Sintesi prove in doppio", intest, dati, esiti, f, "qualita.doppi.sintesi.esporta", ct, percentuali: new[] { 8, 11 });
     }
 
     /// <summary>Sintesi dei tre tipi (o di quello scelto) senza gli operatori non più in servizio.</summary>

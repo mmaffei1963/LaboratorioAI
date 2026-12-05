@@ -1628,3 +1628,9 @@ Principio: nei documenti per il cliente nessun impegno non richiesto da legge, n
   Filtri per periodo, metodo e operatore; un blocco per metodo; fuori limite in rosso, attenzione in giallo; stampa/PDF ed Excel.
 - Sintesi per operatore e metodo: prove in doppio, entro limite, attenzione, fuori limite, percentuali, ultima prova e classe A/B/C con le regole dei PT; esclusi gli operatori non più in servizio (fine servizio in ArcLab o impostazione «Operatori esclusi»). Stampa/PDF ed Excel.
 - Nessuna migrazione.
+
+## 05/12/2026 — Prove in doppio: carte di controllo e correzioni
+- Carta di controllo di Shewhart sotto ogni metodo, come nei report Access: micro Kp con linee 2 e 2,6; chimici |X1−X2| con r e limite di attenzione; MPN G con 2,772 e 0,954. Punti in ordine di tempo, fuori limite in rosso.
+- Corretta la lettura di precisione e max colonie del metodo quando in ArcLab sono scritte con la virgola (la sintesi dava 0 prove valutabili).
+- Sintesi: «Prove in doppio» conta tutte le prove; nuova colonna «Senza limite» per quelle senza precisione nel metodo.
+- Descrizione del metodo senza i collegamenti ipertestuali di Access.

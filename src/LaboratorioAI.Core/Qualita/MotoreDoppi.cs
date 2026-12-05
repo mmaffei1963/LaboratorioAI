@@ -42,7 +42,33 @@ public record ProvaDoppio
     public string Campione => $"{CodLotto?.Trim()}\\ {CodCampione?.Trim()}";
     /// <summary>Data del report Access: fine prova per i micro, inizio prova per chimici e MPN.</summary>
     public DateTime? Data => Tipo == TipoDoppio.Micro ? DataFineProva : DataInizioProva;
-    public string Metodo => string.Join(" ", new[] { DescrMetodo?.Trim(), RifBiblio?.Trim() }.Where(x => !string.IsNullOrEmpty(x)));
+    /// <summary>Descrizione + riferimento, senza i collegamenti ipertestuali di Access («#percorso del file#»).</summary>
+    public string Metodo
+    {
+        get
+        {
+            var d = SenzaLink(DescrMetodo); var r = SenzaLink(RifBiblio);
+            if (d is not null && r is not null && d.Contains(r, StringComparison.OrdinalIgnoreCase)) return d;
+            return string.Join(" ", new[] { d, r }.Where(x => !string.IsNullOrEmpty(x)));
+        }
+    }
+
+    private static string? SenzaLink(string? s) =>
+        s is null ? null : System.Text.RegularExpressions.Regex.Replace(s, "#[^#]*#", " ").Trim() is { Length: > 0 } r
+            ? System.Text.RegularExpressions.Regex.Replace(r, @"\s+", " ") : null;
+
+    /// <summary>Valore della carta di controllo: Kp (micro), |X1−X2| (chimici), G (MPN).</summary>
+    public double? ValoreCarta => Tipo switch { TipoDoppio.Micro => Kp, TipoDoppio.Chimici => Differenza, _ => G };
+
+    /// <summary>Linee della carta di controllo come nei report Access: micro Kp 2 e 2,6; chimici r e attenzione; MPN 2,772 e 0,954.</summary>
+    public IReadOnlyList<(double Valore, string Nome, bool Tratteggio)> LineeCarta => Tipo switch
+    {
+        TipoDoppio.Micro => new[] { (2.0, "Kp 2", true), (2.6, "Kp 2,6", false) },
+        TipoDoppio.Chimici => Precisione is double p && p > 0
+            ? new[] { (p, "r (accettabilità)", false), (p * 0.3084, "attenzione", true) }
+            : Array.Empty<(double, string, bool)>(),
+        _ => new[] { (2.772, "P95 2,772", false), (0.954, "P50 0,954", true) }
+    };
 
     // ── Micro (DatiAnalisiXCQ) ──
     public double? Log1 => V1 is double a && a > 0 ? Math.Log10(a) : null;
@@ -109,6 +135,9 @@ public record ProvaDoppio
 public record SintesiDoppi(TipoDoppio Tipo, int? IdOperatore, string Operatore, int IdMetodo, string Parametro, string Metodo,
     ContiPt Conti, DateTime? UltimaProva)
 {
+    /// <summary>Prove in doppio senza esito (manca il limite del metodo o i valori non permettono il calcolo).</summary>
+    public int NonValutabili { get; init; }
+    public int Totale => Conti.Valide + NonValutabili;
     /// <summary>Stesse regole dei PT (decisione di Mirko, 05/12/2026): entro limite = OK, attenzione = WARN, fuori = FAIL.</summary>
     public string Classe => MotorePt.Classe(Conti);
 }
@@ -124,7 +153,7 @@ public static class MotoreDoppi
                 primo.NomeParametro ?? "", primo.Metodo,
                 new ContiPt(esiti.Count, esiti.Count(e => e == EsitoDoppio.Entro), esiti.Count(e => e == EsitoDoppio.Attenzione),
                     esiti.Count(e => e == EsitoDoppio.Fuori)),
-                g.Max(p => p.Data));
+                g.Max(p => p.Data)) { NonValutabili = g.Count(p => p.Esito == EsitoDoppio.NonCalcolabile) };
         })
         .OrderBy(s => s.Operatore, StringComparer.CurrentCultureIgnoreCase).ThenBy(s => s.Tipo)
         .ThenBy(s => s.Parametro, StringComparer.CurrentCultureIgnoreCase).ToList();

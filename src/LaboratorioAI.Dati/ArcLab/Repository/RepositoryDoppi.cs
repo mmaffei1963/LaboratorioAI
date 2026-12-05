@@ -25,7 +25,8 @@ public class RepositoryDoppi : IRepositoryDoppi
                 "CAST(pr.Valore1 AS float) AS V1, CAST(pr.Valore2 AS float) AS V2",
                 """
                 pr.DataFineProva >= @Dal AND pr.DataFineProva < @AlFine
-                AND pr.Valore1 > 14 AND pr.Valore2 > 14 AND pr.Valore1 < m.MaxColonie AND pr.Valore2 < m.MaxColonie
+                AND pr.Valore1 > 14 AND pr.Valore2 > 14 AND pr.Valore1 < TRY_CONVERT(float, REPLACE(CONVERT(nvarchar(50), m.MaxColonie), ',', '.'))
+                AND pr.Valore2 < TRY_CONVERT(float, REPLACE(CONVERT(nvarchar(50), m.MaxColonie), ',', '.'))
                 """),
             TipoDoppio.Chimici => (
                 "CAST(pr.ValoreMisurato AS float) AS V1, CAST(pr.ValoreMisurato2 AS float) AS V2",
@@ -48,8 +49,8 @@ public class RepositoryDoppi : IRepositoryDoppi
         var sql = $"""
             SELECT {(int)tipo} AS Tipo, pr.IdProva, m.IdMetodo, m.IdParametro, CONVERT(nvarchar(300), par.NomeParametro) AS NomeParametro,
                    CONVERT(nvarchar(300), m.DescrMetodo) AS DescrMetodo, CONVERT(nvarchar(500), m.RifBiblio) AS RifBiblio,
-                   TRY_CONVERT(float, CONVERT(nvarchar(50), m.Precisione)) AS Precisione,
-                   TRY_CONVERT(int, m.MaxColonie) AS MaxColonie,
+                   TRY_CONVERT(float, REPLACE(LTRIM(RTRIM(CONVERT(nvarchar(50), m.Precisione))), ',', '.')) AS Precisione,
+                   TRY_CONVERT(int, TRY_CONVERT(float, REPLACE(LTRIM(RTRIM(CONVERT(nvarchar(50), m.MaxColonie))), ',', '.'))) AS MaxColonie,
                    CONVERT(nvarchar(50), lo.CodLotto) AS CodLotto, CONVERT(nvarchar(50), ca.CodCampione) AS CodCampione,
                    lo.DataRic AS DataRicevimento, pr.DataInizioProva, pr.DataFineProva,
                    t9.TipoMatrice19036, mx.Matrice, u.UnitaMisura,
