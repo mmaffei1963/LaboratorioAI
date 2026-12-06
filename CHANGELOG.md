@@ -1673,3 +1673,10 @@ Principio: nei documenti per il cliente nessun impegno non richiesto da legge, n
 - Nessuna migrazione, nessuna modifica a Program.cs.
 - File: Core/Qualita/MotorePt.cs (ChiaveMetodo), Core/Qualita/MotoreMatriceRischi.cs, Dati/Qualita/ServizioMatriceRischi.cs,
   Web/Controllers/MatriceRischiController.cs, Web/Views/MatriceRischi/Index.cshtml, Scheda.cshtml, Collegamenti.cshtml.
+
+## 06/12/2026 – Matrice dei rischi: togliere una scheda (metodo non più accreditato)
+- Nella scheda, pulsante «Togli dalla matrice» (permesso qualita.gestisci): la scheda viene disattivata, non cancellata.
+  Sparisce dalla bozza, dai prossimi riesami, dal ricalcolo e dai collegamenti ArcLab; resta nelle revisioni già approvate
+  (es. Riesame 2025) con l'avviso «tolta dalla matrice». «Rimetti nella matrice» la riattiva.
+- «Nuovo riesame» copia solo le schede attive.
+- File: Dati/Qualita/ServizioMatriceRischi.cs, Web/Controllers/MatriceRischiController.cs, Web/Views/MatriceRischi/Scheda.cshtml.

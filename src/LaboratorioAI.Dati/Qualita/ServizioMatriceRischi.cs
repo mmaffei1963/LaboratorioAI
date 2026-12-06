@@ -50,7 +50,7 @@ public sealed class SalvataggioSchedaRischio
 /// righe di rischio, valutazioni, diciture RdP e aree di competenza PT. Solo il db LaboratorioAI; nessuna cancellazione fisica.
 /// </summary>
 /// <summary>Esito del ricalcolo: schede calcolate e schede senza metodi ArcLab collegati.</summary>
-public sealed record EsitoRicalcoloMatrice(int Schede, int Righe, IReadOnlyList<string> SenzaCollegamento);
+public sealed record EsitoRicalcoloMatrice(int Schede, int Righe, IReadOnlyList<string> SenzaCollegamento, IReadOnlyList<string> Automatici);
 
 public class ServizioMatriceRischi
 {
@@ -79,8 +79,9 @@ public class ServizioMatriceRischi
         return (await RevisioniAsync(ct)).OrderByDescending(x => x.Stato == StatoRevisioneMatrice.Bozza).FirstOrDefault();
     }
 
-    public Task<List<SchedaRischioMetodo>> SchedeAsync(CancellationToken ct = default) =>
-        _db.SchedeRischioMetodo.AsNoTracking().Where(s => s.Attiva).OrderBy(s => s.Ordine).ThenBy(s => s.Nome).ToListAsync(ct);
+    /// <summary>Schede attive; con <paramref name="tutte"/> anche quelle disattivate (per le revisioni approvate).</summary>
+    public Task<List<SchedaRischioMetodo>> SchedeAsync(CancellationToken ct = default, bool tutte = false) =>
+        _db.SchedeRischioMetodo.AsNoTracking().Where(s => tutte || s.Attiva).OrderBy(s => s.Ordine).ThenBy(s => s.Nome).ToListAsync(ct);
 
     public Task<List<VoceMatriceRischi>> VociAsync(int idRevisione, int? idScheda = null, CancellationToken ct = default) =>
         _db.VociMatriceRischi.AsNoTracking()
@@ -209,6 +210,17 @@ public class ServizioMatriceRischi
         return idRev;
     }
 
+    /// <summary>Toglie o rimette una scheda nella matrice (metodo non più accreditato). Nessuna cancellazione: si disattiva.</summary>
+    public async Task<string> ImpostaAttivaSchedaAsync(int idScheda, bool attiva, CancellationToken ct = default)
+    {
+        var s = await _db.SchedeRischioMetodo.FirstOrDefaultAsync(x => x.IdSchedaRischioMetodo == idScheda, ct)
+            ?? throw new InvalidOperationException("Scheda non trovata.");
+        s.Attiva = attiva;
+        s.DataUltimaModifica = DateTime.UtcNow;
+        await _db.SaveChangesAsync(ct);
+        return s.Nome;
+    }
+
     /// <summary>Nuovo riesame: copia in bozza l'ultima revisione approvata (testi, punteggi, valutazioni, diciture).</summary>
     public async Task<int> NuovaRevisioneAsync(string? chi, CancellationToken ct = default)
     {
@@ -234,18 +246,19 @@ public class ServizioMatriceRischi
             await _db.SaveChangesAsync(ct);
             var id = rev.IdRevisioneMatriceRischi;
             var b = base_.IdRevisioneMatriceRischi;
-            foreach (var v in await _db.VociMatriceRischi.AsNoTracking().Where(x => x.IdRevisioneMatriceRischi == b).ToListAsync(ct))
+            var attive = await _db.SchedeRischioMetodo.Where(x => x.Attiva).Select(x => x.IdSchedaRischioMetodo).ToListAsync(ct);
+            foreach (var v in await _db.VociMatriceRischi.AsNoTracking().Where(x => x.IdRevisioneMatriceRischi == b && attive.Contains(x.IdSchedaRischioMetodo)).ToListAsync(ct))
             {
                 v.IdVoceMatriceRischi = 0; v.IdRevisioneMatriceRischi = id; v.DettaglioProposto = null; v.ProbabilitaProposta = null;
                 v.DatiCalcolatiJson = null; v.ModificataDa = T(chi, 255); v.DataUltimaModifica = adesso;
                 _db.VociMatriceRischi.Add(v);
             }
-            foreach (var v in await _db.ValutazioniSchedeRischio.AsNoTracking().Where(x => x.IdRevisioneMatriceRischi == b).ToListAsync(ct))
+            foreach (var v in await _db.ValutazioniSchedeRischio.AsNoTracking().Where(x => x.IdRevisioneMatriceRischi == b && attive.Contains(x.IdSchedaRischioMetodo)).ToListAsync(ct))
             {
                 v.IdValutazioneSchedaRischio = 0; v.IdRevisioneMatriceRischi = id; v.NcClienti = 0; v.ModificataDa = T(chi, 255); v.DataUltimaModifica = adesso;
                 _db.ValutazioniSchedeRischio.Add(v);
             }
-            foreach (var d in await _db.DicitureRdpSchede.AsNoTracking().Where(x => x.IdRevisioneMatriceRischi == b && x.Attiva).ToListAsync(ct))
+            foreach (var d in await _db.DicitureRdpSchede.AsNoTracking().Where(x => x.IdRevisioneMatriceRischi == b && x.Attiva && attive.Contains(x.IdSchedaRischioMetodo)).ToListAsync(ct))
             {
                 d.IdDicituraRdpScheda = 0; d.IdRevisioneMatriceRischi = id;
                 _db.DicitureRdpSchede.Add(d);
@@ -419,6 +432,7 @@ public class ServizioMatriceRischi
         var valutazioni = await _db.ValutazioniSchedeRischio.AsNoTracking().Where(v => v.IdRevisioneMatriceRischi == idRevisione)
             .ToDictionaryAsync(v => v.IdSchedaRischioMetodo, ct);
         var senza = new List<string>();
+        var automatici = new List<string>();
         var nSchede = 0; var nRighe = 0;
         var adesso = DateTime.UtcNow;
         foreach (var sc in schede)
@@ -429,8 +443,14 @@ public class ServizioMatriceRischi
             {
                 CalcoliMatriceRischi.NcClienti(valutazioni.GetValueOrDefault(sc.IdSchedaRischioMetodo)?.NcClienti ?? 0, data)
             };
-            var chiavi = (link.GetValueOrDefault(sc.IdSchedaRischioMetodo) ?? new List<int>())
-                .Select(id => chiaviMetodo.GetValueOrDefault(id)).OfType<string>().ToHashSet();
+            // 06/12/2026: senza collegamenti salvati si usa l'abbinamento automatico (parametro e norma), segnalato nel messaggio.
+            var ids = link.GetValueOrDefault(sc.IdSchedaRischioMetodo) ?? new List<int>();
+            if (ids.Count == 0)
+            {
+                ids = CalcoliMatriceRischi.MetodiProposti(sc.Nome, sc.Metodo, metodi.Select(m => (m.IdMetodo, m.NomeParametro, m.RifBiblio))).ToList();
+                if (ids.Count > 0) automatici.Add(sc.Nome);
+            }
+            var chiavi = ids.Select(id => chiaviMetodo.GetValueOrDefault(id)).OfType<string>().ToHashSet();
             if (chiavi.Count == 0) senza.Add(sc.Nome);
             else
             {
@@ -458,6 +478,6 @@ public class ServizioMatriceRischi
         }
         rev.DataUltimaModifica = adesso;
         await _db.SaveChangesAsync(ct);
-        return new EsitoRicalcoloMatrice(nSchede, nRighe, senza);
+        return new EsitoRicalcoloMatrice(nSchede, nRighe, senza, automatici);
     }
 }

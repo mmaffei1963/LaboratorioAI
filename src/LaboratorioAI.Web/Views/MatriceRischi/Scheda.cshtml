@@ -34,6 +34,7 @@
 <div class="barra-strumenti">
     <div>
         <h1>@s.Nome <span class="mr-liv" style="@Badge(livMax)" title="PxG massimo">@d.MaxPxG</span></h1>
+        @if (!s.Attiva) { <p style="margin:.2rem 0;color:#B91C1C;font-weight:700">Scheda tolta dalla matrice (metodo non più accreditato): compare solo nelle revisioni approvate.</p> }
         <p class="sottotitolo"><strong>@s.Metodo</strong> · @s.Matrice · @s.Reparto · @(s.Settore)@(s.Qualitativo ? " · metodo qualitativo" : "")</p>
         <p class="sottotesto" style="margin:0">@r.Titolo · @MotoreMatriceRischi.NomeStato(r.Stato)@(mod ? " · le modifiche si salvano con il pulsante in fondo" : r.Stato == StatoRevisioneMatrice.Bozza ? " · serve il permesso «qualita.gestisci» per modificare" : " · revisione approvata: sola lettura")</p>
     </div>
@@ -42,6 +43,22 @@
         @if (Model.Precedente is int p) { <a class="pulsante pulsante-tenue" href="@Url2(p)">‹ Precedente</a> }
         @if (Model.Successiva is int n) { <a class="pulsante pulsante-tenue" href="@Url2(n)">Successiva ›</a> }
         <a class="pulsante pulsante-tenue" href="@Url.Content($"~/Qualita/MatriceRischi/Stampa?rev={idRev}&scheda={s.IdSchedaRischioMetodo}")">Stampa</a>
+        @if (Model.PuoGestire)
+        {
+            @* 06/12/2026: metodo non più accreditato → la scheda si toglie dalla matrice (disattivata, resta nelle revisioni approvate). *@
+            <form method="post" asp-action="AttivaScheda" asp-route-id="@s.IdSchedaRischioMetodo" style="margin:0">
+                <input type="hidden" name="rev" value="@idRev" />
+                <input type="hidden" name="attiva" value="@(s.Attiva ? "false" : "true")" />
+                @if (s.Attiva)
+                {
+                    <button type="submit" class="pulsante pulsante-tenue" onclick="return confirm('Togliere questa scheda dalla matrice (metodo non più accreditato)? Sparisce dalla bozza e dai prossimi riesami; resta nelle revisioni già approvate.')">Togli dalla matrice</button>
+                }
+                else
+                {
+                    <button type="submit" class="pulsante pulsante-tenue">Rimetti nella matrice</button>
+                }
+            </form>
+        }
     </div>
 </div>
 

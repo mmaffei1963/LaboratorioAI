@@ -47,6 +47,7 @@ public sealed class ModelloSchedaRischio
     public List<RevisioneMatriceRischi> Revisioni { get; init; } = new();
     public required SchedaCompleta Dati { get; init; }
     public bool Modificabile { get; init; }
+    public bool PuoGestire { get; init; }
     public int? Precedente { get; init; }
     public int? Successiva { get; init; }
     public List<AreaCompetenzaPt> Aree { get; init; } = new();
@@ -84,9 +85,11 @@ public class MatriceRischiController : Controller
     private Task Audit(string azione, object dati, CancellationToken ct) =>
         _audit.RegistraAsync(AreaFunzionale.Qualita, azione, EsitoOperazione.Successo, "MatriceRischi", null, dati, ct);
 
-    private async Task<List<SchedaCompleta>> SchedeCompleteAsync(int idRevisione, int? idScheda, CancellationToken ct)
+    private async Task<List<SchedaCompleta>> SchedeCompleteAsync(RevisioneMatriceRischi rev, int? idScheda, CancellationToken ct)
     {
-        var schede = (await _servizio.SchedeAsync(ct)).Where(s => idScheda is null || s.IdSchedaRischioMetodo == idScheda).ToList();
+        // 06/12/2026: le schede disattivate (metodo non più accreditato) spariscono dalla bozza ma restano nelle revisioni approvate.
+        var idRevisione = rev.IdRevisioneMatriceRischi;
+        var schede = (await _servizio.SchedeAsync(ct, tutte: rev.Stato != StatoRevisioneMatrice.Bozza)).Where(s => idScheda is null || s.IdSchedaRischioMetodo == idScheda).ToList();
         var voci = (await _servizio.VociAsync(idRevisione, idScheda, ct)).ToLookup(v => v.IdSchedaRischioMetodo);
         var val = (await _servizio.ValutazioniAsync(idRevisione, idScheda, ct)).ToDictionary(v => v.IdSchedaRischioMetodo);
         var dic = (await _servizio.DicitureAsync(idRevisione, idScheda, ct)).ToLookup(d => d.IdSchedaRischioMetodo);
@@ -107,7 +110,7 @@ public class MatriceRischiController : Controller
         var tutte = new List<SchedaCompleta>();
         if (revisione is not null)
         {
-            tutte = await SchedeCompleteAsync(revisione.IdRevisioneMatriceRischi, null, ct);
+            tutte = await SchedeCompleteAsync(revisione, null, ct);
             righe = tutte.Select(s =>
             {
                 var pxg = s.Voci.Select(v => MotoreMatriceRischi.PxG(v.Probabilita, v.Gravita)).ToList();
@@ -141,15 +144,15 @@ public class MatriceRischiController : Controller
     {
         var revisione = await _servizio.RevisioneAsync(rev, ct);
         if (revisione is null) return RedirectToAction(nameof(Index));
-        var dati = (await SchedeCompleteAsync(revisione.IdRevisioneMatriceRischi, id, ct)).FirstOrDefault();
+        var dati = (await SchedeCompleteAsync(revisione, id, ct)).FirstOrDefault();
         if (dati is null) { TempData["Errore"] = "Scheda non presente in questa revisione."; return RedirectToAction(nameof(Index), new { rev = revisione.IdRevisioneMatriceRischi }); }
-        var ordine = (await SchedeCompleteAsync(revisione.IdRevisioneMatriceRischi, null, ct)).Select(s => s.Scheda.IdSchedaRischioMetodo).ToList();
+        var ordine = (await SchedeCompleteAsync(revisione, null, ct)).Select(s => s.Scheda.IdSchedaRischioMetodo).ToList();
         var pos = ordine.IndexOf(id);
         ViewData["Titolo"] = "Matrice dei rischi · " + dati.Scheda.Nome;
         return View(new ModelloSchedaRischio
         {
             Revisione = revisione, Revisioni = await _servizio.RevisioniAsync(ct), Dati = dati,
-            Modificabile = PuoGestire && revisione.Stato == StatoRevisioneMatrice.Bozza,
+            Modificabile = PuoGestire && revisione.Stato == StatoRevisioneMatrice.Bozza, PuoGestire = PuoGestire,
             Precedente = pos > 0 ? ordine[pos - 1] : null, Successiva = pos >= 0 && pos < ordine.Count - 1 ? ordine[pos + 1] : null,
             Aree = await _servizio.AreeAsync(ct)
         });
@@ -217,7 +220,8 @@ public class MatriceRischiController : Controller
 
     private static string MessaggioRicalcolo(EsitoRicalcoloMatrice e, bool applica) =>
         $"Ricalcolate {e.Righe} righe su {e.Schede} schede" + (applica ? " (dettaglio e probabilità aggiornati con le proposte)." : " (solo proposte: usale riga per riga nella scheda).")
-        + (e.SenzaCollegamento.Count > 0 ? $" Schede senza metodi ArcLab collegati, calcolate solo le NC: {string.Join(", ", e.SenzaCollegamento)} → «Collega metodi ArcLab»." : "");
+        + (e.Automatici.Count > 0 ? $" Per {e.Automatici.Count} schede ho usato l'abbinamento automatico ai metodi ArcLab: controllalo e salvalo in «Collega metodi ArcLab»." : "")
+        + (e.SenzaCollegamento.Count > 0 ? $" Schede senza metodi ArcLab (nemmeno automatici), calcolate solo le NC: {string.Join(", ", e.SenzaCollegamento)} → «Collega metodi ArcLab»." : "");
 
     [HttpPost("Qualita/MatriceRischi/Ricalcola/{rev:int}"), ValidateAntiForgeryToken]
     [RichiedePermesso(Permessi.QualitaGestisci)]
@@ -263,6 +267,22 @@ public class MatriceRischiController : Controller
         return RedirectToAction(nameof(Collegamenti));
     }
 
+    [HttpPost("Qualita/MatriceRischi/Scheda/{id:int}/Attiva"), ValidateAntiForgeryToken]
+    [RichiedePermesso(Permessi.QualitaGestisci)]
+    public async Task<IActionResult> AttivaScheda(int id, bool attiva, int? rev, CancellationToken ct)
+    {
+        try
+        {
+            var nome = await _servizio.ImpostaAttivaSchedaAsync(id, attiva, ct);
+            await Audit(attiva ? "matrice-rischi.riattiva-scheda" : "matrice-rischi.disattiva-scheda", new { id, nome }, ct);
+            TempData["Messaggio"] = attiva
+                ? $"Scheda «{nome}» rimessa nella matrice: compare dal prossimo riesame (nella bozza aperta solo se ne fa già parte)."
+                : $"Scheda «{nome}» tolta dalla matrice: non compare più nella bozza e nei prossimi riesami; resta nelle revisioni già approvate.";
+        }
+        catch (InvalidOperationException ex) { TempData["Errore"] = ex.Message; }
+        return RedirectToAction(nameof(Index), new { rev });
+    }
+
     [HttpPost("Qualita/MatriceRischi/Approva/{rev:int}"), ValidateAntiForgeryToken]
     [RichiedePermesso(Permessi.QualitaGestisci)]
     public async Task<IActionResult> Approva(int rev, CancellationToken ct)
@@ -297,7 +317,7 @@ public class MatriceRischiController : Controller
         var revisione = await _servizio.RevisioneAsync(rev, ct);
         if (revisione is null) return RedirectToAction(nameof(Index));
         ViewData["Titolo"] = "Matrice dei rischi · stampa";
-        return View(new ModelloStampaMatrice { Revisione = revisione, Schede = await SchedeCompleteAsync(revisione.IdRevisioneMatriceRischi, scheda, ct) });
+        return View(new ModelloStampaMatrice { Revisione = revisione, Schede = await SchedeCompleteAsync(revisione, scheda, ct) });
     }
 
     [HttpGet("Qualita/MatriceRischi/Aree")]
@@ -312,7 +332,7 @@ public class MatriceRischiController : Controller
     {
         var revisione = await _servizio.RevisioneAsync(rev, ct);
         if (revisione is null) return RedirectToAction(nameof(Index));
-        var schede = await SchedeCompleteAsync(revisione.IdRevisioneMatriceRischi, null, ct);
+        var schede = await SchedeCompleteAsync(revisione, null, ct);
         var verde = XLColor.FromHtml("#0F766E");
         void Testata(IXLRange r)
         {
