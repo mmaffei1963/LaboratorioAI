@@ -1,0 +1,152 @@
+@using LaboratorioAI.Core.Qualita
+@using LaboratorioAI.Web.Controllers
+@model ModelloMatriceRischi
+@{
+    var r = Model.Revisione;
+    var idRev = r?.IdRevisioneMatriceRischi;
+    string Badge(LivelloRischio l) => $"background:{MotoreMatriceRischi.Colore(l)};color:{MotoreMatriceRischi.ColoreTesto(l)}";
+    var bozza = r?.Stato == StatoRevisioneMatrice.Bozza;
+    var esisteBozza = Model.Revisioni.Any(x => x.Stato == StatoRevisioneMatrice.Bozza);
+}
+@* Matrice dei rischi per metodo (05/12/2026, claude/definizione-qualita-matrice-rischi.md): sostituisce il file Excel Mod. Q03_A. *@
+<style>
+    .mr-filtri { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .5rem; align-items: end; }
+    .mr-liv { display: inline-block; min-width: 2rem; text-align: center; padding: 1px 8px; border-radius: 4px; font-weight: 700; font-size: .85rem; }
+    .mr-stato { display: inline-block; padding: 1px 8px; border-radius: 4px; font-size: .8rem; font-weight: 700; }
+    .mr-bozza { background: #FEF3C7; color: #92400E; }
+    .mr-approvata { background: #D1FAE5; color: #065F46; }
+    .mr-azioni { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; }
+    .mr-azioni form { margin: 0; }
+    .mr-legenda td { vertical-align: top; font-size: .85rem; }
+</style>
+
+@if (TempData["Messaggio"] is string msg) { <section class="riquadro"><strong>@msg</strong></section> }
+@if (TempData["Errore"] is string err) { <section class="riquadro" style="border-left:4px solid #B91C1C"><strong>@err</strong></section> }
+
+<div class="barra-strumenti">
+    <div>
+        <h1>Matrice dei rischi per metodo</h1>
+        <p class="sottotitolo">Mod. Q03_A · rischi legati ai metodi accreditati, attribuzione delle aree di competenza PT e indicazioni per il RdP.</p>
+    </div>
+</div>
+
+@if (Model.PuoImportare)
+{
+    <section class="riquadro">
+        <div class="barra-risultati"><h2>Carica dal file Excel</h2></div>
+        <form method="post" asp-action="Importa" enctype="multipart/form-data" style="display:flex;flex-wrap:wrap;gap:.6rem;align-items:flex-end">
+            <label>File della matrice (MOD_Q03_A…xlsm)<input type="file" name="file" accept=".xlsm,.xlsx" required /></label>
+            <button type="submit" class="pulsante" onclick="return confirm('Caricare la matrice dal file? Diventa la revisione approvata di partenza.')">Carica</button>
+        </form>
+        <p class="sottotesto" style="margin-bottom:0">Ogni foglio con le righe di rischio diventa una scheda; il foglio PIANIFICAZIONE diventa l'elenco delle aree di competenza PT. La matrice caricata diventa la revisione <strong>approvata</strong> di partenza. Si può ricaricare finché non si apre un riesame in LaboratorioAI: il caricamento precedente viene annullato.</p>
+    </section>
+}
+
+@if (r is null)
+{
+    <section class="riquadro"><p>La matrice non è ancora stata caricata.@(Model.PuoGestire ? " Carica il file Excel qui sopra." : " Chiedi a chi gestisce la qualità di caricarla.")</p></section>
+}
+else
+{
+    <section class="riquadro">
+        <div class="mr-azioni" style="justify-content:space-between">
+            <form method="get" action="@Url.Content("~/Qualita/MatriceRischi")" class="mr-azioni">
+                <label>Revisione
+                    <select name="rev" onchange="this.form.submit()">
+                        @foreach (var x in Model.Revisioni)
+                        {
+                            <option value="@x.IdRevisioneMatriceRischi" selected="@(x.IdRevisioneMatriceRischi == idRev)">@x.Titolo · @MotoreMatriceRischi.NomeStato(x.Stato)</option>
+                        }
+                    </select>
+                </label>
+                <span class="mr-stato @(bozza ? "mr-bozza" : "mr-approvata")">@MotoreMatriceRischi.NomeStato(r.Stato)</span>
+                <span class="sottotesto">riesame del @r.DataRiesame.ToString("dd/MM/yyyy")@(r.DataApprovazione is DateTime da ? $" · approvata il {da.ToLocalTime():dd/MM/yyyy} da {r.ApprovataDa}" : "")</span>
+            </form>
+            <div class="mr-azioni">
+                <a class="pulsante pulsante-tenue" href="@Url.Content($"~/Qualita/MatriceRischi/Stampa?rev={idRev}")">Stampa / PDF</a>
+                <a class="pulsante pulsante-tenue" href="@Url.Content($"~/Qualita/MatriceRischi/Excel?rev={idRev}")">Excel</a>
+                <a class="pulsante pulsante-tenue" href="@Url.Content("~/Qualita/MatriceRischi/Aree")">Aree di competenza PT</a>
+                @if (Model.PuoGestire && !esisteBozza)
+                {
+                    <form method="post" asp-action="NuovaRevisione">
+                        <button type="submit" class="pulsante" onclick="return confirm('Aprire un nuovo riesame? Viene copiata l\'ultima revisione approvata in una bozza da modificare.')">Nuovo riesame</button>
+                    </form>
+                }
+                @if (Model.PuoGestire && bozza)
+                {
+                    <form method="post" asp-action="Approva" asp-route-rev="@idRev">
+                        <button type="submit" class="pulsante" onclick="return confirm('Approvare la revisione? Dopo non si potrà più modificare.')">Approva</button>
+                    </form>
+                    <form method="post" asp-action="Annulla" asp-route-rev="@idRev">
+                        <button type="submit" class="pulsante pulsante-tenue" onclick="return confirm('Annullare la bozza? Le modifiche fatte restano nell\'archivio ma la bozza non sarà più usata.')">Annulla bozza</button>
+                    </form>
+                }
+            </div>
+        </div>
+        @if (!string.IsNullOrWhiteSpace(r.Note)) { <p class="sottotesto" style="margin:.4rem 0 0">@r.Note</p> }
+    </section>
+
+    <section class="riquadro">
+        <form method="get" action="@Url.Content("~/Qualita/MatriceRischi")" class="mr-filtri">
+            <input type="hidden" name="rev" value="@idRev" />
+            <label>Matrice
+                <select name="matrice">
+                    <option value="">tutte</option>
+                    @foreach (var m in Model.Matrici) { <option value="@m" selected="@(m == Model.Matrice)">@m</option> }
+                </select>
+            </label>
+            <label>Reparto
+                <select name="reparto">
+                    <option value="">tutti</option>
+                    @foreach (var m in Model.Reparti) { <option value="@m" selected="@(m == Model.Reparto)">@m</option> }
+                </select>
+            </label>
+            <label>Livello
+                <select name="livello">
+                    <option value="">tutti</option>
+                    <option value="alarp" selected="@(Model.Livello == "alarp")">ALARP o peggio</option>
+                    <option value="inaccettabile" selected="@(Model.Livello == "inaccettabile")">solo inaccettabili</option>
+                </select>
+            </label>
+            <div><button type="submit" class="pulsante">Mostra</button></div>
+        </form>
+
+        <p class="sottotesto" style="margin:.6rem 0 .3rem">@($"{Model.Righe.Count} schede su {Model.TotaleSchede}")@(bozza && Model.PuoGestire ? " · revisione in bozza: apri una scheda per modificarla" : "")</p>
+        <div class="tabella-scorrevole">
+            <table class="tabella">
+                <thead>
+                    <tr><th>Scheda</th><th>Metodo</th><th>Matrice</th><th>Reparto</th><th class="numerico">Area PT</th><th class="numerico">Righe ALARP</th><th class="numerico">Righe inaccettabili</th><th>PxG max</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var x in Model.Righe)
+                    {
+                        <tr>
+                            <td><a href="@Url.Content($"~/Qualita/MatriceRischi/Scheda/{x.Scheda.IdSchedaRischioMetodo}?rev={idRev}")"><strong>@x.Scheda.Nome</strong></a></td>
+                            <td>@x.Scheda.Metodo</td>
+                            <td>@x.Scheda.Matrice</td>
+                            <td>@x.Scheda.Reparto</td>
+                            <td class="numerico" title="@x.Decisione">@x.Area</td>
+                            <td class="numerico">@(x.Alarp > 0 ? x.Alarp.ToString() : "")</td>
+                            <td class="numerico">@(x.Inaccettabili > 0 ? x.Inaccettabili.ToString() : "")</td>
+                            <td><span class="mr-liv" style="@Badge(x.Livello)" title="@MotoreMatriceRischi.NomeLivello(x.Livello)">@x.MaxPxG</span> <span class="sottotesto">@MotoreMatriceRischi.NomeLivello(x.Livello)</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="riquadro">
+        <div class="barra-risultati"><h2>Legenda</h2></div>
+        <table class="tabella mr-legenda">
+            <thead><tr><th>Zona</th><th>PxG</th><th>Significato del rischio residuo</th><th>Azioni possibili</th><th>Priorità</th></tr></thead>
+            <tbody>
+                @foreach (var l in MotoreMatriceRischi.Legenda)
+                {
+                    <tr><td><span class="mr-liv" style="@Badge(l.Livello)">@MotoreMatriceRischi.NomeLivello(l.Livello)</span></td><td>@l.Valori</td><td>@l.Significato</td><td>@l.Azioni</td><td>@l.Priorita</td></tr>
+                }
+            </tbody>
+        </table>
+        <p class="sottotesto" style="margin-bottom:0">Probabilità: 0 non applicabile · 1 assai improbabile · 2 poco probabile · 3 probabile. Gravità: 1 non influenza business e qualità del servizio · 2 se ripetuto potrebbe comportare un reclamo · 3 impatto diretto su business e qualità del servizio.</p>
+    </section>
+}

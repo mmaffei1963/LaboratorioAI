@@ -1,0 +1,206 @@
+@using LaboratorioAI.Core.Qualita
+@using LaboratorioAI.Web.Controllers
+@model ModelloSchedaRischio
+@{
+    var r = Model.Revisione;
+    var d = Model.Dati;
+    var s = d.Scheda;
+    var v = d.Valutazione;
+    var mod = Model.Modificabile;
+    var idRev = r.IdRevisioneMatriceRischi;
+    string Badge(LivelloRischio l) => $"background:{MotoreMatriceRischi.Colore(l)};color:{MotoreMatriceRischi.ColoreTesto(l)}";
+    string Url2(int id) => Url.Content($"~/Qualita/MatriceRischi/Scheda/{id}?rev={idRev}");
+    var livMax = MotoreMatriceRischi.Livello(d.MaxPxG);
+    // Righe vuote in fondo per aggiungere nuove indicazioni RdP.
+    var nuoveDiciture = mod ? 2 : 0;
+}
+@* Scheda della matrice dei rischi (05/12/2026). In bozza e con «qualita.gestisci» si modifica; le revisioni approvate sono in sola lettura. *@
+<style>
+    .mr-liv { display: inline-block; min-width: 2rem; text-align: center; padding: 1px 8px; border-radius: 4px; font-weight: 700; font-size: .85rem; }
+    .mr-voci td { vertical-align: top; }
+    .mr-voci textarea { width: 100%; min-height: 4.2rem; font-size: .85rem; }
+    .mr-voci select { width: 4rem; }
+    .mr-griglia { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: .6rem; }
+    .mr-griglia textarea { width: 100%; min-height: 3rem; }
+    .mr-nav { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; }
+    .mr-testo { white-space: pre-line; }
+</style>
+
+@if (TempData["Messaggio"] is string msg) { <section class="riquadro"><strong>@msg</strong></section> }
+@if (TempData["Errore"] is string err) { <section class="riquadro" style="border-left:4px solid #B91C1C"><strong>@err</strong></section> }
+
+<div class="barra-strumenti">
+    <div>
+        <h1>@s.Nome <span class="mr-liv" style="@Badge(livMax)" title="PxG massimo">@d.MaxPxG</span></h1>
+        <p class="sottotitolo"><strong>@s.Metodo</strong> · @s.Matrice · @s.Reparto · @(s.Settore)@(s.Qualitativo ? " · metodo qualitativo" : "")</p>
+        <p class="sottotesto" style="margin:0">@r.Titolo · @MotoreMatriceRischi.NomeStato(r.Stato)@(mod ? " · le modifiche si salvano con il pulsante in fondo" : r.Stato == StatoRevisioneMatrice.Bozza ? " · serve il permesso «qualita.gestisci» per modificare" : " · revisione approvata: sola lettura")</p>
+    </div>
+    <div class="mr-nav">
+        <a class="pulsante pulsante-tenue" href="@Url.Content($"~/Qualita/MatriceRischi?rev={idRev}")">Elenco</a>
+        @if (Model.Precedente is int p) { <a class="pulsante pulsante-tenue" href="@Url2(p)">‹ Precedente</a> }
+        @if (Model.Successiva is int n) { <a class="pulsante pulsante-tenue" href="@Url2(n)">Successiva ›</a> }
+        <a class="pulsante pulsante-tenue" href="@Url.Content($"~/Qualita/MatriceRischi/Stampa?rev={idRev}&scheda={s.IdSchedaRischioMetodo}")">Stampa</a>
+    </div>
+</div>
+
+<form method="post" asp-action="SalvaScheda" asp-route-id="@s.IdSchedaRischioMetodo">
+    <input type="hidden" name="rev" value="@idRev" />
+    <fieldset disabled="@(!mod)" style="border:0;padding:0;margin:0">
+    <section class="riquadro">
+        <div class="barra-risultati"><h2>Rischi e opportunità</h2></div>
+        <div class="tabella-scorrevole">
+            <table class="tabella mr-voci">
+                <thead>
+                    <tr><th style="min-width:11rem">Aspetto / processo</th><th>R/O</th><th style="min-width:16rem">Rischio / opportunità (scostamento)</th><th style="min-width:20rem">Dettaglio scostamento</th><th>P</th><th>G</th><th>PxG</th><th style="min-width:14rem">Azioni in corso / attuate</th></tr>
+                </thead>
+                <tbody>
+                    @for (var i = 0; i < d.Voci.Count; i++)
+                    {
+                        var x = d.Voci[i];
+                        var pxg = MotoreMatriceRischi.PxG(x.Probabilita, x.Gravita);
+                        var liv = MotoreMatriceRischi.Livello(pxg);
+                        <tr>
+                            <td>
+                                <input type="hidden" name="dati.Voci[@i].Id" value="@x.IdVoceMatriceRischi" />
+                                <strong>@MotoreMatriceRischi.Nome(x.Aspetto)</strong>
+                                @if (mod)
+                                {
+                                    <label class="sottotesto" style="display:block;margin-top:.3rem">Contesto<textarea name="dati.Voci[@i].Contesto" maxlength="1000" style="min-height:2.2rem">@x.Contesto</textarea></label>
+                                }
+                                else if (!string.IsNullOrWhiteSpace(x.Contesto))
+                                {
+                                    <div class="sottotesto">@x.Contesto</div>
+                                }
+                            </td>
+                            <td>
+                                @if (mod)
+                                {
+                                    <select name="dati.Voci[@i].Opportunita" style="width:auto">
+                                        <option value="false" selected="@(!x.Opportunita)">rischio</option>
+                                        <option value="true" selected="@x.Opportunita">opportunità</option>
+                                    </select>
+                                }
+                                else
+                                {
+                                    @(x.Opportunita ? "opportunità" : "rischio")
+                                }
+                            </td>
+                            @if (mod)
+                            {
+                                <td><textarea name="dati.Voci[@i].DescrizioneRischio">@x.DescrizioneRischio</textarea></td>
+                                <td><textarea name="dati.Voci[@i].Dettaglio" style="min-height:5.5rem">@x.Dettaglio</textarea></td>
+                                <td>
+                                    <select name="dati.Voci[@i].Probabilita" title="Probabilità">
+                                        @for (var k = 0; k <= 3; k++) { <option value="@k" selected="@(k == x.Probabilita)" title="@MotoreMatriceRischi.NomeProbabilita(k)">@k</option> }
+                                    </select>
+                                </td>
+                                <td>
+                                    <select name="dati.Voci[@i].Gravita" title="Gravità">
+                                        @for (var k = 1; k <= 3; k++) { <option value="@k" selected="@(k == x.Gravita)" title="@MotoreMatriceRischi.NomeGravita(k)">@k</option> }
+                                    </select>
+                                </td>
+                            }
+                            else
+                            {
+                                <td class="mr-testo">@x.DescrizioneRischio</td>
+                                <td class="mr-testo">@x.Dettaglio</td>
+                                <td class="numerico" title="@MotoreMatriceRischi.NomeProbabilita(x.Probabilita)">@x.Probabilita</td>
+                                <td class="numerico" title="@MotoreMatriceRischi.NomeGravita(x.Gravita)">@x.Gravita</td>
+                            }
+                            <td><span class="mr-liv" style="@Badge(liv)" title="@MotoreMatriceRischi.NomeLivello(liv)">@pxg</span></td>
+                            @if (mod)
+                            {
+                                <td><textarea name="dati.Voci[@i].Azioni" maxlength="2000">@x.Azioni</textarea></td>
+                            }
+                            else
+                            {
+                                <td class="mr-testo">@x.Azioni</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (mod) { <p class="sottotesto" style="margin-bottom:0">Il PxG e il colore si aggiornano dopo il salvataggio. P = 0 vuol dire «non applicabile».</p> }
+    </section>
+
+    <section class="riquadro">
+        <div class="barra-risultati"><h2>Attribuzione area di competenza PT</h2></div>
+        <div class="mr-griglia">
+            <label>Riferibilità metrologica<textarea name="dati.Riferibilita" maxlength="500">@v?.Riferibilita</textarea></label>
+            <label>Stabilità / robustezza<textarea name="dati.Stabilita" maxlength="500">@v?.Stabilita</textarea></label>
+            <label>Richieste clienti<textarea name="dati.RichiesteClienti" maxlength="500">@v?.RichiesteClienti</textarea></label>
+            <label>Disponibilità PT<textarea name="dati.DisponibilitaPt" maxlength="500">@v?.DisponibilitaPt</textarea></label>
+            <label>Idoneità PT<textarea name="dati.IdoneitaPt" maxlength="500">@v?.IdoneitaPt</textarea></label>
+            <label>Documentazione<textarea name="dati.Documentazione" maxlength="500">@v?.Documentazione</textarea></label>
+            <label>Decisione<textarea name="dati.Decisione" maxlength="1000">@v?.Decisione</textarea></label>
+            <label>N. area di competenza
+                <select name="dati.NumeroAreaCompetenza">
+                    <option value="">—</option>
+                    @foreach (var a in Model.Aree)
+                    {
+                        <option value="@a.Numero" selected="@(a.Numero == v?.NumeroAreaCompetenza)">@a.Numero – @a.Procedimento</option>
+                    }
+                    @if (v?.NumeroAreaCompetenza is int na && !Model.Aree.Any(a => a.Numero == na))
+                    {
+                        <option value="@na" selected>@na</option>
+                    }
+                </select>
+            </label>
+            <label>NC da clienti nell'anno (registro cartaceo)<input type="number" min="0" name="dati.NcClienti" value="@(v?.NcClienti ?? 0)" /></label>
+        </div>
+    </section>
+
+    <section class="riquadro">
+        <div class="barra-risultati"><h2>Indicazioni che devono comparire sul rapporto di prova</h2></div>
+        <table class="tabella">
+            <thead><tr><th>Indicazione</th><th>Verificata</th></tr></thead>
+            <tbody>
+                @for (var i = 0; i < d.Diciture.Count + nuoveDiciture; i++)
+                {
+                    var x = i < d.Diciture.Count ? d.Diciture[i] : null;
+                    <tr>
+                        <td style="width:100%">
+                            <input type="hidden" name="dati.Diciture[@i].Id" value="@(x?.IdDicituraRdpScheda ?? 0)" />
+                            @if (mod)
+                            {
+                                <textarea name="dati.Diciture[@i].Testo" style="width:100%;min-height:3rem" placeholder="@(x is null ? "Nuova indicazione (lascia vuoto se non serve)" : "")">@x?.Testo</textarea>
+                            }
+                            else
+                            {
+                                <span class="mr-testo">@x?.Testo</span>
+                            }
+                        </td>
+                        <td style="text-align:center">
+                            <input type="checkbox" name="dati.Diciture[@i].Verificata" value="true" checked="@(x?.Verificata == true)" />
+                            <input type="hidden" name="dati.Diciture[@i].Verificata" value="false" />
+                        </td>
+                    </tr>
+                }
+                @if (d.Diciture.Count == 0 && !mod) { <tr><td colspan="2" class="sottotesto">Nessuna indicazione.</td></tr> }
+            </tbody>
+        </table>
+        @if (mod) { <p class="sottotesto" style="margin-bottom:0">Per togliere un'indicazione svuota il testo e salva.</p> }
+    </section>
+
+    <section class="riquadro">
+        <div class="barra-risultati"><h2>Valutazione complessiva</h2></div>
+        @if (mod)
+        {
+            <textarea name="dati.ValutazioneComplessiva" style="width:100%;min-height:7rem">@v?.ValutazioneComplessiva</textarea>
+        }
+        else
+        {
+            <p class="mr-testo" style="margin:0">@v?.ValutazioneComplessiva</p>
+        }
+    </section>
+    </fieldset>
+
+    @if (mod)
+    {
+        <section class="riquadro mr-nav">
+            <button type="submit" class="pulsante">Salva</button>
+            @if (Model.Successiva is int succ) { <button type="submit" class="pulsante pulsante-tenue" name="poi" value="@succ">Salva e vai alla successiva ›</button> }
+        </section>
+    }
+</form>

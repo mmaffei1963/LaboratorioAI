@@ -1,0 +1,119 @@
+@using LaboratorioAI.Core.Qualita
+@using LaboratorioAI.Web.Controllers
+@model ModelloStampaMatrice
+@{
+    var r = Model.Revisione;
+    string Badge(LivelloRischio l) => $"background:{MotoreMatriceRischi.Colore(l)};color:{MotoreMatriceRischi.ColoreTesto(l)}";
+    var aggiornato = (r.DataApprovazione?.ToLocalTime() ?? r.DataRiesame).ToString("dd/MM/yyyy");
+}
+@* Stampa della matrice nel formato Mod. Q03_A: una scheda per pagina, A4 orizzontale, legenda in calce (05/12/2026). *@
+<style>
+    .mq { font-size: 8.5pt; }
+    .mq-scheda { margin-bottom: 1.2rem; }
+    .mq-scheda + .mq-scheda { break-before: page; }
+    .mq table { width: 100%; border-collapse: collapse; }
+    .mq th, .mq td { border: 1px solid #9CA3AF; padding: 3px 5px; vertical-align: top; text-align: left; }
+    .mq th { background: #E5E7EB; font-weight: 700; }
+    .mq-testa td { border: 1px solid #9CA3AF; }
+    .mq-titolo { font-size: 11pt; font-weight: 700; }
+    .mq-liv { display: inline-block; min-width: 1.6rem; text-align: center; border-radius: 3px; font-weight: 700; padding: 0 4px; }
+    .mq-num { text-align: center !important; white-space: nowrap; }
+    .mq-testo { white-space: pre-line; }
+    .mq h4 { margin: .5rem 0 .2rem; font-size: 9pt; }
+    @@media print {
+        .mq-nostampa { display: none !important; }
+        .riquadro { box-shadow: none !important; padding: 0 !important; border: 0 !important; }
+        .mq-liv, .mq th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        @@page { size: A4 landscape; margin: 8mm; @@bottom-right { content: "Pagina " counter(page) " di " counter(pages); font-size: 7pt; } }
+    }
+</style>
+
+<div class="barra-strumenti mq-nostampa">
+    <div>
+        <h1>Matrice dei rischi · stampa</h1>
+        <p class="sottotitolo">@r.Titolo · @MotoreMatriceRischi.NomeStato(r.Stato) · @($"{Model.Schede.Count} schede")</p>
+    </div>
+    <div style="display:flex;gap:.4rem">
+        <a class="pulsante pulsante-tenue" href="@Url.Content($"~/Qualita/MatriceRischi?rev={r.IdRevisioneMatriceRischi}")">Torna all'elenco</a>
+        <button type="button" class="pulsante" onclick="window.print()">Stampa / PDF</button>
+    </div>
+</div>
+@if (r.Stato == StatoRevisioneMatrice.Bozza)
+{
+    <section class="riquadro" style="border-left:4px solid #B45309"><strong>Revisione in bozza: non ancora approvata.</strong></section>
+}
+
+<section class="riquadro mq">
+    @foreach (var s in Model.Schede)
+    {
+        var v = s.Valutazione;
+        <div class="mq-scheda">
+            <table class="mq-testa">
+                <tr>
+                    <td style="width:30%"><span class="mq-titolo">MATRICE DEI RISCHI LEGATI AI METODI</span></td>
+                    <td><strong>@s.Scheda.Metodo</strong><br />@s.Scheda.Matrice · @s.Scheda.Reparto · @s.Scheda.Settore</td>
+                    <td style="width:22%">Mod. Q03_A rev 00 del 22/12/23<br />@(r.Titolo)@(r.Stato == StatoRevisioneMatrice.Bozza ? " (BOZZA)" : "")<br />Aggiornato il @aggiornato</td>
+                </tr>
+            </table>
+            <table style="margin-top:4px">
+                <thead>
+                    <tr><th style="width:13%">Aspetto / processo</th><th style="width:6%">R/O</th><th style="width:22%">Rischio / opportunità (scostamento)</th><th style="width:27%">Dettaglio scostamento</th><th class="mq-num">P</th><th class="mq-num">G</th><th class="mq-num">PxG</th><th>Azioni in corso / attuate per affrontare rischi e opportunità</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var x in s.Voci)
+                    {
+                        var pxg = MotoreMatriceRischi.PxG(x.Probabilita, x.Gravita);
+                        var liv = MotoreMatriceRischi.Livello(pxg);
+                        <tr>
+                            <td><strong>@MotoreMatriceRischi.Nome(x.Aspetto)</strong>@if (!string.IsNullOrWhiteSpace(x.Contesto)) { <br /><span style="color:#6B7280">@x.Contesto</span> }</td>
+                            <td>@(x.Opportunita ? "opportunità" : "rischio")</td>
+                            <td class="mq-testo">@x.DescrizioneRischio</td>
+                            <td class="mq-testo">@x.Dettaglio</td>
+                            <td class="mq-num">@x.Probabilita</td>
+                            <td class="mq-num">@x.Gravita</td>
+                            <td class="mq-num"><span class="mq-liv" style="@Badge(liv)">@pxg</span></td>
+                            <td class="mq-testo">@x.Azioni</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+
+            <h4>Attribuzione area di competenza PT</h4>
+            <table>
+                <thead><tr><th>Riferibilità metrologica</th><th>Stabilità / robustezza</th><th>Richieste clienti</th><th>Disponibilità PT</th><th>Idoneità PT</th><th>Documentazione</th><th>Decisione</th><th class="mq-num">N. area</th><th class="mq-num">NC clienti</th></tr></thead>
+                <tbody>
+                    <tr><td>@v?.Riferibilita</td><td>@v?.Stabilita</td><td>@v?.RichiesteClienti</td><td>@v?.DisponibilitaPt</td><td>@v?.IdoneitaPt</td><td>@v?.Documentazione</td><td>@v?.Decisione</td><td class="mq-num">@v?.NumeroAreaCompetenza</td><td class="mq-num">@(v?.NcClienti ?? 0)</td></tr>
+                </tbody>
+            </table>
+
+            @if (s.Diciture.Count > 0)
+            {
+                <h4>Indicazioni che devono comparire sul rapporto di prova</h4>
+                <table>
+                    <thead><tr><th>Indicazione</th><th class="mq-num" style="width:7%">Verificato</th></tr></thead>
+                    <tbody>
+                        @foreach (var x in s.Diciture)
+                        {
+                            <tr><td class="mq-testo">@x.Testo</td><td class="mq-num">@(x.Verificata ? "SI" : "NO")</td></tr>
+                        }
+                    </tbody>
+                </table>
+            }
+
+            <h4>Valutazione complessiva</h4>
+            <table><tr><td class="mq-testo">@v?.ValutazioneComplessiva</td></tr></table>
+
+            <h4>Legenda</h4>
+            <table>
+                <thead><tr><th style="width:10%">Zona</th><th class="mq-num">PxG</th><th>Significato del rischio residuo</th><th>Azioni possibili</th><th>Priorità</th></tr></thead>
+                <tbody>
+                    @foreach (var l in MotoreMatriceRischi.Legenda)
+                    {
+                        <tr><td><span class="mq-liv" style="@Badge(l.Livello)">@MotoreMatriceRischi.NomeLivello(l.Livello)</span></td><td class="mq-num">@l.Valori</td><td>@l.Significato</td><td>@l.Azioni</td><td>@l.Priorita</td></tr>
+                    }
+                </tbody>
+            </table>
+            <p style="margin:.2rem 0 0;color:#6B7280">P: 0 non applicabile · 1 assai improbabile · 2 poco probabile · 3 probabile — G: 1 non influenza business e qualità del servizio · 2 se ripetuto potrebbe comportare un reclamo · 3 impatto diretto su business e qualità del servizio.</p>
+        </div>
+    }
+</section>

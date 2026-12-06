@@ -1,0 +1,35 @@
+@model List<LaboratorioAI.Core.Entita.AreaCompetenzaPt>
+@* Aree di competenza per la partecipazione ai PT (ex foglio PIANIFICAZIONE della matrice dei rischi, 05/12/2026). *@
+<style>
+    .mr-testo { white-space: pre-line; }
+    @@media print { .mr-nostampa { display: none !important; } }
+</style>
+<div class="barra-strumenti">
+    <div>
+        <h1>Aree di competenza PT</h1>
+        <p class="sottotitolo">Pianificazione della partecipazione ai proficiency test per area di competenza (dal file della matrice dei rischi).</p>
+    </div>
+    <div class="mr-nostampa" style="display:flex;gap:.4rem">
+        <a class="pulsante pulsante-tenue" href="@Url.Content("~/Qualita/MatriceRischi")">Matrice dei rischi</a>
+        <a class="pulsante pulsante-tenue" href="@Url.Content("~/Qualita/Pt/Copertura")">Copertura PT</a>
+        <button type="button" class="pulsante" onclick="window.print()">Stampa / PDF</button>
+    </div>
+</div>
+<section class="riquadro">
+    @if (Model.Count == 0)
+    {
+        <p class="sottotesto">Nessuna area: si caricano insieme alla matrice dal file Excel.</p>
+    }
+    else
+    {
+        <table class="tabella">
+            <thead><tr><th class="numerico">Area</th><th>Procedimento</th><th>Metodi</th><th>Frequenza</th><th>Note</th></tr></thead>
+            <tbody>
+                @foreach (var a in Model)
+                {
+                    <tr><td class="numerico"><strong>@a.Numero</strong></td><td>@a.Procedimento</td><td class="mr-testo">@a.Metodi</td><td>@a.Frequenza</td><td>@a.Note</td></tr>
+                }
+            </tbody>
+        </table>
+    }
+</section>

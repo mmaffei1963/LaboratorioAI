@@ -1353,6 +1353,48 @@ namespace LaboratorioAI.Dati.Migrations
                     b.ToTable("ArchiviInteressati", "man");
                 });
 
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.AreaCompetenzaPt", b =>
+                {
+                    b.Property<int>("IdAreaCompetenzaPt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdAreaCompetenzaPt"));
+
+                    b.Property<bool>("Attiva")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("DataCreazione")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("DataUltimaModifica")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Frequenza")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Metodi")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("Numero")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Procedimento")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.HasKey("IdAreaCompetenzaPt");
+
+                    b.ToTable("AreeCompetenzaPt", "qualita");
+                });
+
             modelBuilder.Entity("LaboratorioAI.Core.Entita.AssegnazioneCliente", b =>
                 {
                     b.Property<int>("IdAssegnazioneCliente")
@@ -4100,6 +4142,42 @@ namespace LaboratorioAI.Dati.Migrations
                     b.HasIndex("IdMetodoArcLab", "Tipo", "Attivo");
 
                     b.ToTable("DenominazioniMetodoVerificate", "app");
+                });
+
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.DicituraRdpScheda", b =>
+                {
+                    b.Property<int>("IdDicituraRdpScheda")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdDicituraRdpScheda"));
+
+                    b.Property<bool>("Attiva")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("IdRevisioneMatriceRischi")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IdSchedaRischioMetodo")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Ordine")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Testo")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("Verificata")
+                        .HasColumnType("bit");
+
+                    b.HasKey("IdDicituraRdpScheda");
+
+                    b.HasIndex("IdSchedaRischioMetodo");
+
+                    b.HasIndex("IdRevisioneMatriceRischi", "IdSchedaRischioMetodo");
+
+                    b.ToTable("DicitureRdpSchede", "qualita");
                 });
 
             modelBuilder.Entity("LaboratorioAI.Core.Entita.DispositivoFidatoPortale", b =>
@@ -8883,6 +8961,54 @@ namespace LaboratorioAI.Dati.Migrations
                     b.ToTable("RevisioniCondizioni", "contratti");
                 });
 
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.RevisioneMatriceRischi", b =>
+                {
+                    b.Property<int>("IdRevisioneMatriceRischi")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdRevisioneMatriceRischi"));
+
+                    b.Property<string>("ApprovataDa")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<string>("CreataDa")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<DateTime?>("DataApprovazione")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("DataCreazione")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("DataRiesame")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("DataUltimaModifica")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("Importata")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("Stato")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Titolo")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("IdRevisioneMatriceRischi");
+
+                    b.ToTable("RevisioniMatriceRischi", "qualita");
+                });
+
             modelBuilder.Entity("LaboratorioAI.Core.Entita.RevisioneModello", b =>
                 {
                     b.Property<int>("IdRevisioneModello")
@@ -10021,6 +10147,91 @@ namespace LaboratorioAI.Dati.Migrations
                         .IsUnique();
 
                     b.ToTable("ScelteResponsabile", "man");
+                });
+
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.SchedaRischioMetodo", b =>
+                {
+                    b.Property<int>("IdSchedaRischioMetodo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdSchedaRischioMetodo"));
+
+                    b.Property<bool>("Attiva")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Codice")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("DataCreazione")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("DataUltimaModifica")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Matrice")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Metodo")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("Ordine")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("Qualitativo")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Reparto")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Settore")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("IdSchedaRischioMetodo");
+
+                    b.HasIndex("Codice")
+                        .IsUnique();
+
+                    b.ToTable("SchedeRischioMetodo", "qualita");
+                });
+
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.SchedaRischioMetodoArcLab", b =>
+                {
+                    b.Property<int>("IdSchedaRischioMetodoArcLab")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdSchedaRischioMetodoArcLab"));
+
+                    b.Property<bool>("Attivo")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("DataCreazione")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("IdMetodoArcLab")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IdSchedaRischioMetodo")
+                        .HasColumnType("int");
+
+                    b.HasKey("IdSchedaRischioMetodoArcLab");
+
+                    b.HasIndex("IdSchedaRischioMetodo", "IdMetodoArcLab");
+
+                    b.ToTable("SchedeRischioMetodiArcLab", "qualita");
                 });
 
             modelBuilder.Entity("LaboratorioAI.Core.Entita.SedeAziendale", b =>
@@ -11633,6 +11844,74 @@ namespace LaboratorioAI.Dati.Migrations
                     b.ToTable("ValoriNutrizionali", "nutri");
                 });
 
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.ValutazioneSchedaRischio", b =>
+                {
+                    b.Property<int>("IdValutazioneSchedaRischio")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdValutazioneSchedaRischio"));
+
+                    b.Property<DateTime>("DataUltimaModifica")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Decisione")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("DisponibilitaPt")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Documentazione")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("IdRevisioneMatriceRischi")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IdSchedaRischioMetodo")
+                        .HasColumnType("int");
+
+                    b.Property<string>("IdoneitaPt")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ModificataDa")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<int>("NcClienti")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("NumeroAreaCompetenza")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RichiesteClienti")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Riferibilita")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Stabilita")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ValutazioneComplessiva")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("IdValutazioneSchedaRischio");
+
+                    b.HasIndex("IdSchedaRischioMetodo");
+
+                    b.HasIndex("IdRevisioneMatriceRischi", "IdSchedaRischioMetodo")
+                        .IsUnique();
+
+                    b.ToTable("ValutazioniSchedeRischio", "qualita");
+                });
+
             modelBuilder.Entity("LaboratorioAI.Core.Entita.VerificaAccessoPortale", b =>
                 {
                     b.Property<int>("IdVerificaAccessoPortale")
@@ -12396,6 +12675,74 @@ namespace LaboratorioAI.Dati.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.VoceMatriceRischi", b =>
+                {
+                    b.Property<int>("IdVoceMatriceRischi")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdVoceMatriceRischi"));
+
+                    b.Property<int>("Aspetto")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Azioni")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("Contesto")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("DataUltimaModifica")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DatiCalcolatiJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("DescrizioneRischio")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Dettaglio")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("DettaglioProposto")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Gravita")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IdRevisioneMatriceRischi")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IdSchedaRischioMetodo")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ModificataDa")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<bool>("Opportunita")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Ordine")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Probabilita")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ProbabilitaProposta")
+                        .HasColumnType("int");
+
+                    b.HasKey("IdVoceMatriceRischi");
+
+                    b.HasIndex("IdSchedaRischioMetodo");
+
+                    b.HasIndex("IdRevisioneMatriceRischi", "IdSchedaRischioMetodo");
+
+                    b.ToTable("VociMatriceRischi", "qualita");
+                });
+
             modelBuilder.Entity("LaboratorioAI.Core.Entita.VoceRegistroDvr", b =>
                 {
                     b.Property<int>("IdVoce")
@@ -12966,6 +13313,21 @@ namespace LaboratorioAI.Dati.Migrations
                     b.HasOne("LaboratorioAI.Core.Entita.DelegaCliente", null)
                         .WithMany("Insediamenti")
                         .HasForeignKey("IdDelegaCliente")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.DicituraRdpScheda", b =>
+                {
+                    b.HasOne("LaboratorioAI.Core.Entita.RevisioneMatriceRischi", null)
+                        .WithMany()
+                        .HasForeignKey("IdRevisioneMatriceRischi")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LaboratorioAI.Core.Entita.SchedaRischioMetodo", null)
+                        .WithMany()
+                        .HasForeignKey("IdSchedaRischioMetodo")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -13591,6 +13953,15 @@ namespace LaboratorioAI.Dati.Migrations
                     b.Navigation("Responsabile");
                 });
 
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.SchedaRischioMetodoArcLab", b =>
+                {
+                    b.HasOne("LaboratorioAI.Core.Entita.SchedaRischioMetodo", null)
+                        .WithMany("MetodiArcLab")
+                        .HasForeignKey("IdSchedaRischioMetodo")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("LaboratorioAI.Core.Entita.SedeCompilazione", b =>
                 {
                     b.HasOne("LaboratorioAI.Core.Entita.Compilazione", "Compilazione")
@@ -13750,6 +14121,21 @@ namespace LaboratorioAI.Dati.Migrations
                     b.Navigation("MateriaPrima");
                 });
 
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.ValutazioneSchedaRischio", b =>
+                {
+                    b.HasOne("LaboratorioAI.Core.Entita.RevisioneMatriceRischi", null)
+                        .WithMany()
+                        .HasForeignKey("IdRevisioneMatriceRischi")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LaboratorioAI.Core.Entita.SchedaRischioMetodo", null)
+                        .WithMany()
+                        .HasForeignKey("IdSchedaRischioMetodo")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("LaboratorioAI.Core.Entita.VerificaMetodoAccreditamento", b =>
                 {
                     b.HasOne("LaboratorioAI.Core.Entita.AccreditamentoLabEsterno", null)
@@ -13819,6 +14205,21 @@ namespace LaboratorioAI.Dati.Migrations
                     b.HasOne("LaboratorioAI.Core.Entita.Commerciale", null)
                         .WithMany()
                         .HasForeignKey("IdCommerciale")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.VoceMatriceRischi", b =>
+                {
+                    b.HasOne("LaboratorioAI.Core.Entita.RevisioneMatriceRischi", null)
+                        .WithMany()
+                        .HasForeignKey("IdRevisioneMatriceRischi")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LaboratorioAI.Core.Entita.SchedaRischioMetodo", null)
+                        .WithMany()
+                        .HasForeignKey("IdSchedaRischioMetodo")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -14036,6 +14437,11 @@ namespace LaboratorioAI.Dati.Migrations
                     b.Navigation("Permessi");
 
                     b.Navigation("Utenti");
+                });
+
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.SchedaRischioMetodo", b =>
+                {
+                    b.Navigation("MetodiArcLab");
                 });
 
             modelBuilder.Entity("LaboratorioAI.Core.Entita.Segnalatore", b =>

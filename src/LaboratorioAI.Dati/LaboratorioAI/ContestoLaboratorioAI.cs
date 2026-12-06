@@ -204,6 +204,15 @@ public class ContestoLaboratorioAI : DbContext
     public DbSet<ImpostazionePresenze> ImpostazioniPresenze => Set<ImpostazionePresenze>();
     public DbSet<ModificaPresenze> RegistroModifichePresenze => Set<ModificaPresenze>();
 
+    // Matrice dei rischi per metodo (05/12/2026, schema qualita)
+    public DbSet<SchedaRischioMetodo> SchedeRischioMetodo => Set<SchedaRischioMetodo>();
+    public DbSet<SchedaRischioMetodoArcLab> SchedeRischioMetodiArcLab => Set<SchedaRischioMetodoArcLab>();
+    public DbSet<RevisioneMatriceRischi> RevisioniMatriceRischi => Set<RevisioneMatriceRischi>();
+    public DbSet<VoceMatriceRischi> VociMatriceRischi => Set<VoceMatriceRischi>();
+    public DbSet<ValutazioneSchedaRischio> ValutazioniSchedeRischio => Set<ValutazioneSchedaRischio>();
+    public DbSet<DicituraRdpScheda> DicitureRdpSchede => Set<DicituraRdpScheda>();
+    public DbSet<AreaCompetenzaPt> AreeCompetenzaPt => Set<AreaCompetenzaPt>();
+
     // Compensi soci (21/10/2026, schema soci)
     public DbSet<Socio> Soci => Set<Socio>();
     public DbSet<AnnoCompensi> AnniCompensi => Set<AnnoCompensi>();

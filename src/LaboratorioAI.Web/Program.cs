@@ -193,6 +193,8 @@ builder.Services.AddScoped<LaboratorioAI.Dati.Presenze.ServizioPresenze>();   //
 builder.Services.AddScoped<LaboratorioAI.Dati.ArcLab.Repository.RepositoryRitardiCampioni>();
 builder.Services.AddScoped<LaboratorioAI.Dati.CicloAnalitico.ServizioRitardiCampioni>();
 builder.Services.AddScoped<LaboratorioAI.Web.Servizi.ImportatoreCompensiSociExcel>();
+builder.Services.AddScoped<LaboratorioAI.Dati.Qualita.ServizioMatriceRischi>();
+builder.Services.AddScoped<LaboratorioAI.Web.Servizi.ImportatoreMatriceRischiExcel>();
 builder.Services.AddScoped<LaboratorioAI.Dati.Clienti.ServizioClientiDaSeguire>();
 // Cambi di gestione (12/10/2026): subentri e verifica delle P.IVA sul servizio europeo VIES.
 builder.Services.AddScoped<LaboratorioAI.Dati.Clienti.ServizioSubentri>();

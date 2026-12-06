@@ -115,11 +115,12 @@ public static class MenuApplicazione
             new("Scadenziario tarature", "/Scadenziario", Permessi.ScadenziarioVisualizza, "Scadenze delle tarature e pianificazione."),
         }),
         // 04/12/2026: sezione Qualità del laboratorio (claude/definizione-qualita-strumenti.md). Strumenti e tarature resta a parte.
-        new("Qualità", "Qualità", "Strumenti, scadenze, PT e prove in doppio", Icone.Shield, new List<VoceMenu>
+        new("Qualità", "Qualità", "Strumenti, scadenze, PT, prove in doppio e matrice dei rischi", Icone.Shield, new List<VoceMenu>
         {
             new("Elenco strumenti", "/Qualita/Strumenti", Permessi.QualitaConsulta, "Strumenti di ArcLab con caratteristiche, piani e stato delle scadenze; scheda di ogni strumento."),
             new("Proficiency test", "/Qualita/Pt", Permessi.QualitaConsulta, "Prove valutative (PT) da ArcLab: riepilogo e classe per operatore, risultati metodo-operatore, grafico degli z-score, copertura dei metodi accreditati."),
             new("Prove in doppio", "/Qualita/Doppi", Permessi.QualitaConsulta, "Carte di controllo delle prove in doppio (microbiologici, chimici, MPN) per metodo, periodo e operatore, e sintesi per operatore."),
+            new("Matrice dei rischi", "/Qualita/MatriceRischi", Permessi.QualitaConsulta, "Matrice dei rischi per metodo (Mod. Q03_A): righe di rischio con P×G, attribuzione delle aree di competenza PT, indicazioni per il RdP, riesame annuale; stampa ed Excel."),
             new("Elenchi stampabili", "/Qualita/Elenchi", Permessi.QualitaConsulta, "Elenco strumentazione, operatori e piani, piani con limiti e scadenze: per tipo di strumento o tutti, in PDF o Excel."),
         }),
         new("Monitor Econorma", "Monitor Econorma", "Temperature delle sonde", Icone.Thermo, new List<VoceMenu>

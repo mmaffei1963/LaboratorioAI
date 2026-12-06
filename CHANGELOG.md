@@ -1647,3 +1647,17 @@ Principio: nei documenti per il cliente nessun impegno non richiesto da legge, n
 - Stessi strumenti della ripetibilità: filtri periodo/metodo/operatore/esito, righe fuori in rosso, Stampa/PDF, Excel, carta di controllo con linea a 3,842.
 - Incluso nella sintesi per operatore (classe A/B/C) con i numeri «fuori limite» cliccabili verso il dettaglio.
 - File: Core/Qualita/MotoreDoppi.cs, Dati/ArcLab/Repository/RepositoryDoppi.cs, Web/Controllers/DoppiController.cs, Web/Views/Doppi/Index.cshtml, Sintesi.cshtml.
+
+## 05/12/2026 – Qualità › Matrice dei rischi per metodo (fase 1)
+- Sostituisce il file Excel Mod. Q03_A (claude/definizione-qualita-matrice-rischi.md). Menu Qualità › «Matrice dei rischi».
+- Nuove tabelle (schema `qualita`): SchedeRischioMetodo, SchedeRischioMetodiArcLab, RevisioniMatriceRischi, VociMatriceRischi,
+  ValutazioniSchedeRischio, DicitureRdpSchede, AreeCompetenzaPt → migrazione `MatriceRischi`.
+- Import dal file .xlsm: ogni foglio con le righe di rischio diventa una scheda, PIANIFICAZIONE diventa l'elenco delle aree di
+  competenza PT; la matrice caricata è la revisione approvata di partenza (ricaricabile finché non si apre un riesame).
+- Elenco schede con PxG massimo colorato (Trascurabile / ALARP / Inaccettabile), filtri per matrice, reparto, livello.
+- Scheda: righe di rischio (P, G, PxG), attribuzione area PT, NC da clienti (a mano, 0 di base), indicazioni RdP, valutazione.
+- Riesame: «Nuovo riesame» copia l'ultima approvata in bozza; si modifica (permesso qualita.gestisci), poi si approva o si annulla.
+- Stampa/PDF nel formato Mod. Q03_A (una scheda per pagina) ed Excel (riepilogo + un foglio per scheda); pagina Aree di competenza PT.
+- File: Core/Entita/MatriceRischi.cs, Core/Qualita/MotoreMatriceRischi.cs, Dati/LaboratorioAI/Configurazioni/ConfigurazioniMatriceRischi.cs,
+  Dati/LaboratorioAI/ContestoLaboratorioAI.cs, Dati/Qualita/ServizioMatriceRischi.cs, Web/Servizi/ImportatoreMatriceRischiExcel.cs,
+  Web/Controllers/MatriceRischiController.cs, Web/Views/MatriceRischi/*, Web/Navigazione/MenuApplicazione.cs; Program.cs (2 righe DI).
