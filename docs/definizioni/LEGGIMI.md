@@ -1,0 +1,28 @@
+# Definizioni delle funzioni di LaboratorioAI
+
+Copie (06/12/2026) delle definizioni approvate da Mirko, tenute nel Project «Laboratorio_IA» su claude.ai.
+Servono a Claude Code per sapere *perché* una funzione è fatta così. Regole:
+- la definizione descrive le decisioni prese prima di realizzare; se il codice o `CHANGELOG.md` dicono altro, vale lo stato reale;
+- una funzione nuova si definisce prima nel Project, poi la definizione si copia qui e si realizza;
+- importi personali (compensi, pagamenti a persone) non vanno in questi file.
+
+| File | Argomento |
+|---|---|
+| definizione-qualita-strumenti.md | Qualità: strumenti, schede, scadenziario |
+| definizione-qualita-pt.md | Qualità: proficiency test |
+| definizione-qualita-doppi.md | Qualità: prove in doppio |
+| definizione-qualita-matrice-rischi.md | Qualità: matrice dei rischi per metodo (Mod. Q03_A), fasi 1–3 |
+| definizione-presenze.md | Presenze |
+| definizione-compensi-soci.md | Direzione: compensi soci |
+| definizione-consuntivi.md | Amministrazione: consuntivo per area |
+| definizione-ricerca-documenti-azw.md | Amministrazione: ricerca documenti AZW |
+| limiti-normativi-validazione.md, definizione-limiti-fase1.md, definizione-limiti-fase1b.md | Limiti normativi e segnalazioni in Da Validare |
+| definizione-validazione-giudizio.md | Validazione del campione e giudizio verso ArcLab |
+| definizione-richieste-analisi-privati.md | Richieste analisi privati (Mod. Com. 05B) |
+| definizione-invio-campioni-lab-esterni.md | Invio campioni ai laboratori esterni |
+| definizione-richieste-lab-esterni.md | Richieste a laboratori esterni |
+| definizione-offerte-portale.md | Portale: offerte |
+| definizione-password-portale.md | Portale: password dei clienti |
+| definizione-operatori-365-portale.md | Portale: accesso operatori con Microsoft 365 e scheda Documenti |
+| condizioni-e-firme.md | Condizioni Generali e firme |
+| procedura-deploy-produzione.md | Pubblicazione in produzione |

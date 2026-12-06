@@ -84,14 +84,19 @@ src/LaboratorioAI.Documenti/   generatori Word/PDF/Excel
 src/LaboratorioAI.Tracciabilita.*  applicazione «Tracciato» (tracciabilità a canone), separata
 tests/                         test xUnit
 strumenti/AgenteAccredia/      agente ACCREDIA (fuori dalla soluzione)
-docs/                          progetti e analisi storiche
+docs/                          progetti e analisi storiche; docs/definizioni/ = definizioni approvate delle funzioni
 ```
 
 ## Dove stanno le definizioni delle funzioni
-Le definizioni approvate da Mirko (es. `claude/definizione-qualita-matrice-rischi.md`, `definizione-qualita-pt.md`,
-`definizione-qualita-doppi.md`, `definizione-compensi-soci.md`, `procedura-deploy-produzione.md`…) sono nel **Project
-«Laboratorio_IA» su claude.ai**, non in questa cartella. Se ti serve una definizione che non trovi in `docs/` o
-nell'handoff, chiedila a Mirko invece di indovinare.
+Le definizioni approvate da Mirko sono copiate in **`docs\definizioni\`** (copie del 06/12/2026; l'originale resta nel
+**Project «Laboratorio_IA» su claude.ai**). **Leggi prima `docs\definizioni\LEGGIMI.md`**: ha l'elenco dei file per
+argomento (Qualità, Presenze, compensi soci, consuntivi, limiti normativi, validazione, portale, condizioni e firme,
+procedura di pubblicazione…) e le regole:
+- la definizione dice *perché* una funzione è fatta così; se il codice o `CHANGELOG.md` dicono altro, vale lo stato reale;
+- una funzione nuova si definisce prima nel Project, poi la definizione si copia in `docs\definizioni\` e si realizza;
+- importi personali (compensi, pagamenti a persone) non vanno in quei file.
+
+Se ti serve una definizione che non trovi lì, in `docs/` o nell'handoff, chiedila a Mirko invece di indovinare.
 
 ## Stato recente (dicembre 2026)
 Sezione **Qualità** (menu «Qualità»): strumenti e scadenze, proficiency test (PT), prove in doppio (ripetibilità micro, chimici,

@@ -50,7 +50,7 @@ Menu in testata e home sono generati dalla stessa lista (`Web\Navigazione\MenuAp
 | **Qualità** | Elenco strumenti · Proficiency test · Prove in doppio · Matrice dei rischi · Elenchi stampabili | Vedi §3-bis. |
 | **Monitor Econorma** | Monitoraggio Econorma · Monitor generale / controllo / differenze / grafici · Sonde e sincronizzazione | Area MVC `MonitorTemperature` con database proprio `MonitorTemperature` (vedi `HANDOFF_MonitorTemperature.md`); limiti di taratura da ArcLab. |
 | **Amministrazione e fatturazione** | Tamponi in contratto · Non fatturare · Provvigioni · Accordi provvigioni · Segnalatori · Compensi segnalatori · Spettanze consulenti · Consuntivo per area · Ricerca fatture per descrizione | Provvigioni calcolate sugli **incassi** AZW; vedi `claude/analisi-modulo-provvigioni.md` e `claude/regole-provvigioni-2027.md`. Consuntivo per area: costi e ricavi per area da AZW. |
-| **Direzione** (solo ruolo Direzione) | Indicatori economici · Andamento territorio · Rendimento commerciali · Compensi soci · Classificazione voci | Vedi `claude/analisi-cruscotto-direzione.md` e `definizione-compensi-soci.md`. **Commento AI** sulle pagine degli indicatori, con archivio. I dati dei compensi non vanno riportati nei documenti. |
+| **Direzione** (solo ruolo Direzione) | Indicatori economici · Andamento territorio · Rendimento commerciali · Compensi soci · Classificazione voci | Vedi `claude/analisi-cruscotto-direzione.md` (Project) e `docs\definizioni\definizione-compensi-soci.md`. **Commento AI** sulle pagine degli indicatori, con archivio. I dati dei compensi non vanno riportati nei documenti. |
 | **Presenze** | Timbra · Chi c'è adesso · Le mie presenze · Calendario ferie · Prospetto mensile · Riepilogo presenze · Calendario aziendale · Registro delle modifiche · Lavoratori delle presenze | Sostituisce l'app di Vaccarini (regole portate 1:1, motore in `Core\Presenze` con test). Timbrature e assenze non si cancellano: si annullano con motivo; registro solo in aggiunta. Permessi `presenze.timbra` (tutti) e `presenze.gestisci`. Conteggi dal 1/1/2027. |
 | **Impostazioni e controllo** | Impostazioni documenti · Voci preventivi · Sigle laboratori esterni · Responsabili clienti · Consulenze: documenti e deleghe · Clienti da seguire: soglie e assegnazioni · Utenti e ruoli · Registro attività (audit) · Domande alla guida | Impostazioni documenti contiene cartelle (Palomar, arrivo, processati, archivi), testi, revisione delle Condizioni, e-mail degli approvatori, operatori esclusi dai PT. |
 
@@ -66,7 +66,7 @@ Cartella «Qualità» del menu, permessi `qualita.consulta` (consultazione) e `q
 | **Elenchi stampabili** (`/Qualita/Elenchi`) | Piani, limiti e scadenze; elenco strumentazione e strumentazione/operatori/piano (come Access EL.07); scadenze e tarature in scadenza entro un periodo | Tarature = attività 25 e 26. |
 | **Proficiency test** (`/Qualita/Pt`) | Riepilogo per operatore con classe A/B/C (come `rPT_RiepilogoFinale_Operatori`), risultati metodo-operatore (EL.16), grafico z-score, copertura PT dei metodi accreditati, metodi scoperti per operatore | Dati dalla tabella CQ di ArcLab. Metodi con stesso parametro e norma = un solo metodo (`MotorePt.ChiaveMetodo`). Esclusi superfici, acque in 250 ml, metodi con più di 1 U.C., Salmonella diversa da 250. Impostazione `Qualita.PT.OperatoriEsclusi`. |
 | **Prove in doppio** (`/Qualita/Doppi`) | Ripetibilità microbiologici (Kp, r), chimici (\|X1−X2\| contro r e r×0,3084), MPN (G, χ²), **χ² congruità delle diluizioni** (fuori se > 3,842); carte di controllo di Shewhart; sintesi per operatore con classe A/B/C e collegamento al dettaglio | Stessi filtri e calcoli delle query Access. Motore `Core\Qualita\MotoreDoppi.cs`. |
-| **Matrice dei rischi** (`/Qualita/MatriceRischi`) | Sostituisce l'Excel **Mod. Q03_A**: import dal `.xlsm` (una scheda per foglio, PIANIFICAZIONE → aree di competenza PT); riesame bozza → approvata; collegamento dei metodi ArcLab; **ricalcolo** di frequenze, circuiti, doppi, contaminati e NC con P proposta (la gravità non cambia mai); **valutazione complessiva proposta con l'AI** (da rivedere); «Togli dalla matrice» per un metodo non più accreditato (disattivata, non cancellata) | Definizione: `claude/definizione-qualita-matrice-rischi.md` (Project claude.ai). Schema `qualita`, migrazione `MatriceRischi`. File: `Core\Qualita\MotoreMatriceRischi.cs`, `Dati\Qualita\ServizioMatriceRischi.cs`, `Web\Servizi\ImportatoreMatriceRischiExcel.cs`, `Web\Controllers\MatriceRischiController.cs`. |
+| **Matrice dei rischi** (`/Qualita/MatriceRischi`) | Sostituisce l'Excel **Mod. Q03_A**: import dal `.xlsm` (una scheda per foglio, PIANIFICAZIONE → aree di competenza PT); riesame bozza → approvata; collegamento dei metodi ArcLab; **ricalcolo** di frequenze, circuiti, doppi, contaminati e NC con P proposta (la gravità non cambia mai); **valutazione complessiva proposta con l'AI** (da rivedere); «Togli dalla matrice» per un metodo non più accreditato (disattivata, non cancellata) | Definizione: `docs\definizioni\definizione-qualita-matrice-rischi.md`. Schema `qualita`, migrazione `MatriceRischi`. File: `Core\Qualita\MotoreMatriceRischi.cs`, `Dati\Qualita\ServizioMatriceRischi.cs`, `Web\Servizi\ImportatoreMatriceRischiExcel.cs`, `Web\Controllers\MatriceRischiController.cs`. |
 
 ## 4. Portale clienti
 
@@ -207,7 +207,7 @@ Permessi aggiunti da ottobre (tra gli altri): `qualita.consulta` / `qualita.gest
 
 Gli script di avvio (`Avvia_*.ps1`) impostano `ASPNETCORE_ENVIRONMENT=Development` e **non partono** se manca `appsettings.Development.json` o se le stringhe di connessione puntano alla produzione.
 
-**Pubblicare** (solo dal PC dell'ufficio `PCMAREA01`, con il codice allineato a GitHub e LaboratorioAI di sviluppo chiuso): `Pubblica-Produzione.bat` (Web), `Pubblica-Portale.bat`, `Pubblica-Tracciato.bat`. Lo script: mette offline l'app (`app_offline.htm`), aspetta che IIS rilasci i file, fa il backup datato in `Produzione\Backup\BUP gg-mm-aa (n)` (Portale e Tracciato nelle sottocartelle omonime), copia **esclusi gli `appsettings*.json`** (riprovando i file bloccati), riavvia, verifica il sito e, se non risponde, **ripristina da solo** il backup (senza toccare la cartella `log`). Dettagli in `claude/procedura-deploy-produzione.md`. La data dell'ultima pubblicazione si ricava dall'ultima cartella `BUP` (o dalla data dei file in `Produzione\Web`).
+**Pubblicare** (solo dal PC dell'ufficio `PCMAREA01`, con il codice allineato a GitHub e LaboratorioAI di sviluppo chiuso): `Pubblica-Produzione.bat` (Web), `Pubblica-Portale.bat`, `Pubblica-Tracciato.bat`. Lo script: mette offline l'app (`app_offline.htm`), aspetta che IIS rilasci i file, fa il backup datato in `Produzione\Backup\BUP gg-mm-aa (n)` (Portale e Tracciato nelle sottocartelle omonime), copia **esclusi gli `appsettings*.json`** (riprovando i file bloccati), riavvia, verifica il sito e, se non risponde, **ripristina da solo** il backup (senza toccare la cartella `log`). Dettagli in `docs\definizioni\procedura-deploy-produzione.md`. La data dell'ultima pubblicazione si ricava dall'ultima cartella `BUP` (o dalla data dei file in `Produzione\Web`).
 
 **Lezioni del 13/10/2026**: il primo avvio dopo una migrazione può fallire o essere lento; se capita, il log resta e si legge in `Produzione\Web\log\`. Per una diagnosi senza toccare la produzione: avviare il pacchetto pubblicato sul PC contro il database di test (`$env:ASPNETCORE_ENVIRONMENT="Development"; dotnet LaboratorioAI.Web.dll --urls http://localhost:5090` dentro `C:\Sviluppo\Publish\Web`). Il registro `stdout` di IIS si attiva con `stdoutLogEnabled="true"` nel `web.config` del pacchetto (da rimettere a false).
 
@@ -228,7 +228,7 @@ dotnet build
 - **Pubblicazione**: solo dal PC dell'ufficio e solo quando Mirko lo decide (§10).
 - I motori di calcolo stanno in Core come funzioni pure, con test in `tests\LaboratorioAI.Core.Tests`.
 - I pacchetti `.tgz` con `md5.txt` servivano solo per le vecchie sessioni su claude.ai: non si usano più.
-- Le definizioni approvate delle funzioni stanno nel Project «Laboratorio_IA» su claude.ai: se manca una definizione, chiederla a Mirko.
+- Le definizioni approvate delle funzioni stanno in `docs\definizioni\` (leggere prima `LEGGIMI.md`; vedi §14): se manca una definizione, chiederla a Mirko.
 
 ## 12. Stato e punti aperti (06/12/2026)
 
@@ -284,18 +284,24 @@ dotnet build
 
 ## 14. Documenti di riferimento
 
-Nel Project «Laboratorio_IA» su claude.ai:
-- `claude/procedura-deploy-produzione.md` — pubblicazione corrente.
-- `claude/analisi-cruscotto-direzione.md`, `definizione-compensi-soci.md` — Direzione.
-- `claude/definizione-qualita-strumenti.md`, `claude/definizione-qualita-matrice-rischi.md`, `definizione-qualita-pt.md`, `definizione-qualita-doppi.md` — Qualità.
+**Definizioni approvate delle funzioni: `docs\definizioni\`** (copie del 06/12/2026; l'originale resta nel Project «Laboratorio_IA» su claude.ai). **Leggere prima `docs\definizioni\LEGGIMI.md`**, che ha l'elenco dei file per argomento e le regole:
+- la definizione dice *perché* una funzione è fatta così; se il codice o `CHANGELOG.md` dicono altro, vale lo stato reale;
+- una funzione nuova si definisce prima nel Project, poi la definizione si copia in `docs\definizioni\` e si realizza;
+- importi personali (compensi, pagamenti a persone) non vanno in quei file.
+
+Argomenti presenti: Qualità (strumenti, PT, prove in doppio, matrice dei rischi), Presenze, compensi soci, consuntivo per area, ricerca documenti AZW, limiti normativi e validazione, richieste analisi privati, invio campioni e richieste ai laboratori esterni, Portale (offerte, password, operatori Microsoft 365 e Documenti), Condizioni e firme, procedura di pubblicazione in produzione.
+
+**Solo nel Project su claude.ai** (analisi precedenti, non copiate nel repository):
+- `claude/analisi-cruscotto-direzione.md` — Direzione (indicatori, territorio, commerciali, Commento AI).
 - `claude/analisi-modulo-provvigioni.md`, `claude/regole-provvigioni-2027.md`, `Contesto_modulo_provvigioni.md` — provvigioni e segnalatori.
 - `claude/analisi-clienti-da-seguire.md`, `claude/analisi-subentri-e-priorita-clienti.md` — clienti da seguire e cambi di gestione.
-- `claude/condizioni-e-firme.md` — Condizioni Generali e firme.
 - `claude/analisi-preventivi-consulenza.md`, `claude/analisi-rapportino-consulenze.md` — consulenza.
 - `claude/proposta-home-menu-registro-attivita.md` — home e menu.
 - `claude/ripartenza-2026-10-11.md` — superato (resta per la bozza della mail ai colleghi).
 
-Nel repository: `docs\` (progetti e analisi storiche, Manualistica in `docs\Privacy\`).
+Se serve una definizione che non si trova in `docs\definizioni\`, in `docs\` o in questo documento, chiederla a Mirko invece di indovinare.
+
+Altro nel repository: `docs\` (progetti e analisi storiche, Manualistica in `docs\Privacy\`).
 
 ---
 
