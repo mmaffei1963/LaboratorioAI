@@ -1,5 +1,9 @@
+using System.Text.Json;
+using Dapper;
 using LaboratorioAI.Core.Entita;
 using LaboratorioAI.Core.Qualita;
+using LaboratorioAI.Core.Repository;
+using LaboratorioAI.Dati.ArcLab;
 using LaboratorioAI.Dati.LaboratorioAI;
 using Microsoft.EntityFrameworkCore;
 
@@ -45,11 +49,20 @@ public sealed class SalvataggioSchedaRischio
 /// Matrice dei rischi per metodo (05/12/2026, claude/definizione-qualita-matrice-rischi.md): revisioni (riesami), schede,
 /// righe di rischio, valutazioni, diciture RdP e aree di competenza PT. Solo il db LaboratorioAI; nessuna cancellazione fisica.
 /// </summary>
+/// <summary>Esito del ricalcolo: schede calcolate e schede senza metodi ArcLab collegati.</summary>
+public sealed record EsitoRicalcoloMatrice(int Schede, int Righe, IReadOnlyList<string> SenzaCollegamento);
+
 public class ServizioMatriceRischi
 {
     private readonly ContestoLaboratorioAI _db;
+    private readonly IRepositoryPt _pt;
+    private readonly IRepositoryDoppi _doppi;
+    private readonly IFabbricaConnessioniArcLab _arcLab;
 
-    public ServizioMatriceRischi(ContestoLaboratorioAI db) => _db = db;
+    public ServizioMatriceRischi(ContestoLaboratorioAI db, IRepositoryPt pt, IRepositoryDoppi doppi, IFabbricaConnessioniArcLab arcLab)
+    {
+        _db = db; _pt = pt; _doppi = doppi; _arcLab = arcLab;
+    }
 
     public Task<List<RevisioneMatriceRischi>> RevisioniAsync(CancellationToken ct = default) =>
         _db.RevisioniMatriceRischi.AsNoTracking().Where(r => r.Stato != StatoRevisioneMatrice.Annullata)
@@ -330,5 +343,121 @@ public class ServizioMatriceRischi
         rev.Note = T($"{rev.Note} Annullata da {chi} il {DateTime.Now:dd/MM/yyyy HH:mm}.", 1000);
         rev.DataUltimaModifica = DateTime.UtcNow;
         await _db.SaveChangesAsync(ct);
+    }
+
+    // ── Fase 2 (06/12/2026): collegamento ai metodi ArcLab e ricalcolo delle proposte ─────────────────────────────────
+
+    /// <summary>Metodi accreditati con procedura attiva di ArcLab (sola lettura), per il collegamento alle schede.</summary>
+    public Task<IReadOnlyList<ProvaPt>> MetodiArcLabAsync(CancellationToken ct = default) => _pt.MetodiAccreditatiAsync(ct);
+
+    public async Task<Dictionary<int, List<int>>> CollegamentiAsync(CancellationToken ct = default) =>
+        (await _db.SchedeRischioMetodiArcLab.AsNoTracking().Where(x => x.Attivo).ToListAsync(ct))
+            .GroupBy(x => x.IdSchedaRischioMetodo).ToDictionary(g => g.Key, g => g.Select(x => x.IdMetodoArcLab).Distinct().ToList());
+
+    /// <summary>Salva i metodi ArcLab collegati a ogni scheda (quelli tolti vengono disattivati).</summary>
+    public async Task SalvaCollegamentiAsync(IReadOnlyDictionary<int, List<int>> perScheda, CancellationToken ct = default)
+    {
+        var adesso = DateTime.UtcNow;
+        var esistenti = await _db.SchedeRischioMetodiArcLab.Where(x => x.Attivo).ToListAsync(ct);
+        foreach (var (idScheda, metodi) in perScheda)
+        {
+            var voluti = metodi.Distinct().ToHashSet();
+            foreach (var e in esistenti.Where(x => x.IdSchedaRischioMetodo == idScheda && !voluti.Contains(x.IdMetodoArcLab))) e.Attivo = false;
+            foreach (var m in voluti.Where(m => !esistenti.Any(x => x.IdSchedaRischioMetodo == idScheda && x.IdMetodoArcLab == m)))
+                _db.SchedeRischioMetodiArcLab.Add(new SchedaRischioMetodoArcLab { IdSchedaRischioMetodo = idScheda, IdMetodoArcLab = m, DataCreazione = adesso });
+        }
+        await _db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Prove eseguite per metodo e trimestre (ArcLab, sola lettura), data di fine prova o, se manca, di inizio.</summary>
+    private async Task<List<ConteggioProveTrimestre>> ConteggiAsync(DateTime dal, DateTime al, CancellationToken ct)
+    {
+        const string sql = """
+            SELECT x.IdMetodo, CONVERT(nvarchar(300), par.NomeParametro) AS NomeParametro, CONVERT(nvarchar(500), m.RifBiblio) AS RifBiblio,
+                   x.Anno, x.Trimestre, x.N
+            FROM (
+                SELECT rm.IdMetodo, YEAR(d.D) AS Anno, DATEPART(quarter, d.D) AS Trimestre, COUNT(*) AS N
+                FROM prove pr
+                    JOIN rigametodo rm ON rm.IdRigametodo = pr.IdRigaMetodo
+                    CROSS APPLY (SELECT ISNULL(pr.DataFineProva, pr.DataInizioProva) AS D) d
+                WHERE d.D >= @Dal AND d.D < @AlFine
+                GROUP BY rm.IdMetodo, YEAR(d.D), DATEPART(quarter, d.D)
+            ) x
+                JOIN metodo m ON m.IdMetodo = x.IdMetodo
+                LEFT JOIN Parametro par ON par.IdParametro = m.IdParametro
+            """;
+        using var cn = await _arcLab.ApriAsync(ct);
+        return (await cn.QueryAsync<ConteggioProveTrimestre>(new CommandDefinition(sql,
+            new { Dal = dal.Date, AlFine = al.Date.AddDays(1) }, cancellationToken: ct, commandTimeout: 180))).ToList();
+    }
+
+    /// <summary>
+    /// Ricalcola dettaglio e probabilità proposti per tutte le schede della bozza, con i dati di ArcLab, PT e prove in doppio
+    /// (claude/definizione-qualita-matrice-rischi.md §3–4). Con <paramref name="applica"/> copia le proposte anche nel dettaglio
+    /// e nella probabilità definitivi; la gravità non si tocca mai.
+    /// </summary>
+    public async Task<EsitoRicalcoloMatrice> RicalcolaAsync(int idRevisione, bool applica, string? chi, CancellationToken ct = default)
+    {
+        var rev = await BozzaAsync(idRevisione, ct);
+        var s = SoglieMatriceRischi.Predefinite;
+        var data = rev.DataRiesame.Date;
+        var schede = await SchedeAsync(ct);
+        var link = await CollegamentiAsync(ct);
+        var metodi = await _pt.MetodiAccreditatiAsync(ct);
+        var chiaviMetodo = metodi.GroupBy(m => m.IdMetodo).ToDictionary(g => g.Key, g => MotorePt.ChiaveMetodo(g.First().NomeParametro, g.First().RifBiblio));
+
+        var anno = CalcoliMatriceRischi.AnnoRiferimento(data);
+        var conteggi = await ConteggiAsync(new DateTime(anno, 1, 1), CalcoliMatriceRischi.FinePeriodo(data), ct);
+        var esterne = await _pt.ProveAsync(new DateTime(1990, 1, 1), true, false, ct);
+        var dal3 = data.AddYears(-Math.Max(s.AnniDoppi, s.AnniContaminati));
+        var interne = await _pt.ProveAsync(dal3, false, false, ct);
+        var doppi = new List<ProvaDoppio>();
+        foreach (var t in new[] { TipoDoppio.Micro, TipoDoppio.Chimici, TipoDoppio.Mpn, TipoDoppio.Diluizioni })
+            doppi.AddRange(await _doppi.ProveAsync(t, data.AddYears(-s.AnniDoppi), data, ct));
+
+        var voci = await _db.VociMatriceRischi.Where(v => v.IdRevisioneMatriceRischi == idRevisione).ToListAsync(ct);
+        var valutazioni = await _db.ValutazioniSchedeRischio.AsNoTracking().Where(v => v.IdRevisioneMatriceRischi == idRevisione)
+            .ToDictionaryAsync(v => v.IdSchedaRischioMetodo, ct);
+        var senza = new List<string>();
+        var nSchede = 0; var nRighe = 0;
+        var adesso = DateTime.UtcNow;
+        foreach (var sc in schede)
+        {
+            var vociScheda = voci.Where(v => v.IdSchedaRischioMetodo == sc.IdSchedaRischioMetodo).ToList();
+            if (vociScheda.Count == 0) continue;
+            var proposte = new List<PropostaVoceRischio>
+            {
+                CalcoliMatriceRischi.NcClienti(valutazioni.GetValueOrDefault(sc.IdSchedaRischioMetodo)?.NcClienti ?? 0, data)
+            };
+            var chiavi = (link.GetValueOrDefault(sc.IdSchedaRischioMetodo) ?? new List<int>())
+                .Select(id => chiaviMetodo.GetValueOrDefault(id)).OfType<string>().ToHashSet();
+            if (chiavi.Count == 0) senza.Add(sc.Nome);
+            else
+            {
+                var cont = conteggi.Where(c => chiavi.Contains(MotorePt.ChiaveMetodo(c.NomeParametro, c.RifBiblio))).ToList();
+                proposte.Add(CalcoliMatriceRischi.Frequenza(cont, data, s));
+                proposte.Add(CalcoliMatriceRischi.AnalisiAnno(cont, data, s));
+                proposte.Add(CalcoliMatriceRischi.Circuiti(esterne.Where(p => chiavi.Contains(MotorePt.ChiaveMetodoCopertura(p))).ToList(), data, s));
+                proposte.Add(CalcoliMatriceRischi.Doppi(doppi.Where(p => chiavi.Contains(MotorePt.ChiaveMetodo(p.NomeParametro, p.RifBiblio))).ToList(), data, s));
+                var c = CalcoliMatriceRischi.Contaminati(interne.Where(p => chiavi.Contains(MotorePt.ChiaveMetodoCopertura(p))).ToList(), data, s);
+                proposte.Add(c);
+            }
+            nSchede++;
+            foreach (var v in vociScheda)
+            {
+                var p = proposte.FirstOrDefault(x => x.Aspetto == v.Aspetto);
+                if (p is null) continue;
+                v.DettaglioProposto = p.Dettaglio;
+                v.ProbabilitaProposta = p.Probabilita;
+                v.DatiCalcolatiJson = JsonSerializer.Serialize(p.Dati);
+                if (applica) { v.Dettaglio = p.Dettaglio; v.Probabilita = p.Probabilita; }
+                v.ModificataDa = T(chi, 255);
+                v.DataUltimaModifica = adesso;
+                nRighe++;
+            }
+        }
+        rev.DataUltimaModifica = adesso;
+        await _db.SaveChangesAsync(ct);
+        return new EsitoRicalcoloMatrice(nSchede, nRighe, senza);
     }
 }

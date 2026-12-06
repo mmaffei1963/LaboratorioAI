@@ -85,10 +85,14 @@ public static class MotorePt
     /// (decisione di Mirko 04/12/2026: quando cambia la revisione a volte cambia anche il codice, es. pH C664 e C671,
     /// ma è lo stesso metodo; un PT fatto con un codice copre anche l'altro).
     /// </summary>
-    public static string ChiaveMetodoCopertura(ProvaPt m)
+    public static string ChiaveMetodoCopertura(ProvaPt m) => ChiaveMetodo(m.NomeParametro, m.RifBiblio);
+
+    /// <summary>Chiave «parametro|riferimento normativo» (minuscole, spazi compattati): stesso metodo anche se cambiano codice e revisione.
+    /// Usata anche dalla matrice dei rischi per unire le prove delle revisioni dello stesso metodo (06/12/2026).</summary>
+    public static string ChiaveMetodo(string? parametro, string? rifBiblio)
     {
         static string N(string? s) => string.Join(' ', (s ?? "").ToLowerInvariant().Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries));
-        return N(m.NomeParametro) + "|" + N(m.RifBiblio);
+        return N(parametro) + "|" + N(rifBiblio);
     }
 
     /// <summary>

@@ -1661,3 +1661,15 @@ Principio: nei documenti per il cliente nessun impegno non richiesto da legge, n
 - File: Core/Entita/MatriceRischi.cs, Core/Qualita/MotoreMatriceRischi.cs, Dati/LaboratorioAI/Configurazioni/ConfigurazioniMatriceRischi.cs,
   Dati/LaboratorioAI/ContestoLaboratorioAI.cs, Dati/Qualita/ServizioMatriceRischi.cs, Web/Servizi/ImportatoreMatriceRischiExcel.cs,
   Web/Controllers/MatriceRischiController.cs, Web/Views/MatriceRischi/*, Web/Navigazione/MenuApplicazione.cs; Program.cs (2 righe DI).
+
+## 06/12/2026 – Matrice dei rischi: fase 2 (ricalcolo dai dati)
+- «Collega metodi ArcLab»: per ogni scheda i metodi accreditati di ArcLab (proposta automatica per parametro e norma, da confermare).
+  Le revisioni dello stesso metodo (stesso parametro e riferimento normativo) si sommano da sole.
+- «Ricalcola» sulla bozza (e in automatico a ogni «Nuovo riesame»): frequenza per trimestre e n. analisi (ArcLab, anno del riesame,
+  trimestri conclusi), circuiti interlaboratorio (storico + ultimi 4 anni, ultimo circuito), prove in doppio (ultimi 3 anni, con χ²
+  diluizioni come informazione), campioni contaminati (PT interni, ultimi 3 anni), NC da clienti. Testo e P proposti secondo le soglie
+  della definizione; con «aggiorna anche dettaglio e P» le proposte sostituiscono dettaglio e probabilità (la gravità non cambia mai).
+- Nella scheda: proposta sotto il dettaglio con «Usa la proposta» e P proposta sotto la tendina.
+- Nessuna migrazione, nessuna modifica a Program.cs.
+- File: Core/Qualita/MotorePt.cs (ChiaveMetodo), Core/Qualita/MotoreMatriceRischi.cs, Dati/Qualita/ServizioMatriceRischi.cs,
+  Web/Controllers/MatriceRischiController.cs, Web/Views/MatriceRischi/Index.cshtml, Scheda.cshtml, Collegamenti.cshtml.

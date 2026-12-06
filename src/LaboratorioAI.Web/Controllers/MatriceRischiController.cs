@@ -52,6 +52,10 @@ public sealed class ModelloSchedaRischio
     public List<AreaCompetenzaPt> Aree { get; init; } = new();
 }
 
+public sealed record RigaCollegamento(SchedaRischioMetodo Scheda, HashSet<int> Metodi, bool Proposti);
+
+public sealed record ModelloCollegamenti(List<RigaCollegamento> Righe, List<ProvaPt> Metodi, bool PuoGestire);
+
 public sealed class ModelloStampaMatrice
 {
     public required RevisioneMatriceRischi Revisione { get; init; }
@@ -201,10 +205,62 @@ public class MatriceRischiController : Controller
         {
             var id = await _servizio.NuovaRevisioneAsync(Chi, ct);
             await Audit("matrice-rischi.nuova-revisione", new { id }, ct);
-            TempData["Messaggio"] = "Nuovo riesame aperto in bozza: è una copia dell'ultima revisione approvata.";
+            // 06/12/2026 (fase 2): il nuovo riesame si ricalcola subito con i dati aggiornati.
+            string esito;
+            try { esito = " " + MessaggioRicalcolo(await _servizio.RicalcolaAsync(id, true, Chi, ct), true); }
+            catch (Exception ex) when (ex is not OperationCanceledException) { esito = " Ricalcolo non riuscito (" + ex.Message + "): riprova con «Ricalcola»."; }
+            TempData["Messaggio"] = "Nuovo riesame aperto in bozza (copia dell'ultima revisione approvata)." + esito;
             return RedirectToAction(nameof(Index), new { rev = id });
         }
         catch (InvalidOperationException ex) { TempData["Errore"] = ex.Message; return RedirectToAction(nameof(Index)); }
+    }
+
+    private static string MessaggioRicalcolo(EsitoRicalcoloMatrice e, bool applica) =>
+        $"Ricalcolate {e.Righe} righe su {e.Schede} schede" + (applica ? " (dettaglio e probabilità aggiornati con le proposte)." : " (solo proposte: usale riga per riga nella scheda).")
+        + (e.SenzaCollegamento.Count > 0 ? $" Schede senza metodi ArcLab collegati, calcolate solo le NC: {string.Join(", ", e.SenzaCollegamento)} → «Collega metodi ArcLab»." : "");
+
+    [HttpPost("Qualita/MatriceRischi/Ricalcola/{rev:int}"), ValidateAntiForgeryToken]
+    [RichiedePermesso(Permessi.QualitaGestisci)]
+    public async Task<IActionResult> Ricalcola(int rev, bool applica, CancellationToken ct)
+    {
+        try
+        {
+            var e = await _servizio.RicalcolaAsync(rev, applica, Chi, ct);
+            await Audit("matrice-rischi.ricalcola", new { rev, applica, e.Schede, e.Righe }, ct);
+            TempData["Messaggio"] = MessaggioRicalcolo(e, applica);
+        }
+        catch (InvalidOperationException ex) { TempData["Errore"] = ex.Message; }
+        return RedirectToAction(nameof(Index), new { rev });
+    }
+
+    [HttpGet("Qualita/MatriceRischi/Collegamenti")]
+    public async Task<IActionResult> Collegamenti(CancellationToken ct)
+    {
+        ViewData["Titolo"] = "Matrice dei rischi · metodi ArcLab";
+        var schede = await _servizio.SchedeAsync(ct);
+        var metodi = (await _servizio.MetodiArcLabAsync(ct)).GroupBy(m => m.IdMetodo).Select(g => g.First())
+            .OrderBy(m => m.NomeParametro).ThenBy(m => m.RifBiblio).ToList();
+        var salvati = await _servizio.CollegamentiAsync(ct);
+        var righe = schede.Select(s =>
+        {
+            var ok = salvati.TryGetValue(s.IdSchedaRischioMetodo, out var l) && l.Count > 0;
+            var scelti = ok ? l! : CalcoliMatriceRischi.MetodiProposti(s.Nome, s.Metodo, metodi.Select(m => (m.IdMetodo, m.NomeParametro, m.RifBiblio))).ToList();
+            return new RigaCollegamento(s, scelti.ToHashSet(), !ok);
+        }).ToList();
+        return View(new ModelloCollegamenti(righe, metodi, PuoGestire));
+    }
+
+    [HttpPost("Qualita/MatriceRischi/Collegamenti"), ValidateAntiForgeryToken]
+    [RichiedePermesso(Permessi.QualitaGestisci)]
+    public async Task<IActionResult> SalvaCollegamenti(CancellationToken ct)
+    {
+        var schede = await _servizio.SchedeAsync(ct);
+        var perScheda = schede.ToDictionary(s => s.IdSchedaRischioMetodo,
+            s => Request.Form[$"m_{s.IdSchedaRischioMetodo}"].Select(v => int.TryParse(v, out var n) ? n : 0).Where(n => n > 0).ToList());
+        await _servizio.SalvaCollegamentiAsync(perScheda, ct);
+        await Audit("matrice-rischi.collegamenti", new { Schede = perScheda.Count(x => x.Value.Count > 0) }, ct);
+        TempData["Messaggio"] = $"Collegamenti salvati ({perScheda.Count(x => x.Value.Count > 0)} schede con metodi ArcLab). Ora puoi ricalcolare la bozza.";
+        return RedirectToAction(nameof(Collegamenti));
     }
 
     [HttpPost("Qualita/MatriceRischi/Approva/{rev:int}"), ValidateAntiForgeryToken]

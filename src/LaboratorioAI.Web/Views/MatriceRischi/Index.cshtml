@@ -66,6 +66,7 @@ else
                 <a class="pulsante pulsante-tenue" href="@Url.Content($"~/Qualita/MatriceRischi/Stampa?rev={idRev}")">Stampa / PDF</a>
                 <a class="pulsante pulsante-tenue" href="@Url.Content($"~/Qualita/MatriceRischi/Excel?rev={idRev}")">Excel</a>
                 <a class="pulsante pulsante-tenue" href="@Url.Content("~/Qualita/MatriceRischi/Aree")">Aree di competenza PT</a>
+                <a class="pulsante pulsante-tenue" href="@Url.Content("~/Qualita/MatriceRischi/Collegamenti")">Collega metodi ArcLab</a>
                 @if (Model.PuoGestire && !esisteBozza)
                 {
                     <form method="post" asp-action="NuovaRevisione">
@@ -74,6 +75,11 @@ else
                 }
                 @if (Model.PuoGestire && bozza)
                 {
+                    <form method="post" asp-action="Ricalcola" asp-route-rev="@idRev" class="mr-azioni" title="Ricalcola frequenza, n. analisi, circuiti, prove in doppio, campioni contaminati e NC con i dati di oggi">
+                        <label style="font-size:.85rem;display:flex;gap:.3rem;align-items:center"><input type="checkbox" name="applica" value="true" checked /> aggiorna anche dettaglio e P</label>
+                        <input type="hidden" name="applica" value="false" />
+                        <button type="submit" class="pulsante">Ricalcola</button>
+                    </form>
                     <form method="post" asp-action="Approva" asp-route-rev="@idRev">
                         <button type="submit" class="pulsante" onclick="return confirm('Approvare la revisione? Dopo non si potrà più modificare.')">Approva</button>
                     </form>

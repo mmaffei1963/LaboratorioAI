@@ -1,0 +1,71 @@
+@using System.Text.RegularExpressions
+@using LaboratorioAI.Web.Controllers
+@model ModelloCollegamenti
+@{
+    string Rif(string? s) => Regex.Replace(s ?? "", "#.*?#", "").Trim();
+    string Etichetta(LaboratorioAI.Core.Qualita.ProvaPt m) =>
+        string.Join(" – ", new[] { m.NomeParametro?.Trim(), Rif(m.RifBiblio), m.CodMetodo?.Trim() }.Where(x => !string.IsNullOrEmpty(x)))
+        + (string.IsNullOrWhiteSpace(m.CodiceRevisione) ? "" : $" (rev. {m.CodiceRevisione!.Trim()})");
+    var dis = !Model.PuoGestire;
+}
+@* Collegamento schede della matrice ↔ metodi accreditati di ArcLab (06/12/2026). Serve al ricalcolo: le prove delle revisioni
+   dello stesso metodo (stesso parametro e riferimento normativo) vengono contate insieme. *@
+<style>
+    .mc-metodi label { display: block; font-size: .85rem; margin: .1rem 0; }
+    .mc-proposto { background: #FEF3C7; color: #92400E; padding: 0 6px; border-radius: 4px; font-size: .75rem; font-weight: 700; }
+    .mc-metodi details summary { cursor: pointer; font-size: .8rem; color: #0F766E; margin-top: .2rem; }
+    .mc-metodi details > div { max-height: 14rem; overflow: auto; border: 1px solid #E5E7EB; padding: .3rem .5rem; border-radius: 6px; }
+</style>
+
+@if (TempData["Messaggio"] is string msg) { <section class="riquadro"><strong>@msg</strong></section> }
+
+<div class="barra-strumenti">
+    <div>
+        <h1>Matrice dei rischi · metodi ArcLab collegati</h1>
+        <p class="sottotitolo">Per ogni scheda i metodi di ArcLab da cui prendere prove eseguite, circuiti interlaboratorio, PT interni e prove in doppio. Le revisioni dello stesso metodo (stesso parametro e norma) si sommano da sole.</p>
+    </div>
+    <div><a class="pulsante pulsante-tenue" href="@Url.Content("~/Qualita/MatriceRischi")">Matrice dei rischi</a></div>
+</div>
+
+<form method="post" asp-action="SalvaCollegamenti">
+    <section class="riquadro">
+        <p class="sottotesto" style="margin-top:0"><span class="mc-proposto">proposta</span> = abbinamento automatico per parametro e norma, non ancora salvato: controllalo e salva.</p>
+        <div class="tabella-scorrevole">
+            <table class="tabella">
+                <thead><tr><th style="width:28%">Scheda</th><th>Metodi ArcLab</th></tr></thead>
+                <tbody>
+                    @foreach (var r in Model.Righe)
+                    {
+                        var id = r.Scheda.IdSchedaRischioMetodo;
+                        var scelti = Model.Metodi.Where(m => r.Metodi.Contains(m.IdMetodo)).ToList();
+                        <tr>
+                            <td><strong>@r.Scheda.Nome</strong><br /><span class="sottotesto">@r.Scheda.Metodo</span>
+                                @if (r.Proposti && scelti.Count > 0) { <br /><span class="mc-proposto">proposta</span> }
+                                @if (scelti.Count == 0) { <br /><span style="color:#B91C1C;font-size:.8rem;font-weight:700">nessun metodo collegato</span> }
+                            </td>
+                            <td class="mc-metodi">
+                                @foreach (var m in scelti)
+                                {
+                                    <label><input type="checkbox" name="@($"m_{id}")" value="@m.IdMetodo" checked disabled="@dis" /> @Etichetta(m)</label>
+                                }
+                                <details>
+                                    <summary>altri metodi accreditati…</summary>
+                                    <div>
+                                        @foreach (var m in Model.Metodi.Where(m => !r.Metodi.Contains(m.IdMetodo)))
+                                        {
+                                            <label><input type="checkbox" name="@($"m_{id}")" value="@m.IdMetodo" disabled="@dis" /> @Etichetta(m)</label>
+                                        }
+                                    </div>
+                                </details>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+    @if (Model.PuoGestire)
+    {
+        <section class="riquadro"><button type="submit" class="pulsante">Salva collegamenti</button></section>
+    }
+</form>

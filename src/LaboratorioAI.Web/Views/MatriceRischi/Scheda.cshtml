@@ -24,6 +24,8 @@
     .mr-griglia textarea { width: 100%; min-height: 3rem; }
     .mr-nav { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; }
     .mr-testo { white-space: pre-line; }
+    .mr-proposta { margin-top: .3rem; padding: .3rem .5rem; background: #ECFDF5; border-left: 3px solid #0F766E; font-size: .8rem; white-space: normal; }
+    .mr-proposta button { margin-top: .3rem; padding: 2px 8px; font-size: .78rem; }
 </style>
 
 @if (TempData["Messaggio"] is string msg) { <section class="riquadro"><strong>@msg</strong></section> }
@@ -88,11 +90,21 @@
                             @if (mod)
                             {
                                 <td><textarea name="dati.Voci[@i].DescrizioneRischio">@x.DescrizioneRischio</textarea></td>
-                                <td><textarea name="dati.Voci[@i].Dettaglio" style="min-height:5.5rem">@x.Dettaglio</textarea></td>
                                 <td>
-                                    <select name="dati.Voci[@i].Probabilita" title="Probabilità">
+                                    <textarea id="@($"det-{i}")" name="dati.Voci[@i].Dettaglio" style="min-height:5.5rem">@x.Dettaglio</textarea>
+                                    @if (x.DettaglioProposto is not null && (x.DettaglioProposto != x.Dettaglio || x.ProbabilitaProposta != x.Probabilita))
+                                    {
+                                        <div class="mr-proposta">
+                                            <strong>Proposta dai dati (P = @x.ProbabilitaProposta):</strong> @x.DettaglioProposto
+                                            <button type="button" class="pulsante pulsante-tenue mr-usa" data-i="@i" data-p="@x.ProbabilitaProposta" data-testo="@x.DettaglioProposto">Usa la proposta</button>
+                                        </div>
+                                    }
+                                </td>
+                                <td>
+                                    <select id="@($"p-{i}")" name="dati.Voci[@i].Probabilita" title="Probabilità">
                                         @for (var k = 0; k <= 3; k++) { <option value="@k" selected="@(k == x.Probabilita)" title="@MotoreMatriceRischi.NomeProbabilita(k)">@k</option> }
                                     </select>
+                                    @if (x.ProbabilitaProposta is int pp) { <div class="sottotesto" title="Probabilità proposta dai dati">prop. @pp</div> }
                                 </td>
                                 <td>
                                     <select name="dati.Voci[@i].Gravita" title="Gravità">
@@ -103,7 +115,8 @@
                             else
                             {
                                 <td class="mr-testo">@x.DescrizioneRischio</td>
-                                <td class="mr-testo">@x.Dettaglio</td>
+                                <td class="mr-testo">@(x.Dettaglio)
+                                    @if (x.DettaglioProposto is not null && x.DettaglioProposto != x.Dettaglio) { <div class="mr-proposta"><strong>Proposta dai dati (P = @x.ProbabilitaProposta):</strong> @x.DettaglioProposto</div> }</td>
                                 <td class="numerico" title="@MotoreMatriceRischi.NomeProbabilita(x.Probabilita)">@x.Probabilita</td>
                                 <td class="numerico" title="@MotoreMatriceRischi.NomeGravita(x.Gravita)">@x.Gravita</td>
                             }
@@ -204,3 +217,13 @@
         </section>
     }
 </form>
+<script>
+    // 06/12/2026: «Usa la proposta» copia nella riga il dettaglio e la probabilità calcolati dai dati (si salva con «Salva»).
+    document.querySelectorAll('.mr-usa').forEach(b => b.addEventListener('click', () => {
+        const i = b.dataset.i;
+        document.getElementById('det-' + i).value = b.dataset.testo;
+        const sel = document.getElementById('p-' + i);
+        if (sel && b.dataset.p !== '') sel.value = b.dataset.p;
+        b.closest('.mr-proposta').style.opacity = '.5';
+    }));
+</script>
