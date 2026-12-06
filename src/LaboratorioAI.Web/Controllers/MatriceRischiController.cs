@@ -5,6 +5,7 @@ using LaboratorioAI.Core.Enumerazioni;
 using LaboratorioAI.Core.Qualita;
 using LaboratorioAI.Core.Servizi;
 using LaboratorioAI.Dati.Qualita;
+using LaboratorioAI.IA;
 using LaboratorioAI.Web.Autorizzazione;
 using LaboratorioAI.Web.Servizi;
 using Microsoft.AspNetCore.Mvc;
@@ -12,7 +13,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace LaboratorioAI.Web.Controllers;
 
 /// <summary>Riga dell'elenco delle schede: punteggio massimo e conteggi per livello.</summary>
-public sealed record RigaElencoMatrice(SchedaRischioMetodo Scheda, int MaxPxG, int Alarp, int Inaccettabili, int? Area, string? Decisione)
+public sealed record RigaElencoMatrice(SchedaRischioMetodo Scheda, int MaxPxG, int Alarp, int Inaccettabili, int? Area, string? Decisione, bool DaRivedere = false)
 {
     public LivelloRischio Livello => MotoreMatriceRischi.Livello(MaxPxG);
 }
@@ -48,6 +49,8 @@ public sealed class ModelloSchedaRischio
     public required SchedaCompleta Dati { get; init; }
     public bool Modificabile { get; init; }
     public bool PuoGestire { get; init; }
+    public bool DaRivedere { get; init; }
+    public string? ValutazionePrecedente { get; init; }
     public int? Precedente { get; init; }
     public int? Successiva { get; init; }
     public List<AreaCompetenzaPt> Aree { get; init; } = new();
@@ -73,10 +76,11 @@ public class MatriceRischiController : Controller
     private readonly ServizioMatriceRischi _servizio;
     private readonly IContestoUtente _utente;
     private readonly IServizioAudit _audit;
+    private readonly IClientAnthropic _ia;
 
-    public MatriceRischiController(ServizioMatriceRischi servizio, IContestoUtente utente, IServizioAudit audit)
+    public MatriceRischiController(ServizioMatriceRischi servizio, IContestoUtente utente, IServizioAudit audit, IClientAnthropic ia)
     {
-        _servizio = servizio; _utente = utente; _audit = audit;
+        _servizio = servizio; _utente = utente; _audit = audit; _ia = ia;
     }
 
     private bool PuoGestire => _utente.HaPermesso(Permessi.QualitaGestisci);
@@ -111,13 +115,14 @@ public class MatriceRischiController : Controller
         if (revisione is not null)
         {
             tutte = await SchedeCompleteAsync(revisione, null, ct);
+            var prec = await PrecedenteAsync(revisione, ct);
             righe = tutte.Select(s =>
             {
                 var pxg = s.Voci.Select(v => MotoreMatriceRischi.PxG(v.Probabilita, v.Gravita)).ToList();
                 return new RigaElencoMatrice(s.Scheda, s.MaxPxG,
                     pxg.Count(x => MotoreMatriceRischi.Livello(x) == LivelloRischio.Alarp),
                     pxg.Count(x => MotoreMatriceRischi.Livello(x) == LivelloRischio.Inaccettabile),
-                    s.Valutazione?.NumeroAreaCompetenza, s.Valutazione?.Decisione);
+                    s.Valutazione?.NumeroAreaCompetenza, s.Valutazione?.Decisione, DaRivedere(s, revisione, prec));
             }).ToList();
         }
         var filtrate = righe
@@ -148,13 +153,15 @@ public class MatriceRischiController : Controller
         if (dati is null) { TempData["Errore"] = "Scheda non presente in questa revisione."; return RedirectToAction(nameof(Index), new { rev = revisione.IdRevisioneMatriceRischi }); }
         var ordine = (await SchedeCompleteAsync(revisione, null, ct)).Select(s => s.Scheda.IdSchedaRischioMetodo).ToList();
         var pos = ordine.IndexOf(id);
+        var prec = await PrecedenteAsync(revisione, ct);
         ViewData["Titolo"] = "Matrice dei rischi · " + dati.Scheda.Nome;
         return View(new ModelloSchedaRischio
         {
             Revisione = revisione, Revisioni = await _servizio.RevisioniAsync(ct), Dati = dati,
             Modificabile = PuoGestire && revisione.Stato == StatoRevisioneMatrice.Bozza, PuoGestire = PuoGestire,
             Precedente = pos > 0 ? ordine[pos - 1] : null, Successiva = pos >= 0 && pos < ordine.Count - 1 ? ordine[pos + 1] : null,
-            Aree = await _servizio.AreeAsync(ct)
+            Aree = await _servizio.AreeAsync(ct),
+            DaRivedere = DaRivedere(dati, revisione, prec), ValutazionePrecedente = prec?.Valutazioni.GetValueOrDefault(id)
         });
     }
 
@@ -280,6 +287,115 @@ public class MatriceRischiController : Controller
                 : $"Scheda «{nome}» tolta dalla matrice: non compare più nella bozza e nei prossimi riesami; resta nelle revisioni già approvate.";
         }
         catch (InvalidOperationException ex) { TempData["Errore"] = ex.Message; }
+        return RedirectToAction(nameof(Index), new { rev });
+    }
+
+    // ── Fase 3 (06/12/2026): valutazione complessiva proposta dall'AI, avviso «da rivedere» ──────────────────────────
+
+    /// <summary>Dati della revisione approvata precedente: P per scheda e aspetto, valutazioni per scheda.</summary>
+    private sealed record DatiPrecedenti(Dictionary<int, Dictionary<AspettoRischio, int>> Probabilita, Dictionary<int, string?> Valutazioni);
+
+    private async Task<DatiPrecedenti?> PrecedenteAsync(RevisioneMatriceRischi rev, CancellationToken ct)
+    {
+        var p = await _servizio.RevisionePrecedenteAsync(rev, ct);
+        if (p is null) return null;
+        var voci = await _servizio.VociAsync(p.IdRevisioneMatriceRischi, null, ct);
+        var val = await _servizio.ValutazioniAsync(p.IdRevisioneMatriceRischi, null, ct);
+        return new DatiPrecedenti(
+            voci.GroupBy(v => v.IdSchedaRischioMetodo).ToDictionary(g => g.Key, g => g.GroupBy(v => v.Aspetto).ToDictionary(x => x.Key, x => x.First().Probabilita)),
+            val.ToDictionary(v => v.IdSchedaRischioMetodo, v => v.ValutazioneComplessiva));
+    }
+
+    private static bool DaRivedere(SchedaCompleta s, RevisioneMatriceRischi rev, DatiPrecedenti? prec) =>
+        rev.Stato == StatoRevisioneMatrice.Bozza && prec is not null &&
+        ValutazioneMatriceAi.DaRivedere(s.Valutazione?.ValutazioneComplessiva, prec.Valutazioni.GetValueOrDefault(s.Scheda.IdSchedaRischioMetodo),
+            s.Voci.Select(v => (v.Aspetto, v.Probabilita, v.ProbabilitaProposta)),
+            prec.Probabilita.GetValueOrDefault(s.Scheda.IdSchedaRischioMetodo) ?? new Dictionary<AspettoRischio, int>());
+
+    private static string MessaggioAi(SchedaCompleta s, IEnumerable<RigaPerValutazione> righe, string? precedente) =>
+        ValutazioneMatriceAi.Messaggio(s.Scheda.Metodo, s.Scheda.Matrice, s.Scheda.Reparto, righe,
+            s.Valutazione?.Decisione, s.Valutazione?.NumeroAreaCompetenza, s.Valutazione?.NcClienti ?? 0, precedente);
+
+    /// <summary>
+    /// Proposta AI per una scheda, con i valori del form così come sono (anche non salvati). Restituisce solo il testo:
+    /// lo mette nel riquadro la pagina, e si salva con «Salva».
+    /// </summary>
+    [HttpPost("Qualita/MatriceRischi/Scheda/{id:int}/ProponiValutazione"), ValidateAntiForgeryToken]
+    [RichiedePermesso(Permessi.QualitaGestisci)]
+    public async Task<IActionResult> ProponiValutazione(int id, int rev, SalvataggioSchedaRischio dati, CancellationToken ct)
+    {
+        var revisione = await _servizio.RevisioneAsync(rev, ct);
+        if (revisione is null || revisione.Stato != StatoRevisioneMatrice.Bozza) return BadRequest(new { errore = "La revisione non è in bozza." });
+        var s = (await SchedeCompleteAsync(revisione, id, ct)).FirstOrDefault();
+        if (s is null) return NotFound(new { errore = "Scheda non trovata." });
+        var dalForm = dati.Voci.ToDictionary(v => v.Id);
+        var righe = s.Voci.Select(v => dalForm.TryGetValue(v.IdVoceMatriceRischi, out var f)
+            ? new RigaPerValutazione(v.Aspetto, f.Opportunita, f.Dettaglio, Math.Clamp(f.Probabilita, 0, 3), Math.Clamp(f.Gravita, 1, 3), f.Azioni)
+            : new RigaPerValutazione(v.Aspetto, v.Opportunita, v.Dettaglio, v.Probabilita, v.Gravita, v.Azioni)).ToList();
+        var conForm = new SchedaCompleta
+        {
+            Scheda = s.Scheda, Voci = s.Voci, Diciture = s.Diciture,
+            Valutazione = new ValutazioneSchedaRischio { Decisione = dati.Decisione, NumeroAreaCompetenza = dati.NumeroAreaCompetenza, NcClienti = dati.NcClienti }
+        };
+        var prec = await PrecedenteAsync(revisione, ct);
+        try
+        {
+            var r = await _ia.InterrogaConSistemaAsync(ValutazioneMatriceAi.Sistema,
+                MessaggioAi(conForm, righe, prec?.Valutazioni.GetValueOrDefault(id) ?? s.Valutazione?.ValutazioneComplessiva), 900, ct);
+            await Audit("matrice-rischi.proponi-valutazione", new { rev, id, r.TokenInput, r.TokenOutput }, ct);
+            return Json(new { testo = r.Testo.Trim() });
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return StatusCode(502, new { errore = "Proposta non riuscita: " + ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// Proposte AI per tutte le schede della bozza la cui valutazione è ancora quella copiata dalla revisione precedente
+    /// (o vuota): quelle già riscritte a mano non si toccano. 4 richieste alla volta; i testi vengono salvati nella bozza.
+    /// </summary>
+    [HttpPost("Qualita/MatriceRischi/ProponiTutte/{rev:int}"), ValidateAntiForgeryToken]
+    [RichiedePermesso(Permessi.QualitaGestisci)]
+    public async Task<IActionResult> ProponiTutte(int rev, CancellationToken ct)
+    {
+        var revisione = await _servizio.RevisioneAsync(rev, ct);
+        if (revisione is null || revisione.Stato != StatoRevisioneMatrice.Bozza)
+        {
+            TempData["Errore"] = "Le proposte si fanno solo su una revisione in bozza.";
+            return RedirectToAction(nameof(Index), new { rev });
+        }
+        static string N(string? x) => System.Text.RegularExpressions.Regex.Replace(x ?? "", @"\s+", " ").Trim();
+        var prec = await PrecedenteAsync(revisione, ct);
+        var schede = (await SchedeCompleteAsync(revisione, null, ct))
+            .Where(s => string.IsNullOrWhiteSpace(s.Valutazione?.ValutazioneComplessiva)
+                        || N(s.Valutazione?.ValutazioneComplessiva) == N(prec?.Valutazioni.GetValueOrDefault(s.Scheda.IdSchedaRischioMetodo)))
+            .ToList();
+        var limite = new SemaphoreSlim(4);
+        var risultati = await Task.WhenAll(schede.Select(async s =>
+        {
+            await limite.WaitAsync(ct);
+            try
+            {
+                var righe = s.Voci.Select(v => new RigaPerValutazione(v.Aspetto, v.Opportunita, v.Dettaglio, v.Probabilita, v.Gravita, v.Azioni));
+                var r = await _ia.InterrogaConSistemaAsync(ValutazioneMatriceAi.Sistema, MessaggioAi(s, righe, s.Valutazione?.ValutazioneComplessiva), 900, ct);
+                return (Scheda: s, Testo: (string?)r.Testo.Trim(), Errore: (string?)null, Token: r.TokenInput + r.TokenOutput);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                return (Scheda: s, Testo: (string?)null, Errore: (string?)ex.Message, Token: 0);
+            }
+            finally { limite.Release(); }
+        }));
+        foreach (var x in risultati.Where(x => !string.IsNullOrWhiteSpace(x.Testo)))
+            await _servizio.SalvaValutazioneAsync(rev, x.Scheda.Scheda.IdSchedaRischioMetodo, x.Testo!, Chi, ct);
+        var ok = risultati.Count(x => x.Testo is not null);
+        var ko = risultati.Where(x => x.Errore is not null).ToList();
+        await Audit("matrice-rischi.proponi-tutte", new { rev, Proposte = ok, Errori = ko.Count, Token = risultati.Sum(x => x.Token) }, ct);
+        var saltate = (await SchedeCompleteAsync(revisione, null, ct)).Count - schede.Count;
+        TempData["Messaggio"] = $"Valutazione complessiva proposta dall'AI per {ok} schede: rivedile una per una prima di approvare."
+            + (saltate > 0 ? $" {saltate} schede non toccate perché la valutazione era già stata riscritta." : "")
+            + (ko.Count > 0 ? $" Non riuscite: {string.Join(", ", ko.Select(x => x.Scheda.Scheda.Nome))} ({ko[0].Errore})." : "");
         return RedirectToAction(nameof(Index), new { rev });
     }
 

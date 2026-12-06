@@ -62,7 +62,7 @@
     </div>
 </div>
 
-<form method="post" asp-action="SalvaScheda" asp-route-id="@s.IdSchedaRischioMetodo">
+<form id="mr-form" method="post" asp-action="SalvaScheda" asp-route-id="@s.IdSchedaRischioMetodo">
     <input type="hidden" name="rev" value="@idRev" />
     <fieldset disabled="@(!mod)" style="border:0;padding:0;margin:0">
     <section class="riquadro">
@@ -215,9 +215,17 @@
 
     <section class="riquadro">
         <div class="barra-risultati"><h2>Valutazione complessiva</h2></div>
+        @if (Model.DaRivedere)
+        {
+            <p style="margin:0 0 .5rem;padding:.4rem .6rem;background:#FEF3C7;color:#92400E;border-radius:6px;font-size:.85rem"><strong>Da rivedere:</strong> il testo è ancora quello della revisione precedente, ma nel frattempo almeno una probabilità è cambiata.</p>
+        }
         @if (mod)
         {
-            <textarea name="dati.ValutazioneComplessiva" style="width:100%;min-height:7rem">@v?.ValutazioneComplessiva</textarea>
+            <textarea id="mr-valutazione" name="dati.ValutazioneComplessiva" style="width:100%;min-height:7rem">@v?.ValutazioneComplessiva</textarea>
+            <div style="display:flex;gap:.5rem;align-items:center;margin-top:.4rem">
+                <button type="button" id="mr-proponi" class="pulsante pulsante-tenue" data-url="@Url.Content($"~/Qualita/MatriceRischi/Scheda/{s.IdSchedaRischioMetodo}/ProponiValutazione")">Proponi con AI</button>
+                <span id="mr-proponi-stato" class="sottotesto">Usa i valori della pagina così come sono, anche non salvati; il testo proposto va rivisto e salvato.</span>
+            </div>
         }
         else
         {
@@ -243,4 +251,26 @@
         if (sel && b.dataset.p !== '') sel.value = b.dataset.p;
         b.closest('.mr-proposta').style.opacity = '.5';
     }));
+</script>
+<script>
+    // 06/12/2026: proposta AI della valutazione complessiva (non salva: mette il testo nel riquadro).
+    (() => {
+        const b = document.getElementById('mr-proponi');
+        if (!b) return;
+        const stato = document.getElementById('mr-proponi-stato');
+        b.addEventListener('click', async () => {
+            const area = document.getElementById('mr-valutazione');
+            if (area.value.trim() && !confirm('Sostituire il testo attuale con la proposta dell\'AI? (non viene salvato finché non premi Salva)')) return;
+            b.disabled = true; stato.textContent = 'Sto chiedendo la proposta…';
+            try {
+                const r = await fetch(b.dataset.url, { method: 'POST', body: new FormData(document.getElementById('mr-form')) });
+                const j = await r.json();
+                if (!r.ok) throw new Error(j.errore || r.statusText);
+                area.value = j.testo;
+                stato.textContent = 'Proposta inserita: rivedila e premi Salva.';
+            } catch (e) {
+                stato.textContent = 'Errore: ' + e.message;
+            } finally { b.disabled = false; }
+        });
+    })();
 </script>

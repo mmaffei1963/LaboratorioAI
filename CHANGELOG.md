@@ -1680,3 +1680,13 @@ Principio: nei documenti per il cliente nessun impegno non richiesto da legge, n
   (es. Riesame 2025) con l'avviso «tolta dalla matrice». «Rimetti nella matrice» la riattiva.
 - «Nuovo riesame» copia solo le schede attive.
 - File: Dati/Qualita/ServizioMatriceRischi.cs, Web/Controllers/MatriceRischiController.cs, Web/Views/MatriceRischi/Scheda.cshtml.
+
+## 06/12/2026 – Matrice dei rischi: fase 3, valutazione complessiva con AI
+- Nella scheda in bozza: «Proponi con AI» scrive una proposta di valutazione complessiva coerente con le righe (valori della pagina,
+  anche non salvati); cita le righe ALARP/inaccettabili con i loro esiti, non dice «sempre positivi» se ci sono esiti negativi;
+  la valutazione precedente serve solo da modello di stile. Il testo va rivisto e salvato.
+- Nell'elenco della bozza: «Proponi valutazioni con AI» per tutte le schede la cui valutazione è ancora quella copiata dalla
+  revisione precedente (quelle già riscritte non si toccano); i testi vengono salvati nella bozza, da rivedere prima di approvare.
+- Avviso «valutazione da rivedere» (elenco e scheda) quando il testo è ancora quello della revisione precedente ma almeno una P è cambiata.
+- File: Core/Qualita/MotoreMatriceRischi.cs, Dati/Qualita/ServizioMatriceRischi.cs, Web/Controllers/MatriceRischiController.cs,
+  Web/Views/MatriceRischi/Index.cshtml, Scheda.cshtml. Contiene anche le modifiche di matrice_togli_scheda e matrice_rischi_auto.

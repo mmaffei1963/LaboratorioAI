@@ -210,6 +210,29 @@ public class ServizioMatriceRischi
         return idRev;
     }
 
+    /// <summary>Ultima revisione approvata precedente a quella indicata (per confronti e modello di stile).</summary>
+    public Task<RevisioneMatriceRischi?> RevisionePrecedenteAsync(RevisioneMatriceRischi rev, CancellationToken ct = default) =>
+        _db.RevisioniMatriceRischi.AsNoTracking()
+            .Where(r => r.Stato == StatoRevisioneMatrice.Approvata && r.IdRevisioneMatriceRischi != rev.IdRevisioneMatriceRischi
+                        && (r.DataRiesame < rev.DataRiesame || (r.DataRiesame == rev.DataRiesame && r.IdRevisioneMatriceRischi < rev.IdRevisioneMatriceRischi)))
+            .OrderByDescending(r => r.DataRiesame).ThenByDescending(r => r.IdRevisioneMatriceRischi).FirstOrDefaultAsync(ct);
+
+    /// <summary>Scrive la valutazione complessiva di una scheda in una bozza (proposte AI in serie).</summary>
+    public async Task SalvaValutazioneAsync(int idRevisione, int idScheda, string testo, string? chi, CancellationToken ct = default)
+    {
+        await BozzaAsync(idRevisione, ct);
+        var val = await _db.ValutazioniSchedeRischio.FirstOrDefaultAsync(v => v.IdRevisioneMatriceRischi == idRevisione && v.IdSchedaRischioMetodo == idScheda, ct);
+        if (val is null)
+        {
+            val = new ValutazioneSchedaRischio { IdRevisioneMatriceRischi = idRevisione, IdSchedaRischioMetodo = idScheda };
+            _db.ValutazioniSchedeRischio.Add(val);
+        }
+        val.ValutazioneComplessiva = T(testo);
+        val.ModificataDa = T(chi, 255);
+        val.DataUltimaModifica = DateTime.UtcNow;
+        await _db.SaveChangesAsync(ct);
+    }
+
     /// <summary>Toglie o rimette una scheda nella matrice (metodo non più accreditato). Nessuna cancellazione: si disattiva.</summary>
     public async Task<string> ImpostaAttivaSchedaAsync(int idScheda, bool attiva, CancellationToken ct = default)
     {

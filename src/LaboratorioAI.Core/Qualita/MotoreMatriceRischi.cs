@@ -340,3 +340,70 @@ public static class CalcoliMatriceRischi
         return conNorma.Select(m => m.IdMetodo).ToList();
     }
 }
+
+// ── Fase 3 (06/12/2026): proposta AI della valutazione complessiva e avviso «da rivedere» ───────────────────────────
+
+/// <summary>Una riga della scheda come entra nella richiesta all'AI.</summary>
+public sealed record RigaPerValutazione(AspettoRischio Aspetto, bool Opportunita, string? Dettaglio, int Probabilita, int Gravita, string? Azioni);
+
+public static class ValutazioneMatriceAi
+{
+    /// <summary>Istruzioni di sistema (fisse: in cache per le richieste in serie).</summary>
+    public const string Sistema = """
+        Sei il responsabile qualità di MARE.A, laboratorio di prova accreditato ACCREDIA secondo ISO/IEC 17025:2018.
+        Scrivi la «Valutazione complessiva» di una scheda della matrice dei rischi legati ai metodi (Mod. Q03_A).
+        Regole:
+        - italiano, registro tecnico da documento di sistema qualità, un solo paragrafo di 3–7 frasi, niente titoli né elenchi;
+        - usa SOLO i dati forniti: non inventare numeri, date, circuiti, azioni o procedure;
+        - cita esplicitamente le righe con PxG da 3 a 4 (zona ALARP) e da 6 a 9 (zona inaccettabile), riportando gli esiti che le
+          motivano (es. z-score fuori, superamenti del limite di ripetibilità, esiti non soddisfacenti) e le azioni indicate nella riga;
+        - se circuiti interlaboratorio, prove in doppio o campioni contaminati riportano esiti non soddisfacenti o discutibili, NON
+          scrivere che i controlli sono sempre stati positivi o simili: descrivi la situazione reale;
+        - le righe trascurabili (PxG 1–2) si riassumono in una frase, senza elencarle tutte;
+        - chiudi con un giudizio coerente con il PxG massimo: 1–2 rischio sotto controllo, monitoraggio triennale; 3–4 rischio al
+          limite dell'accettabilità, monitoraggio annuale ed eventuali azioni di miglioramento; 6–9 rischio inaccettabile, azioni
+          correttive urgenti e monitoraggio trimestrale;
+        - la valutazione dell'anno precedente serve solo come modello di stile e lunghezza: i contenuti devono seguire i dati attuali.
+        Rispondi solo con il testo della valutazione.
+        """;
+
+    public static string Messaggio(string metodo, string? matrice, string? reparto, IEnumerable<RigaPerValutazione> righe,
+        string? decisioneAreaPt, int? areaPt, int ncClienti, string? valutazionePrecedente)
+    {
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine($"Metodo: {metodo}");
+        sb.AppendLine($"Matrice: {matrice} · Reparto: {reparto}");
+        sb.AppendLine();
+        sb.AppendLine("Righe della matrice (aspetto | tipo | dettaglio | P | G | PxG | livello | azioni):");
+        var max = 0;
+        foreach (var r in righe)
+        {
+            var pxg = MotoreMatriceRischi.PxG(r.Probabilita, r.Gravita);
+            max = Math.Max(max, pxg);
+            sb.AppendLine($"- {MotoreMatriceRischi.Nome(r.Aspetto)} | {(r.Opportunita ? "opportunità" : "rischio")} | {Pulisci(r.Dettaglio)} | " +
+                          $"{r.Probabilita} | {r.Gravita} | {pxg} | {MotoreMatriceRischi.NomeLivello(MotoreMatriceRischi.Livello(pxg))} | {Pulisci(r.Azioni)}");
+        }
+        sb.AppendLine($"PxG massimo: {max} ({MotoreMatriceRischi.NomeLivello(MotoreMatriceRischi.Livello(max))})");
+        sb.AppendLine($"NC da clienti nell'anno: {ncClienti}");
+        if (areaPt is not null || !string.IsNullOrWhiteSpace(decisioneAreaPt))
+            sb.AppendLine($"Area di competenza PT: {areaPt} – decisione: {Pulisci(decisioneAreaPt)}");
+        sb.AppendLine();
+        sb.AppendLine("Valutazione dell'anno precedente (solo modello di stile):");
+        sb.AppendLine(string.IsNullOrWhiteSpace(valutazionePrecedente) ? "(nessuna)" : valutazionePrecedente.Trim());
+        return sb.ToString();
+    }
+
+    private static string Pulisci(string? s) => string.IsNullOrWhiteSpace(s) ? "—" : System.Text.RegularExpressions.Regex.Replace(s, @"\s+", " ").Trim();
+
+    /// <summary>
+    /// Valutazione da rivedere: è ancora identica a quella della revisione precedente ma almeno una probabilità è cambiata
+    /// (o la proposta dai dati è diversa dalla P attuale).
+    /// </summary>
+    public static bool DaRivedere(string? valutazione, string? valutazionePrecedente,
+        IEnumerable<(AspettoRischio Aspetto, int Probabilita, int? Proposta)> attuali, IReadOnlyDictionary<AspettoRischio, int> precedenti)
+    {
+        static string N(string? s) => System.Text.RegularExpressions.Regex.Replace(s ?? "", @"\s+", " ").Trim();
+        if (N(valutazione) != N(valutazionePrecedente)) return false;
+        return attuali.Any(a => (precedenti.TryGetValue(a.Aspetto, out var p) && p != a.Probabilita) || (a.Proposta is int q && q != a.Probabilita));
+    }
+}

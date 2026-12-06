@@ -80,6 +80,9 @@ else
                         <input type="hidden" name="applica" value="false" />
                         <button type="submit" class="pulsante">Ricalcola</button>
                     </form>
+                    <form method="post" asp-action="ProponiTutte" asp-route-rev="@idRev">
+                        <button type="submit" class="pulsante pulsante-tenue" title="Propone con l'AI la valutazione complessiva delle schede il cui testo è ancora quello della revisione precedente" onclick="this.disabled=true;this.textContent='Proposte in corso… (qualche minuto)';this.form.submit();return false;">Proponi valutazioni con AI</button>
+                    </form>
                     <form method="post" asp-action="Approva" asp-route-rev="@idRev">
                         <button type="submit" class="pulsante" onclick="return confirm('Approvare la revisione? Dopo non si potrà più modificare.')">Approva</button>
                     </form>
@@ -127,7 +130,7 @@ else
                     @foreach (var x in Model.Righe)
                     {
                         <tr>
-                            <td><a href="@Url.Content($"~/Qualita/MatriceRischi/Scheda/{x.Scheda.IdSchedaRischioMetodo}?rev={idRev}")"><strong>@x.Scheda.Nome</strong></a></td>
+                            <td><a href="@Url.Content($"~/Qualita/MatriceRischi/Scheda/{x.Scheda.IdSchedaRischioMetodo}?rev={idRev}")"><strong>@x.Scheda.Nome</strong></a>@if (x.DaRivedere) { <br /><span title="La valutazione complessiva è ancora quella della revisione precedente ma le probabilità sono cambiate" style="background:#FEF3C7;color:#92400E;padding:0 6px;border-radius:4px;font-size:.75rem;font-weight:700">valutazione da rivedere</span> }</td>
                             <td>@x.Scheda.Metodo</td>
                             <td>@x.Scheda.Matrice</td>
                             <td>@x.Scheda.Reparto</td>
