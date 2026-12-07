@@ -29,19 +29,29 @@ public class DoppiController : Controller
     }
 
     /// <summary>Filtri comuni. Periodo predefinito: dal 1° gennaio di 4 anni fa a oggi.</summary>
-    public sealed record FiltriDoppi(TipoDoppio? Tipo, DateTime Dal, DateTime Al, int? Metodo, int? Operatore)
+    /// <remarks>07/12/2026: più metodi insieme (revisioni dello stesso metodo, dal fascicolo operatore): «metodo=1,2» o «metodo=1&amp;metodo=2».</remarks>
+    public sealed record FiltriDoppi(TipoDoppio? Tipo, DateTime Dal, DateTime Al, IReadOnlyList<int> Metodi, int? Operatore)
     {
+        /// <summary>Il metodo scelto quando è uno solo.</summary>
+        public int? Metodo => Metodi.Count == 1 ? Metodi[0] : null;
+        public bool HaMetodo(int idMetodo) => Metodi.Count == 0 || Metodi.Contains(idMetodo);
+
         public string Descrizione => $"dal {Dal:dd/MM/yyyy} al {Al:dd/MM/yyyy}" + (Tipo == TipoDoppio.Micro || Tipo is null ? " · micro: colonie > 14 e < max colonie del metodo" : "");
     }
 
-    private static FiltriDoppi Filtri(string? tipo, DateTime? dal, DateTime? al, int? metodo, int? operatore, bool tipoObbligatorio)
+    /// <summary>Legge «metodo» anche ripetuto o con più valori separati da virgola.</summary>
+    public static IReadOnlyList<int> Metodi(IEnumerable<string?>? metodo) => (metodo ?? Array.Empty<string?>())
+        .SelectMany(x => (x ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        .Select(x => int.TryParse(x, out var n) ? n : 0).Where(n => n > 0).Distinct().ToList();
+
+    private static FiltriDoppi Filtri(string? tipo, DateTime? dal, DateTime? al, IEnumerable<string?>? metodo, int? operatore, bool tipoObbligatorio)
     {
         TipoDoppio? t = tipo switch { "chimici" => TipoDoppio.Chimici, "mpn" => TipoDoppio.Mpn, "micro" => TipoDoppio.Micro, "diluizioni" => TipoDoppio.Diluizioni, _ => null };
         if (tipoObbligatorio) t ??= TipoDoppio.Micro;
         var a = al?.Date ?? DateTime.Today;
         var d = dal?.Date ?? new DateTime(DateTime.Today.Year - 4, 1, 1);
         if (d > a) (d, a) = (a, d);
-        return new FiltriDoppi(t, d, a, metodo, operatore);
+        return new FiltriDoppi(t, d, a, Metodi(metodo), operatore);
     }
 
     public static string Codice(TipoDoppio t) => t switch { TipoDoppio.Chimici => "chimici", TipoDoppio.Mpn => "mpn", TipoDoppio.Diluizioni => "diluizioni", _ => "micro" };
@@ -66,22 +76,22 @@ public class DoppiController : Controller
     // ── Elenco per metodo (i tre report) ──────────────────────────────────────────────────
 
     [HttpGet("Qualita/Doppi")]
-    public async Task<IActionResult> Index(string? tipo, DateTime? dal, DateTime? al, int? metodo, int? operatore, string? esito, CancellationToken ct)
+    public async Task<IActionResult> Index(string? tipo, DateTime? dal, DateTime? al, string[]? metodo, int? operatore, string? esito, CancellationToken ct)
     {
         var f = Filtri(tipo, dal, al, metodo, operatore, true);
         ViewData["Titolo"] = "Prove in doppio · " + Nome(f.Tipo!.Value);
         var tutte = await LeggiAsync(f.Tipo!.Value, f, ct);
-        var filtrate = tutte.Where(p => (f.Metodo is null || p.IdMetodo == f.Metodo) && (f.Operatore is null || p.IdOperatore == f.Operatore)
+        var filtrate = tutte.Where(p => f.HaMetodo(p.IdMetodo) && (f.Operatore is null || p.IdOperatore == f.Operatore)
             && FiltroEsito(p, esito)).ToList();
         return View(new ModelloDoppi(f, tutte, filtrate) { Esito = EsitoValido(esito) });
     }
 
     [HttpGet("Qualita/Doppi/Excel")]
-    public async Task<IActionResult> IndexExcel(string? tipo, DateTime? dal, DateTime? al, int? metodo, int? operatore, string? esito, CancellationToken ct)
+    public async Task<IActionResult> IndexExcel(string? tipo, DateTime? dal, DateTime? al, string[]? metodo, int? operatore, string? esito, CancellationToken ct)
     {
         var f = Filtri(tipo, dal, al, metodo, operatore, true);
         var t = f.Tipo!.Value;
-        var righe = (await LeggiAsync(t, f, ct)).Where(p => (f.Metodo is null || p.IdMetodo == f.Metodo) && (f.Operatore is null || p.IdOperatore == f.Operatore)
+        var righe = (await LeggiAsync(t, f, ct)).Where(p => f.HaMetodo(p.IdMetodo) && (f.Operatore is null || p.IdOperatore == f.Operatore)
             && FiltroEsito(p, esito)).ToList();
         string[] intest = t switch
         {
@@ -208,7 +218,7 @@ public class DoppiController : Controller
         ws.PageSetup.PageOrientation = XLPageOrientation.Landscape;
         ws.PageSetup.FitToPages(1, 0);
         await _audit.RegistraAsync(AreaFunzionale.Qualita, azione, EsitoOperazione.Successo, "ProveInDoppio", null,
-            new { Tipo = f.Tipo?.ToString(), f.Dal, f.Al, f.Metodo, f.Operatore, Righe = righe.Count }, ct);
+            new { Tipo = f.Tipo?.ToString(), f.Dal, f.Al, Metodi = string.Join(",", f.Metodi), f.Operatore, Righe = righe.Count }, ct);
         using var ms = new MemoryStream();
         wb.SaveAs(ms);
         return File(ms.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

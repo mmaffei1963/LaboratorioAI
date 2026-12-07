@@ -274,6 +274,7 @@ builder.Services.AddScoped<IRepositoryScadenziario, RepositoryScadenziario>();
 builder.Services.AddScoped<IRepositoryQualitaStrumenti, RepositoryQualitaStrumenti>();
 builder.Services.AddScoped<IRepositoryPt, RepositoryPt>();
 builder.Services.AddScoped<IRepositoryDoppi, RepositoryDoppi>();
+builder.Services.AddScoped<IRepositoryProveOperatore, RepositoryProveOperatore>(); // 07/12/2026 fascicolo operatore
 builder.Services.AddScoped<LaboratorioAI.Dati.Import.IImportatoreTermometriEsterni, LaboratorioAI.Dati.Import.ImportatoreTermometriEsterni>();
 builder.Services.AddSingleton<IGeneratoreEtichetteTermometri, GeneratoreEtichetteTermometri>();
 

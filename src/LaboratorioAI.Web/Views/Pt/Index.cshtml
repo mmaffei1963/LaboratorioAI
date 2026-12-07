@@ -45,7 +45,12 @@
                 @foreach (var g in perOperatore)
                 {
                     <tbody>
-                        <tr><td colspan="14" style="background:#FFF59D;font-weight:700">@g.Key</td></tr>
+                        <tr><td colspan="14" style="background:#FFF59D;font-weight:700">@if (g.First().IdOperatore is int idOp)
+                        {
+                            @* 07/12/2026: link al fascicolo dell'operatore dal 1° gennaio dell'anno scelto a oggi. *@
+                            <a href="@Url.Content("~/Qualita/FascicoloOperatore?" + $"operatore={idOp}&dal={Model.Filtri.Dal:yyyy-MM-dd}&al={DateTime.Today:yyyy-MM-dd}&tipo={Model.Filtri.TipoValido}")" title="Apri il fascicolo dell'operatore">@g.Key</a>
+                        }
+                        else { @g.Key }</td></tr>
                         @foreach (var r in g)
                         {
                             <tr>

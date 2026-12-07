@@ -76,6 +76,11 @@
         <label>Metodo
             <select name="metodo" style="max-width:26rem">
                 <option value="">tutti</option>
+                @if (f.Metodi.Count > 1)
+                {
+                    @* 07/12/2026: dal fascicolo operatore arrivano le revisioni dello stesso metodo insieme. *@
+                    <option value="@string.Join(",", f.Metodi)" selected>@($"{f.Metodi.Count} revisioni dello stesso metodo")</option>
+                }
                 @foreach (var m in Model.Metodi) { <option value="@m.Id" selected="@(f.Metodo == m.Id)">@m.Nome</option> }
             </select>
         </label>

@@ -1690,3 +1690,23 @@ Principio: nei documenti per il cliente nessun impegno non richiesto da legge, n
 - Avviso «valutazione da rivedere» (elenco e scheda) quando il testo è ancora quello della revisione precedente ma almeno una P è cambiata.
 - File: Core/Qualita/MotoreMatriceRischi.cs, Dati/Qualita/ServizioMatriceRischi.cs, Web/Controllers/MatriceRischiController.cs,
   Web/Views/MatriceRischi/Index.cshtml, Scheda.cshtml. Contiene anche le modifiche di matrice_togli_scheda e matrice_rischi_auto.
+
+## 07/12/2026 – Qualità: fascicolo operatore
+- Nuova voce «Fascicolo operatore» in Qualità, dopo «Prove in doppio» (permesso qualita.consulta). Scelti l'operatore e il periodo
+  (predefinito ultimi 12 mesi), mostra in una pagina sola PT esterni e interni, prove in doppio (micro, chimici, MPN) e χ² delle
+  diluizioni, solo sui metodi accreditati con procedura attiva, con le revisioni dello stesso metodo unite (parametro + riferimento).
+  Filtri: operatore in servizio, dal/al, PT tutti/esterni/interni, metodo.
+- Riepilogo per sezione con classe A/B/C (regole dei PT, calcolata sul periodo senza recupero; a parte i PT OK dopo l'ultimo
+  insoddisfacente). Tabella per metodo con le prove eseguite dall'operatore (da ArcLab): righe rosse se c'è un NC, gialle se ha
+  lavorato sul metodo senza nessun controllo nel periodo. PT interni senza z-score: trovato diverso da atteso = insoddisfacente.
+- I numeri di dubbi/attenzione e di insoddisfacenti/fuori sono cliccabili: per doppi e χ² aprono Prove in doppio già filtrata,
+  per i PT il dettaglio del metodo nella pagina. Stampa/PDF A4 orizzontale con «Note / esito della valutazione» e firma del
+  Responsabile di laboratorio; Excel con 4 fogli (registrato in audit).
+- Prove in doppio: il filtro metodo accetta più metodi insieme (`metodo=1,2`), così dal fascicolo si vedono tutte le revisioni.
+- Link al fascicolo dal nome dell'operatore nel riepilogo PT e nella sintesi Prove in doppio.
+- Nessuna migrazione. ArcLab solo in lettura (nuova query delle prove eseguite per operatore).
+- File: Core/Qualita/MotoreFascicoloOperatore.cs, Core/Repository/IRepositoryProveOperatore.cs,
+  Dati/ArcLab/Repository/RepositoryProveOperatore.cs, Web/Controllers/FascicoloOperatoreController.cs,
+  Web/Views/FascicoloOperatore/Index.cshtml, Web/Controllers/DoppiController.cs, Web/Views/Doppi/Index.cshtml, Sintesi.cshtml,
+  Web/Views/Pt/Index.cshtml, Web/Navigazione/MenuApplicazione.cs, Program.cs (1 riga DI),
+  tests/LaboratorioAI.Core.Tests/MotoreFascicoloOperatoreTest.cs, docs/definizioni/definizione-qualita-fascicolo-operatore.md.

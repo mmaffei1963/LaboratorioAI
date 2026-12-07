@@ -1,0 +1,240 @@
+@using LaboratorioAI.Core.Qualita
+@using LaboratorioAI.Web.Controllers
+@model ModelloFascicoloOperatore
+@{
+    var f = Model.Filtri;
+    var fa = Model.Fascicolo;
+    string Cl(ContiFascicolo c) => c.Totale == 0 ? "fo-nd" : c.Classe switch { "A" => "fo-A", "B" => "fo-B", "C" => "fo-C", _ => "fo-nd" };
+    string ClasseTesto(ContiFascicolo c) => c.Totale == 0 ? "—" : c.Classe;
+    // 07/12/2026: dai numeri di NC al dettaglio delle prove in doppio (revisioni dello stesso metodo insieme).
+    string Doppi(TipoDoppio t, IEnumerable<int> ids, string esito) => Url.Content("~/Qualita/Doppi") +
+        $"?tipo={DoppiController.Codice(t)}&dal={f.Dal:yyyy-MM-dd}&al={f.Al:yyyy-MM-dd}&metodo={string.Join(",", ids)}&operatore={f.Operatore}&esito={esito}";
+    var righePt = fa?.Righe.Select((r, i) => (Riga: r, Indice: i)).Where(x => x.Riga.Pt.Totale > 0).ToList();
+}
+@* Fascicolo operatore (07/12/2026, docs/definizioni/definizione-qualita-fascicolo-operatore.md). *@
+<style>
+    .fo-filtri { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: .5rem; align-items: end; }
+    .fo-stato { display: inline-block; min-width: 1.8rem; text-align: center; padding: 1px 7px; border-radius: 4px; font-weight: 700; font-size: .8rem; }
+    .fo-A { background: #22A447; color: #fff; }
+    .fo-B { background: #FFE600; color: #111; }
+    .fo-C { background: #E02424; color: #fff; }
+    .fo-nd { background: #E5E7EB; color: #374151; }
+    .fo-riep { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .6rem; margin: .8rem 0; }
+    .fo-card { border: 1px solid #D1D5DB; border-radius: 8px; padding: .5rem .7rem; }
+    .fo-card h3 { margin: 0 0 .3rem; font-size: .95rem; }
+    .fo-card dl { display: grid; grid-template-columns: 1fr auto; margin: 0; font-size: .85rem; row-gap: 1px; }
+    .fo-card dd { margin: 0; text-align: right; font-weight: 600; }
+    .fo-nc { background: #FDE2E2; }
+    .fo-vuoto { background: #FFF7CC; }
+    .fo-a-att { color: #92400E; font-weight: 700; }
+    .fo-a-fuori { color: #B91C1C; font-weight: 700; }
+    .tabella th.fo-gruppo { text-align: center; border-bottom: 2px solid #0F766E; }
+    .fo-firma { display: grid; grid-template-columns: 2fr 1fr; gap: 1rem; margin-top: 1.2rem; break-inside: avoid; }
+    .fo-firma div { border: 1px solid #6B7280; border-radius: 4px; padding: .4rem .6rem; min-height: 6rem; }
+    .fo-solostampa { display: none; }
+    @@media print {
+        .fo-nostampa { display: none !important; }
+        .fo-solostampa { display: block; }
+        .fo-firma.fo-solostampa { display: grid; }
+        .tabella-scorrevole { overflow: visible !important; max-height: none !important; }
+        details { display: block; }
+        details > summary { list-style: none; }
+        .fo-stato, .fo-nc, .fo-vuoto { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        @@page { size: A4 landscape; margin: 10mm; @@bottom-right { content: "Pagina " counter(page) " di " counter(pages); font-size: 8pt; } }
+    }
+</style>
+
+<div class="barra-strumenti">
+    <div>
+        <h1>Fascicolo operatore@(fa is not null ? " – " + Model.NomeOperatore : "")</h1>
+        <p class="sottotitolo">Controllo qualità dell'operatore sui metodi accreditati: proficiency test, prove in doppio e congruità delle diluizioni (ISO/IEC 17025 §6.2) · @f.Descrizione</p>
+    </div>
+</div>
+
+<div class="fo-solostampa" style="margin-bottom:.5rem;font-size:.9rem">
+    <strong>MARE.A srl – Laboratorio</strong> · Fascicolo operatore: <strong>@Model.NomeOperatore</strong> ·
+    periodo dal @f.Dal.ToString("dd/MM/yyyy") al @f.Al.ToString("dd/MM/yyyy") · @f.DescrizioneTipo · estratto il @DateTime.Today.ToString("dd/MM/yyyy") da ArcLab
+</div>
+
+<section class="riquadro">
+    <form method="get" action="@Url.Content("~/Qualita/FascicoloOperatore")" class="fo-filtri fo-nostampa">
+        <label>Operatore
+            <select name="operatore" required>
+                <option value="">— scegli —</option>
+                @foreach (var o in Model.Operatori) { <option value="@o.Id" selected="@(f.Operatore == o.Id)">@o.Nome</option> }
+            </select>
+        </label>
+        <label>Dal<input type="date" name="dal" value="@f.Dal.ToString("yyyy-MM-dd")" /></label>
+        <label>Al<input type="date" name="al" value="@f.Al.ToString("yyyy-MM-dd")" /></label>
+        <label>PT
+            <select name="tipo">
+                <option value="tutti" selected="@(f.Tipo == "tutti")">tutti</option>
+                <option value="esterni" selected="@(f.Tipo == "esterni")">solo esterni</option>
+                <option value="interni" selected="@(f.Tipo == "interni")">solo interni</option>
+            </select>
+        </label>
+        <label>Metodo
+            <select name="metodo" style="max-width:26rem">
+                <option value="">tutti i metodi accreditati</option>
+                @foreach (var m in Model.Metodi) { <option value="@m.Chiave" selected="@(f.Metodo == m.Chiave)">@m.Nome</option> }
+            </select>
+        </label>
+        <div style="display:flex;gap:.4rem;flex-wrap:wrap">
+            <button type="submit" class="pulsante">Mostra</button>
+            @if (fa is not null)
+            {
+                <button type="button" class="pulsante pulsante-tenue" onclick="window.print()">Stampa / PDF</button>
+                <button type="submit" class="pulsante pulsante-tenue" formaction="@Url.Content("~/Qualita/FascicoloOperatore/Excel")">Excel</button>
+            }
+        </div>
+    </form>
+
+    @if (fa is null)
+    {
+        <p class="sottotesto" style="margin-top:1rem">Scegli un operatore e premi «Mostra». L'elenco contiene gli operatori in servizio che nel periodo hanno eseguito prove o PT.</p>
+    }
+    else
+    {
+        <h2 style="margin-top:1rem">Riepilogo</h2>
+        <div class="fo-riep">
+            @{
+                var sezioni = new List<(string Nome, ContiFascicolo C, string Ok, string Att, string Fuori)>();
+                if (f.Esterni != false) sezioni.Add(("PT esterni", fa.PtEsterni, "OK (|z| ≤ 2)", "Dubbi (2 < |z| < 3)", "Insoddisfacenti (|z| ≥ 3)"));
+                if (f.Esterni != true) sezioni.Add(("PT interni", fa.PtInterni, "OK", "Dubbi", "Insoddisfacenti"));
+                if (f.Esterni is null) sezioni.Add(("PT totale", fa.Pt, "OK", "Dubbi", "Insoddisfacenti"));
+                sezioni.Add(("Prove in doppio", fa.Doppi, "Entro limite", "Attenzione (chimici)", "Fuori limite r / χ²"));
+                sezioni.Add(("χ² diluizioni", fa.Diluizioni, "Entro 3,842", "—", "Oltre 3,842"));
+            }
+            @foreach (var s in sezioni)
+            {
+                <div class="fo-card">
+                    <h3>@s.Nome <span class="fo-stato @Cl(s.C)" style="float:right">@ClasseTesto(s.C)</span></h3>
+                    <dl>
+                        <dt>Prove</dt><dd>@s.C.Totale</dd>
+                        <dt>@s.Ok</dt><dd>@s.C.Ok</dd>
+                        <dt>@s.Att</dt><dd class="@(s.C.Attenzione > 0 ? "fo-a-att" : "")">@s.C.Attenzione</dd>
+                        <dt>@s.Fuori</dt><dd class="@(s.C.Fuori > 0 ? "fo-a-fuori" : "")">@s.C.Fuori</dd>
+                        @if (s.C.NonValutabili > 0) { <dt>Senza limite / non valutabili</dt><dd>@s.C.NonValutabili</dd> }
+                    </dl>
+                </div>
+            }
+        </div>
+        <p class="sottotesto">Classe sulle prove del periodo, senza recupero: <strong>C</strong> se fuori/insoddisfacenti ≥ 5% o OK &lt; 85%, <strong>B</strong> se OK &lt; 95%, altrimenti <strong>A</strong>; dubbi e «attenzione» pesano come WARN.
+            PT interni senza z-score: trovato diverso da atteso = insoddisfacente. Righe <span class="fo-nc" style="padding:0 4px">rosse</span>: almeno un esito fuori/insoddisfacente;
+            <span class="fo-vuoto" style="padding:0 4px">gialle</span>: prove eseguite sul metodo ma nessun controllo nel periodo.</p>
+
+        <h2 style="margin-top:1rem">Per metodo</h2>
+        @if (fa.Righe.Count == 0)
+        {
+            <p class="sottotesto">Nel periodo l'operatore non ha prove, PT o prove in doppio su metodi accreditati.</p>
+        }
+        else
+        {
+            <div class="tabella-scorrevole">
+                <table class="tabella">
+                    <thead>
+                        <tr>
+                            <th rowspan="2">Parametro / metodo</th><th rowspan="2" class="numerico" title="Prove eseguite dall'operatore sul metodo nel periodo (operatore di fine prova)">Prove eseguite</th>
+                            <th colspan="6" class="fo-gruppo">Proficiency test</th><th colspan="5" class="fo-gruppo">Prove in doppio</th><th colspan="3" class="fo-gruppo">χ² diluizioni</th>
+                        </tr>
+                        <tr>
+                            <th class="numerico">PT</th><th class="numerico">Est. / int.</th><th class="numerico">Dubbi</th><th class="numerico">Insodd.</th><th class="numerico" title="PT OK dopo l'ultimo insoddisfacente (informazione: la classe non si recupera)">OK dopo</th><th>Classe</th>
+                            <th>Tipo</th><th class="numerico">Prove</th><th class="numerico">Attenz.</th><th class="numerico">Fuori</th><th>Classe</th>
+                            <th class="numerico">Prove</th><th class="numerico">Oltre</th><th>Classe</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (var i = 0; i < fa.Righe.Count; i++)
+                        {
+                            var r = fa.Righe[i];
+                            <tr class="@(r.HaNc ? "fo-nc" : r.SenzaControlli ? "fo-vuoto" : "")">
+                                <td><strong>@r.Parametro</strong><br /><span class="sottotesto">@r.Metodo</span>
+                                    @if (r.SenzaControlli) { <br /><span class="sottotesto" style="color:#92400E">nessun controllo nel periodo</span> }</td>
+                                <td class="numerico">@(r.ProveEseguite > 0 ? r.ProveEseguite.ToString() : "")</td>
+                                <td class="numerico">@(r.Pt.Totale > 0 ? r.Pt.Totale.ToString() : "")</td>
+                                <td class="numerico">@(r.Pt.Totale > 0 ? $"{r.PtEsterni.Totale} / {r.PtInterni.Totale}" : "")</td>
+                                <td class="numerico">@if (r.Pt.Attenzione > 0) { <a href="#pt-@i" class="fo-a-att fo-apri" title="Vedi i PT dubbi">@r.Pt.Attenzione</a> }</td>
+                                <td class="numerico">@if (r.Pt.Fuori > 0) { <a href="#pt-@i" class="fo-a-fuori fo-apri" title="Vedi i PT insoddisfacenti">@r.Pt.Fuori</a> }</td>
+                                <td class="numerico">@(r.OkDopoUltimoFail > 0 ? r.OkDopoUltimoFail.ToString() : "")</td>
+                                <td>@if (r.Pt.Totale > 0) { <span class="fo-stato @Cl(r.Pt)">@ClasseTesto(r.Pt)</span> }</td>
+                                <td>@string.Join(", ", r.DoppiPerTipo.Select(d => DoppiController.NomeBreve(d.Tipo)))</td>
+                                <td class="numerico">@(r.Doppi.Totale > 0 ? r.Doppi.Totale.ToString() : "")@if (r.Doppi.NonValutabili > 0) { <span class="sottotesto" title="Senza limite (precisione) nel metodo o non calcolabili"> (@r.Doppi.NonValutabili s.l.)</span> }</td>
+                                <td class="numerico">
+                                    @foreach (var d in r.DoppiPerTipo.Where(d => d.Conti.Attenzione > 0))
+                                    {
+                                        <a href="@Doppi(d.Tipo, d.IdMetodi, "attenzione")" class="fo-a-att" title="Vedi le prove oltre il limite di attenzione">@d.Conti.Attenzione</a>
+                                    }
+                                </td>
+                                <td class="numerico">
+                                    @foreach (var d in r.DoppiPerTipo.Where(d => d.Conti.Fuori > 0))
+                                    {
+                                        <a href="@Doppi(d.Tipo, d.IdMetodi, "fuori")" class="fo-a-fuori" title="Vedi le prove fuori limite (@DoppiController.NomeBreve(d.Tipo))">@d.Conti.Fuori</a>
+                                    }
+                                </td>
+                                <td>@if (r.Doppi.Totale > 0) { <span class="fo-stato @Cl(r.Doppi)">@ClasseTesto(r.Doppi)</span> }</td>
+                                <td class="numerico">@(r.Diluizioni.Totale > 0 ? r.Diluizioni.Totale.ToString() : "")</td>
+                                <td class="numerico">@if (r.Diluizioni.Fuori > 0) { <a href="@Doppi(TipoDoppio.Diluizioni, r.IdMetodiDiluizioni, "fuori")" class="fo-a-fuori" title="Vedi le prove con χ² oltre 3,842">@r.Diluizioni.Fuori</a> }</td>
+                                <td>@if (r.Diluizioni.Totale > 0) { <span class="fo-stato @Cl(r.Diluizioni)">@ClasseTesto(r.Diluizioni)</span> }</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+
+        @if (righePt is { Count: > 0 })
+        {
+            <h2 style="margin-top:1rem">Dettaglio dei proficiency test</h2>
+            <p class="sottotesto fo-nostampa">Apri un metodo per vedere i suoi PT; i numeri di dubbi e insoddisfacenti nella tabella portano qui.</p>
+            @foreach (var (r, i) in righePt)
+            {
+                var prove = fa.ProvePt.Where(p => MotorePt.ChiaveMetodo(p.NomeParametro, p.RifBiblio) == r.Chiave).ToList();
+                <details id="pt-@i" open="@(r.Pt.Fuori + r.Pt.Attenzione > 0)" style="margin:.3rem 0;break-inside:avoid">
+                    <summary style="cursor:pointer"><strong>@r.Parametro</strong> · @r.Metodo · @($"{prove.Count} PT")@(r.Pt.Fuori > 0 ? $", {r.Pt.Fuori} insoddisfacenti" : "")@(r.Pt.Attenzione > 0 ? $", {r.Pt.Attenzione} dubbi" : "")</summary>
+                    <table class="tabella" style="margin-top:.3rem">
+                        <thead><tr><th>Data</th><th>Est. / int.</th><th>Circuito</th><th>Campione</th><th>Matrice</th><th class="numerico">Trovato</th><th class="numerico">Atteso</th><th class="numerico">z</th><th>Esito</th><th>Commenti / azioni</th></tr></thead>
+                        <tbody>
+                            @foreach (var p in prove)
+                            {
+                                var e = MotoreFascicoloOperatore.EsitoDiPt(p);
+                                <tr style="@(e == EsitoControllo.Fuori ? "background:#FDE2E2" : e == EsitoControllo.Attenzione ? "background:#FFF7CC" : "")">
+                                    <td style="white-space:nowrap">@p.Data?.ToString("dd/MM/yy")</td>
+                                    <td>@(p.Esterno ? "esterno" : "interno")</td>
+                                    <td>@p.Circuito</td>
+                                    <td>@p.NumeroCampione</td>
+                                    <td>@p.Matrice</td>
+                                    <td class="numerico">@p.Trovato</td>
+                                    <td class="numerico">@p.Atteso</td>
+                                    <td class="numerico">@p.Z?.ToString("0.##")</td>
+                                    <td>@FascicoloOperatoreController.EtichettaPt(e)</td>
+                                    <td class="sottotesto">@p.Commenti@(string.IsNullOrWhiteSpace(p.AzioniIntraprese) ? "" : " · Azioni: " + p.AzioniIntraprese)@(string.IsNullOrWhiteSpace(p.EsitoAzioni) ? "" : " · Esito: " + p.EsitoAzioni)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </details>
+            }
+        }
+
+        <p class="fo-nostampa sottotesto" style="margin-top:.8rem">
+            Altre pagine con gli stessi filtri:
+            <a href="@Url.Content("~/Qualita/Doppi/Sintesi?" + $"dal={f.Dal:yyyy-MM-dd}&al={f.Al:yyyy-MM-dd}&operatore={f.Operatore}")">sintesi prove in doppio</a> ·
+            <a href="@Url.Content("~/Qualita/Pt/Risultati?" + $"anno={f.Dal.Year}&tipo={(f.Tipo == "tutti" ? "tutti" : f.Tipo)}&operatore={f.Operatore}")">risultati PT dell'operatore (dal @f.Dal.Year)</a>
+        </p>
+
+        <div class="fo-firma fo-solostampa">
+            <div><strong>Note / esito della valutazione</strong></div>
+            <div><strong>Il Responsabile di laboratorio</strong><br /><br />Data ____________________<br /><br />Firma ____________________</div>
+        </div>
+    }
+</section>
+
+<script>
+    // 07/12/2026: il clic su un numero di PT apre il metodo nel dettaglio.
+    document.querySelectorAll('a.fo-apri').forEach(a => a.addEventListener('click', () => {
+        const d = document.querySelector(a.getAttribute('href'));
+        if (d) d.open = true;
+    }));
+    // In stampa si vedono tutti i PT.
+    window.addEventListener('beforeprint', () => document.querySelectorAll('details').forEach(d => d.open = true));
+</script>

@@ -86,7 +86,12 @@
                     var tot = g.Sum(r => r.Totale);
                     var fuori = g.Sum(r => r.Conti.Fail);
                     <tbody>
-                        <tr class="dp-op"><td colspan="11" style="background:#FFF59D;font-weight:700">@g.Key — @($"{tot} prove in doppio su {g.Count()} metodi")@(fuori > 0 ? $", {fuori} fuori limite" : "")</td></tr>
+                        <tr class="dp-op"><td colspan="11" style="background:#FFF59D;font-weight:700">@if (g.First().IdOperatore is int idOp)
+                        {
+                            @* 07/12/2026: link al fascicolo dell'operatore con lo stesso periodo. *@
+                            <a href="@Url.Content("~/Qualita/FascicoloOperatore?" + $"operatore={idOp}&dal={f.Dal:yyyy-MM-dd}&al={f.Al:yyyy-MM-dd}")" title="Apri il fascicolo dell'operatore">@g.Key</a>
+                        }
+                        else { @g.Key } — @($"{tot} prove in doppio su {g.Count()} metodi")@(fuori > 0 ? $", {fuori} fuori limite" : "")</td></tr>
                         @foreach (var r in g)
                         {
                             <tr>
