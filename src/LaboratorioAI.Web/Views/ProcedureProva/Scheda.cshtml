@@ -1,0 +1,181 @@
+@using LaboratorioAI.Core.Qualita
+@using LaboratorioAI.Web.Controllers
+@using LaboratorioAI.Web.Servizi
+@model ModelloSchedaPp
+@{
+    // 07/12/2026: scheda della PP (definizione-qualita-procedure-prova.md, «Pagine» punto 2).
+    var p = Model.Procedura;
+    var r = Model.Revisione;
+    var baseImg = Url.Content($"~/Qualita/ProcedureProva/Immagine/{r.IdRevisioneProceduraProva}/");
+    string HtmlSez(SezionePp s) => MotoreProcedureProva.Evidenzia(MotoreProcedureProva.EvidenziaRimandi(s.Html), Model.Evidenzia)
+        .Replace("src=\"pp-img:", "src=\"" + baseImg);
+    string Tipo(TipoSezionePp t) => t switch
+    {
+        TipoSezionePp.Rimando => "rimando", TipoSezionePp.Riferimento => "materiale di riferimento", TipoSezionePp.PuntoNorma => "punto della norma",
+        TipoSezionePp.Bibliografia => "bibliografia", TipoSezionePp.VerificaPrestazionale => "verifica prestazionale",
+        TipoSezionePp.Incertezza => "incertezza", TipoSezionePp.Campionamento => "campionamento", _ => ""
+    };
+    var statoPerOrdine = Model.Confronto?.Where(c => c.OrdineNuova is not null).ToDictionary(c => c.OrdineNuova!.Value, c => c.Stato)
+                         ?? new Dictionary<int, StatoConfrontoPp>();
+    string Url0(int? rev = null, bool confronta = false) =>
+        Url.Content("~" + LinkProcedureProva.Percorso(p.Codice)) + $"?rev={rev ?? r.NumeroRevisione}" + (confronta ? "&confronta=true" : "");
+}
+<partial name="_Stile" />
+<style>
+    .pp-scheda { display: grid; grid-template-columns: 17rem 1fr; gap: 1rem; align-items: start; }
+    .pp-indice { position: sticky; top: .5rem; max-height: calc(100vh - 1rem); overflow: auto; font-size: .82rem; }
+    .pp-indice a { display: block; padding: 1px 0; text-decoration: none; }
+    .pp-indice a.pp-na { color: #9CA3AF; }
+    .pp-sez { border-top: 1px solid #E5E7EB; padding-top: .5rem; margin-top: .6rem; scroll-margin-top: .5rem; }
+    .pp-sez h3 { margin: 0 0 .3rem; font-size: 1rem; }
+    .pp-sez.pp-na .pp-testo { color: #9CA3AF; }
+    .pp-camb { background: #FEF3C7; color: #92400E; }
+    .pp-agg { background: #DCFCE7; color: #166534; }
+    body.pp-soloapplicati .pp-na { display: none; }
+    @@media (max-width: 900px) { .pp-scheda { grid-template-columns: 1fr; } .pp-indice { position: static; max-height: none; } }
+    @@media print {
+        .pp-nostampa, .pp-indice { display: none !important; }
+        .pp-scheda { display: block; }
+        mark { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        @@page { size: A4; margin: 12mm; }
+    }
+</style>
+
+<div class="barra-strumenti">
+    <div>
+        <h1>@p.Codice · @p.Parametro@(p.Attiva ? "" : " (disattivata)")</h1>
+        <p class="sottotitolo">
+            @(p.Norma ?? "norma non indicata") · matrice @(p.Matrice ?? "non indicata") · @(p.Reparto ?? "reparto non indicato") ·
+            revisione <strong>@r.NumeroRevisione.ToString("00")</strong>@(r.DataRevisione is DateTime d ? $" del {d:dd/MM/yyyy}" : "")
+            @(r.Vigente ? "(vigente)" : "(in archivio, non vigente)")
+        </p>
+    </div>
+    <div class="pp-azioni pp-nostampa">
+        <a class="pulsante pulsante-tenue" href="@Url.Content("~/Qualita/ProcedureProva")">Elenco</a>
+        <a class="pulsante pulsante-tenue" href="@Url.Content($"~/Qualita/ProcedureProva/Scarica/{r.IdRevisioneProceduraProva}")">Scarica il Word</a>
+        @if (LinkProcedureProva.LinkSicuro(r.LinkSharePoint)) { <a class="pulsante pulsante-tenue" href="@r.LinkSharePoint" target="_blank" rel="noopener">Apri in SharePoint</a> }
+        <button type="button" class="pulsante pulsante-tenue" onclick="window.print()">Stampa</button>
+    </div>
+</div>
+
+@if (!r.Vigente)
+{
+    <section class="riquadro" style="border-left:4px solid #B45309"><strong>Stai guardando una revisione in archivio.</strong>
+        @{ var vig = Model.Revisioni.FirstOrDefault(x => x.Vigente); }
+        @if (vig is not null) { <a href="@Url0(vig.NumeroRevisione)">Vai alla revisione vigente (@vig.NumeroRevisione.ToString("00"))</a> }
+    </section>
+}
+
+<section class="riquadro pp-nostampa">
+    <div class="pp-azioni" style="justify-content:space-between">
+        <form method="get" action="@Url.Content("~" + LinkProcedureProva.Percorso(p.Codice))" class="pp-azioni">
+            <label>Revisione
+                <select name="rev" onchange="this.form.submit()">
+                    @foreach (var x in Model.Revisioni)
+                    {
+                        <option value="@x.NumeroRevisione" selected="@(x.IdRevisioneProceduraProva == r.IdRevisioneProceduraProva)">
+                            @x.NumeroRevisione.ToString("00")@(x.DataRevisione is DateTime dx ? $" del {dx:dd/MM/yyyy}" : "")@(x.Vigente ? " · vigente" : "")
+                        </option>
+                    }
+                </select>
+            </label>
+            @if (Model.RevisionePrecedente is not null)
+            {
+                @if (Model.Confronto is null)
+                {
+                    <a href="@Url0(confronta: true)">Confronta con la rev. @Model.RevisionePrecedente.NumeroRevisione.ToString("00")</a>
+                }
+                else
+                {
+                    <a href="@Url0()">Togli il confronto</a>
+                }
+            }
+            <label style="flex-direction:row;gap:.3rem"><input type="checkbox" id="pp-solo" /> solo i punti applicati</label>
+        </form>
+        <form method="get" action="@Url.Content("~/Qualita/ProcedureProva/Cerca")" class="pp-azioni">
+            <input type="search" name="q" placeholder="cerca in tutte le PP" value="@Model.Evidenzia" />
+            <button type="submit" class="pulsante pulsante-tenue">Cerca</button>
+        </form>
+    </div>
+    <p class="sottotesto" style="margin-bottom:0">
+        Metodi ArcLab collegati:
+        @if (Model.MetodiCollegati.Count == 0) { <span class="pp-avviso">nessuno</span> }
+        @foreach (var m in Model.MetodiCollegati) { <span class="pp-tipo" title="@m.RifBiblio">@m.CodMetodo?.Trim() · @m.NomeParametro</span> }
+        · <a href="@Url.Content("~/Qualita/ProcedureProva/Metodi")">modifica i collegamenti</a>
+        · caricata il @r.DataCaricamentoUtc.ToLocalTime().ToString("dd/MM/yyyy") da @(r.CaricataDa ?? "—")@(string.IsNullOrEmpty(r.Note) ? "" : " · " + r.Note)
+    </p>
+</section>
+
+@if (Model.Confronto is not null)
+{
+    var cambiate = Model.Confronto.Count(c => c.Stato == StatoConfrontoPp.Cambiata);
+    var aggiunte = Model.Confronto.Count(c => c.Stato == StatoConfrontoPp.Aggiunta);
+    var tolte = Model.Confronto.Where(c => c.Stato == StatoConfrontoPp.Tolta).ToList();
+    <section class="riquadro" style="border-left:4px solid #B45309">
+        <strong>Confronto con la revisione @Model.RevisionePrecedente!.NumeroRevisione.ToString("00"):</strong>
+        @cambiate sezioni cambiate <span class="pp-tipo pp-camb">cambiata</span>, @aggiunte aggiunte <span class="pp-tipo pp-agg">aggiunta</span>, @tolte.Count tolte.
+        @if (tolte.Count > 0)
+        {
+            <ul style="margin:.3rem 0">@foreach (var t in tolte) { <li>Tolta: @t.Titolo</li> }</ul>
+        }
+    </section>
+}
+
+<div class="pp-scheda">
+    <nav class="riquadro pp-indice">
+        <strong>Indice</strong>
+        @foreach (var s in Model.Sezioni)
+        {
+            <a href="#s-@s.Ordine" class="@(s.Applicato == ApplicatoPp.No ? "pp-na" : "")">@s.Titolo</a>
+        }
+    </nav>
+    <article class="riquadro">
+        @foreach (var s in Model.Sezioni)
+        {
+            statoPerOrdine.TryGetValue(s.Ordine, out var stato);
+            <section id="s-@s.Ordine" class="pp-sez @(s.Applicato == ApplicatoPp.No ? "pp-na" : "")">
+                <h3>
+                    <span class="pp-titolo-sez">@s.Titolo</span>
+                    @if (Tipo(s.Tipo) is { Length: > 0 } t) { <span class="pp-tipo">@t</span> }
+                    @if (Model.Confronto is not null && stato == StatoConfrontoPp.Cambiata) { <span class="pp-tipo pp-camb">cambiata</span> }
+                    @if (Model.Confronto is not null && stato == StatoConfrontoPp.Aggiunta) { <span class="pp-tipo pp-agg">aggiunta</span> }
+                </h3>
+                <div class="pp-testo">@Html.Raw(HtmlSez(s))</div>
+            </section>
+        }
+    </article>
+</div>
+
+@if (Model.PuoGestire)
+{
+    <section class="riquadro pp-nostampa">
+        <details>
+            <summary style="cursor:pointer">Modifica i dati della procedura</summary>
+            <form method="post" action="@Url.Content("~" + LinkProcedureProva.Percorso(p.Codice) + "/Dati")" class="pp-filtri" style="margin-top:.5rem">
+                @Html.AntiForgeryToken()
+                <label>Matrice<input name="matrice" value="@p.Matrice" list="pp-matrici" /></label>
+                <datalist id="pp-matrici"><option value="Acque"></option><option value="Alimenti"></option><option value="Superfici"></option></datalist>
+                <label>Reparto
+                    <select name="reparto">
+                        <option selected="@(p.Reparto == "Microbiologia")">Microbiologia</option>
+                        <option selected="@(p.Reparto == "Chimica")">Chimica</option>
+                    </select>
+                </label>
+                <label>Link al Word in SharePoint (revisione vigente)<input type="url" name="linkSharePoint" value="@Model.Revisioni.FirstOrDefault(x => x.Vigente)?.LinkSharePoint" placeholder="https://…" /></label>
+                <label style="flex-direction:row;gap:.3rem"><input type="checkbox" name="attiva" value="true" checked="@p.Attiva" /> procedura attiva</label>
+                <div><button type="submit" class="pulsante">Salva</button></div>
+            </form>
+        </details>
+    </section>
+}
+
+<script>
+    // «Solo i punti applicati»: nasconde le sezioni «Non applicato» (anche nell'indice); la scelta resta per le altre schede.
+    (function () {
+        var c = document.getElementById('pp-solo');
+        function applica() { document.body.classList.toggle('pp-soloapplicati', c.checked); }
+        c.checked = localStorage.getItem('pp-soloapplicati') === '1';
+        applica();
+        c.addEventListener('change', function () { localStorage.setItem('pp-soloapplicati', c.checked ? '1' : '0'); applica(); });
+    })();
+</script>

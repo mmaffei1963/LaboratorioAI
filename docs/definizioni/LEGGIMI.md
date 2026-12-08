@@ -13,6 +13,7 @@ Servono a Claude Code per sapere *perché* una funzione è fatta così. Regole:
 | definizione-qualita-doppi.md | Qualità: prove in doppio |
 | definizione-qualita-matrice-rischi.md | Qualità: matrice dei rischi per metodo (Mod. Q03_A), fasi 1–3 |
 | definizione-qualita-fascicolo-operatore.md | Qualità: fascicolo operatore (PT, doppi, χ² per operatore e periodo) |
+| definizione-qualita-procedure-prova.md | Qualità: procedure di prova (PP) consultabili, caricamento dai Word, collegamento ai metodi ArcLab |
 | definizione-presenze.md | Presenze |
 | definizione-compensi-soci.md | Direzione: compensi soci |
 | definizione-consuntivi.md | Amministrazione: consuntivo per area |

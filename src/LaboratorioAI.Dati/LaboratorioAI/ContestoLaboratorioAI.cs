@@ -213,6 +213,13 @@ public class ContestoLaboratorioAI : DbContext
     public DbSet<DicituraRdpScheda> DicitureRdpSchede => Set<DicituraRdpScheda>();
     public DbSet<AreaCompetenzaPt> AreeCompetenzaPt => Set<AreaCompetenzaPt>();
 
+    // Procedure di prova consultabili (07/12/2026, schema qualita)
+    public DbSet<ProceduraProva> ProcedureProva => Set<ProceduraProva>();
+    public DbSet<RevisioneProceduraProva> RevisioniProcedureProva => Set<RevisioneProceduraProva>();
+    public DbSet<SezioneProceduraProva> SezioniProcedureProva => Set<SezioneProceduraProva>();
+    public DbSet<ImmagineProceduraProva> ImmaginiProcedureProva => Set<ImmagineProceduraProva>();
+    public DbSet<ProceduraProvaMetodoArcLab> ProcedureProvaMetodiArcLab => Set<ProceduraProvaMetodoArcLab>();
+
     // Compensi soci (21/10/2026, schema soci)
     public DbSet<Socio> Soci => Set<Socio>();
     public DbSet<AnnoCompensi> AnniCompensi => Set<AnnoCompensi>();

@@ -1,8 +1,10 @@
 @using LaboratorioAI.Core.Qualita
 @using LaboratorioAI.Web.Controllers
 @model ModelloDoppi
+@inject LaboratorioAI.Web.Servizi.LinkProcedureProva LinkPp
 @{
     var f = Model.Filtri;
+    var ppDoppi = await LinkPp.MappeAsync(Context.RequestAborted); // 07/12/2026 link alla PP del metodo
     var tipo = f.Tipo!.Value;
     var it = System.Globalization.CultureInfo.GetCultureInfo("it-IT");
     string N(double? v, string fmt) => v is double x ? x.ToString(fmt, it) : "";
@@ -116,6 +118,7 @@
         <div class="dp-metodo">
             <h3>
                 Codice parametro @p0.IdParametro · <em>@p0.NomeParametro</em> · @p0.Metodo
+                @if (ppDoppi.PerMetodo.GetValueOrDefault(p0.IdMetodo) is string cpp) { <a class="pp-chip" style="display:inline-block;padding:0 7px;border-radius:4px;font-size:.78rem;font-weight:700;background:#E0F2F1;color:#0F766E;text-decoration:none" title="Procedura di prova" href="@Url.Content("~" + LaboratorioAI.Web.Servizi.LinkProcedureProva.Percorso(cpp))">@cpp</a> }
                 <span class="sottotesto" style="font-weight:normal">
                     · @($"{lista.Count} prove")@(fuori > 0 ? $" · {fuori} fuori limite" : "")
                     @if (tipo == TipoDoppio.Micro) { <text> · limite di ripetibilità @N(p0.Precisione, "0.00") · max colonie @(p0.MaxColonie?.ToString() ?? "—")</text> }

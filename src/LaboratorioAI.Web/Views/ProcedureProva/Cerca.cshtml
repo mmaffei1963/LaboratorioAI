@@ -1,0 +1,48 @@
+@using LaboratorioAI.Core.Qualita
+@using LaboratorioAI.Web.Controllers
+@using LaboratorioAI.Web.Servizi
+@model ModelloRicercaPp
+@* Ricerca in tutte le PP (07/12/2026): una parola → procedure e sezioni che la contengono (revisioni vigenti). *@
+<partial name="_Stile" />
+
+<div class="barra-strumenti">
+    <div>
+        <h1>Cerca nelle procedure di prova</h1>
+        <p class="sottotitolo">Una parola o un pezzo di testo (es. «GVPC», «MM41», «Kp»): cerca nei titoli e nei testi delle revisioni vigenti.</p>
+    </div>
+    <div><a class="pulsante pulsante-tenue" href="@Url.Content("~/Qualita/ProcedureProva")">Procedure di prova</a></div>
+</div>
+
+<section class="riquadro">
+    <form method="get" action="@Url.Content("~/Qualita/ProcedureProva/Cerca")" class="pp-azioni">
+        <input type="search" name="q" value="@Model.Parola" autofocus style="min-width:20rem" />
+        <button type="submit" class="pulsante">Cerca</button>
+    </form>
+</section>
+
+@if (!string.IsNullOrEmpty(Model.Parola))
+{
+    var perPp = Model.Risultati.GroupBy(x => x.Codice).ToList();
+    <section class="riquadro">
+        @if (Model.Parola.Length < 2) { <p>Scrivi almeno due caratteri.</p> }
+        else if (perPp.Count == 0) { <p>«@Model.Parola» non compare in nessuna procedura.</p> }
+        else
+        {
+            <p style="margin-top:0">«@Model.Parola» compare in <strong>@perPp.Count</strong> procedure, @Model.Risultati.Count sezioni@(Model.Risultati.Count >= 500 ? " (mostrate le prime 500)" : "").</p>
+            @foreach (var g in perPp)
+            {
+                var primo = g.First();
+                <h3 style="margin:.8rem 0 .2rem"><a class="pp-chip" href="@Url.Content("~" + LinkProcedureProva.Percorso(g.Key))?q=@Uri.EscapeDataString(Model.Parola)">@g.Key</a> @primo.Parametro@(primo.Matrice is null ? "" : $" ({primo.Matrice})") <span class="sottotesto">rev. @primo.NumeroRevisione.ToString("00")</span></h3>
+                <ul style="margin:0">
+                    @foreach (var x in g)
+                    {
+                        <li>
+                            <a href="@Url.Content("~" + LinkProcedureProva.Percorso(g.Key))?q=@Uri.EscapeDataString(Model.Parola)#s-@x.Ordine">@x.Titolo</a>
+                            <div class="sottotesto">@Html.Raw(MotoreProcedureProva.Estratto(x.Testo, Model.Parola))</div>
+                        </li>
+                    }
+                </ul>
+            }
+        }
+    </section>
+}

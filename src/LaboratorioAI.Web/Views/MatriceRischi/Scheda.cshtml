@@ -1,6 +1,8 @@
 @using LaboratorioAI.Core.Qualita
 @using LaboratorioAI.Web.Controllers
 @model ModelloSchedaRischio
+@inject LaboratorioAI.Web.Servizi.LinkProcedureProva LinkPp
+@inject LaboratorioAI.Dati.Qualita.ServizioMatriceRischi ServizioMr
 @{
     var r = Model.Revisione;
     var d = Model.Dati;
@@ -35,7 +37,13 @@
     <div>
         <h1>@s.Nome <span class="mr-liv" style="@Badge(livMax)" title="PxG massimo">@d.MaxPxG</span></h1>
         @if (!s.Attiva) { <p style="margin:.2rem 0;color:#B91C1C;font-weight:700">Scheda tolta dalla matrice (metodo non più accreditato): compare solo nelle revisioni approvate.</p> }
-        <p class="sottotitolo"><strong>@s.Metodo</strong> · @s.Matrice · @s.Reparto · @(s.Settore)@(s.Qualitativo ? " · metodo qualitativo" : "")</p>
+        @{
+            // 07/12/2026: link alla PP dei metodi ArcLab collegati alla scheda (procedure di prova, fase 1).
+            var ppMappe = await LinkPp.MappeAsync(Context.RequestAborted);
+            var ppScheda = ((await ServizioMr.CollegamentiAsync(Context.RequestAborted)).GetValueOrDefault(s.IdSchedaRischioMetodo) ?? new List<int>())
+                .Select(id => ppMappe.PerMetodo.GetValueOrDefault(id)).OfType<string>().Distinct().Order().ToList();
+        }
+        <p class="sottotitolo">@foreach (var cpp in ppScheda) { <a class="pp-chip" style="display:inline-block;padding:0 7px;border-radius:4px;font-size:.78rem;font-weight:700;background:#E0F2F1;color:#0F766E;text-decoration:none" title="Procedura di prova" href="@Url.Content("~" + LaboratorioAI.Web.Servizi.LinkProcedureProva.Percorso(cpp))">@cpp</a> }<strong>@s.Metodo</strong> · @s.Matrice · @s.Reparto · @(s.Settore)@(s.Qualitativo ? " · metodo qualitativo" : "")</p>
         <p class="sottotesto" style="margin:0">@r.Titolo · @MotoreMatriceRischi.NomeStato(r.Stato)@(mod ? " · le modifiche si salvano con il pulsante in fondo" : r.Stato == StatoRevisioneMatrice.Bozza ? " · serve il permesso «qualita.gestisci» per modificare" : " · revisione approvata: sola lettura")</p>
     </div>
     <div class="mr-nav">

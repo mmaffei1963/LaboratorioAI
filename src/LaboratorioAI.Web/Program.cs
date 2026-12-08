@@ -194,6 +194,8 @@ builder.Services.AddScoped<LaboratorioAI.Dati.ArcLab.Repository.RepositoryRitard
 builder.Services.AddScoped<LaboratorioAI.Dati.CicloAnalitico.ServizioRitardiCampioni>();
 builder.Services.AddScoped<LaboratorioAI.Web.Servizi.ImportatoreCompensiSociExcel>();
 builder.Services.AddScoped<LaboratorioAI.Dati.Qualita.ServizioMatriceRischi>();
+builder.Services.AddScoped<LaboratorioAI.Dati.Qualita.ServizioProcedureProva>(); // 07/12/2026 procedure di prova
+builder.Services.AddScoped<LaboratorioAI.Web.Servizi.LinkProcedureProva>();
 builder.Services.AddScoped<LaboratorioAI.Web.Servizi.ImportatoreMatriceRischiExcel>();
 builder.Services.AddScoped<LaboratorioAI.Dati.Clienti.ServizioClientiDaSeguire>();
 // Cambi di gestione (12/10/2026): subentri e verifica delle P.IVA sul servizio europeo VIES.

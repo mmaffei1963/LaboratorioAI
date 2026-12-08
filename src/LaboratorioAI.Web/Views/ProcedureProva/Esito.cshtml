@@ -1,0 +1,30 @@
+@using LaboratorioAI.Dati.Qualita
+@using LaboratorioAI.Web.Servizi
+@model List<EsitoCaricamentoPp>
+@* Esito del caricamento delle PP (07/12/2026). *@
+<partial name="_Stile" />
+
+<div class="barra-strumenti">
+    <div>
+        <h1>Esito del caricamento</h1>
+        <p class="sottotitolo">@Model.Count(e => e.Salvato) file salvati su @Model.Count.</p>
+    </div>
+    <div class="pp-azioni">
+        <a class="pulsante pulsante-tenue" href="@Url.Content("~/Qualita/ProcedureProva/Carica")">Carica altri file</a>
+        <a class="pulsante pulsante-tenue" href="@Url.Content("~/Qualita/ProcedureProva/Metodi")">Collega ai metodi ArcLab</a>
+        <a class="pulsante" href="@Url.Content("~/Qualita/ProcedureProva")">Procedure di prova</a>
+    </div>
+</div>
+
+<section class="riquadro">
+    @if (Model.Count == 0) { <p>Nessun file selezionato.</p> }
+    <ul>
+        @foreach (var e in Model)
+        {
+            <li class="@(e.Salvato ? "" : "pp-avviso")">
+                @if (e.Salvato && e.Codice is not null) { <a class="pp-chip" href="@Url.Content("~" + LinkProcedureProva.Percorso(e.Codice))">@e.Codice</a> }
+                @e.Messaggio
+            </li>
+        }
+    </ul>
+</section>

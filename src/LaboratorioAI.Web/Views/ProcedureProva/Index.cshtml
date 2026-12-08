@@ -1,0 +1,83 @@
+@using LaboratorioAI.Web.Controllers
+@using LaboratorioAI.Web.Servizi
+@model ModelloElencoPp
+@* Procedure di prova: elenco (07/12/2026, docs/definizioni/definizione-qualita-procedure-prova.md). *@
+<partial name="_Stile" />
+
+<div class="barra-strumenti">
+    <div>
+        <h1>Procedure di prova</h1>
+        <p class="sottotitolo">Copia in sola lettura delle PP: il documento controllato resta il Word in SharePoint. Quando esce una revisione nuova si ricarica.</p>
+    </div>
+    <div class="pp-azioni">
+        <a class="pulsante pulsante-tenue" href="@Url.Content("~/Qualita/ProcedureProva/Cerca")">Cerca in tutte le PP</a>
+        <a class="pulsante pulsante-tenue" href="@Url.Content("~/Qualita/ProcedureProva/Metodi")">Metodi ArcLab collegati</a>
+        @if (Model.PuoGestire) { <a class="pulsante" href="@Url.Content("~/Qualita/ProcedureProva/Carica")">Carica PP</a> }
+    </div>
+</div>
+
+<section class="riquadro">
+    <form method="get" action="@Url.Content("~/Qualita/ProcedureProva")" class="pp-filtri">
+        <label>Testo<input type="search" name="testo" value="@Model.Testo" placeholder="codice, parametro, norma…" /></label>
+        <label>Reparto
+            <select name="reparto">
+                <option value="">tutti</option>
+                <option selected="@(Model.Reparto == "Microbiologia")">Microbiologia</option>
+                <option selected="@(Model.Reparto == "Chimica")">Chimica</option>
+            </select>
+        </label>
+        <label>Matrice
+            <select name="matrice">
+                <option value="">tutte</option>
+                @foreach (var m in Model.Matrici) { <option selected="@(Model.Matrice == m)">@m</option> }
+                <option value="-" selected="@(Model.Matrice == "-")">(non indicata)</option>
+            </select>
+        </label>
+        <label style="flex-direction:row;gap:.3rem"><input type="checkbox" name="disattivate" value="true" checked="@Model.Disattivate" /> anche le disattivate</label>
+        <div><button type="submit" class="pulsante">Filtra</button></div>
+    </form>
+</section>
+
+<section class="riquadro">
+    @if (Model.Totale == 0)
+    {
+        <p>Nessuna procedura caricata.@(Model.PuoGestire ? " Usa «Carica PP» per caricare i Word." : " Chiedi a chi gestisce la qualità di caricarle.")</p>
+    }
+    else
+    {
+        <p class="sottotesto" style="margin-top:0">@Model.Righe.Count procedure su @Model.Totale.</p>
+        <div class="tabella-scorrevole">
+            <table class="tabella">
+                <thead><tr><th>Codice</th><th>Parametro</th><th>Matrice</th><th>Reparto</th><th>Norma</th><th>Revisione vigente</th><th>Metodi ArcLab</th><th>Word</th></tr></thead>
+                <tbody>
+                    @foreach (var r in Model.Righe)
+                    {
+                        var p = r.Procedura;
+                        <tr style="@(p.Attiva ? "" : "opacity:.55")">
+                            <td><a class="pp-chip" href="@Url.Content("~" + LinkProcedureProva.Percorso(p.Codice))">@p.Codice</a>@(p.Attiva ? "" : " (disattivata)")</td>
+                            <td><a href="@Url.Content("~" + LinkProcedureProva.Percorso(p.Codice))">@p.Parametro</a></td>
+                            <td>@(p.Matrice ?? "—")</td>
+                            <td>@(p.Reparto ?? "—")</td>
+                            <td>@p.Norma</td>
+                            <td>@if (r.Vigente is not null) { <span>rev. @r.Vigente.NumeroRevisione.ToString("00")@(r.Vigente.DataRevisione is DateTime d ? $" del {d:dd/MM/yyyy}" : "")</span> }</td>
+                            <td class="sottotesto">
+                                @if (r.IdMetodi.Count == 0) { <span class="pp-avviso">nessuno</span> }
+                                @foreach (var id in r.IdMetodi)
+                                {
+                                    if (Model.Metodi.TryGetValue(id, out var m)) { <div>@m.CodMetodo?.Trim() · @m.NomeParametro</div> }
+                                }
+                            </td>
+                            <td style="white-space:nowrap">
+                                @if (r.Vigente is not null)
+                                {
+                                    <a href="@Url.Content($"~/Qualita/ProcedureProva/Scarica/{r.Vigente.IdRevisioneProceduraProva}")" title="Copia caricata in LaboratorioAI">scarica</a>
+                                    @if (LinkProcedureProva.LinkSicuro(r.Vigente.LinkSharePoint)) { <span> · </span><a href="@r.Vigente.LinkSharePoint" target="_blank" rel="noopener">SharePoint</a> }
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

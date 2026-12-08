@@ -1710,3 +1710,32 @@ Principio: nei documenti per il cliente nessun impegno non richiesto da legge, n
   Web/Views/FascicoloOperatore/Index.cshtml, Web/Controllers/DoppiController.cs, Web/Views/Doppi/Index.cshtml, Sintesi.cshtml,
   Web/Views/Pt/Index.cshtml, Web/Navigazione/MenuApplicazione.cs, Program.cs (1 riga DI),
   tests/LaboratorioAI.Core.Tests/MotoreFascicoloOperatoreTest.cs, docs/definizioni/definizione-qualita-fascicolo-operatore.md.
+
+## 07/12/2026 – Qualità: procedure di prova (PP), fase 1
+- Nuova voce «Procedure di prova» in Qualità (consultare: qualita.consulta; caricare e collegare: qualita.gestisci). Il Word in
+  SharePoint resta il documento controllato; LaboratorioAI ne tiene una copia in sola lettura legata alla revisione.
+- **Carica PP**: uno o più .docx; anteprima prima di salvare con codice, revisione, data, norma, sezioni riconosciute (rimandi,
+  punti della norma con «non applicato», verifica prestazionale, incertezza, campionamento superfici), immagini e avvisi
+  (intestazione non letta, punti doppi, sezioni mancanti o non riconosciute, data scritta male). Matrice e reparto proposti e da
+  confermare («Superfici» quando c'è la sezione di campionamento ISO 18593). Revisione nuova → vigente, la precedente in archivio;
+  stesso file → saltato; stessa revisione con file diverso → solo se si sceglie «sostituisci»; revisione più vecchia → solo in
+  archivio se richiesto. Audit di ogni caricamento e di ogni scarico del Word.
+- **Elenco** con filtri (testo, reparto, matrice), revisione vigente, metodi ArcLab collegati, scarico della copia e link SharePoint.
+- **Scheda**: indice a lato, sezioni con i «non applicato» in grigio (opzione «solo i punti applicati»), rimandi IO/PRO/MOD
+  evidenziati, tabelle e immagini, selettore della revisione e confronto con la precedente (sezioni cambiate, aggiunte, tolte),
+  stampa; dati modificabili: matrice, reparto, link SharePoint, attiva.
+- **Ricerca** in tutte le PP vigenti, con il punto evidenziato e il link alla sezione.
+- **Metodi ArcLab collegati**: proposta automatica per norma (senza anno), parametro e matrice; quando due PP hanno stessa norma e
+  parametro e la matrice non le separa si propongono tutte e due e si sceglie a mano.
+- Link alla PP del metodo da: scheda della matrice dei rischi, intestazione del metodo in Prove in doppio, riga del metodo nel
+  fascicolo operatore, copertura PT.
+- Lettura dei Word con OpenXml (nessuna AI): ricompone i numeri spezzati dell'intestazione, ignora il vecchio percorso di rete,
+  scioglie gli «smart tag» dei vecchi Word (altrimenti si perdevano pezzi come «36°C»). Provata sulle 21 PP attuali.
+- **Migrazione ProcedureProva** (5 tabelle nello schema qualita), già creata e applicata da Mirko sul db di test; in produzione si
+  applica da sola alla pubblicazione. ArcLab solo in lettura.
+- File: Core/Entita/ProcedureProva.cs, Core/Qualita/MotoreProcedureProva.cs, Dati/LaboratorioAI/Configurazioni/
+  ConfigurazioniProcedureProva.cs, Dati/LaboratorioAI/ContestoLaboratorioAI.cs, Dati/Qualita/ServizioProcedureProva.cs,
+  Documenti/Qualita/LettoreProceduraProva.cs, Web/Controllers/ProcedureProvaController.cs, Web/Servizi/LinkProcedureProva.cs,
+  Web/Views/ProcedureProva/*.cshtml, Web/Views/MatriceRischi/Scheda.cshtml, Web/Views/Doppi/Index.cshtml,
+  Web/Views/FascicoloOperatore/Index.cshtml, Web/Views/Pt/Copertura.cshtml, Web/Navigazione/MenuApplicazione.cs, Program.cs (2 righe DI),
+  tests/LaboratorioAI.Core.Tests/MotoreProcedureProvaTest.cs, docs/definizioni/definizione-qualita-procedure-prova.md, LEGGIMI.md.

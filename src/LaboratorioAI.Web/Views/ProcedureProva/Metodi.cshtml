@@ -1,0 +1,99 @@
+@using System.Text.RegularExpressions
+@using LaboratorioAI.Web.Controllers
+@using LaboratorioAI.Web.Servizi
+@model ModelloMetodiPp
+@{
+    // 07/12/2026: collegamento metodi accreditati ArcLab → PP. Proposta per norma (senza anno) e parametro; con più PP
+    // si usa la matrice del metodo («(Superfici)», «(Acqua)», nessun prefisso = alimenti); se restano più PP si sceglie a mano.
+    string Rif(string? s) => Regex.Replace(s ?? "", "#.*?#", "").Trim();
+    var perId = Model.Procedure.ToDictionary(r => r.Procedura.IdProceduraProva, r => r.Procedura);
+    var dis = !Model.PuoGestire;
+    var daScegliere = Model.Righe.Count(r => r.Salvato is null && r.Proposta.DaScegliere);
+    var senza = Model.Righe.Count(r => r.Salvato is null && r.Proposta.IdProcedure.Count == 0);
+}
+<partial name="_Stile" />
+<style>
+    .pm-proposta { background: #FEF3C7; color: #92400E; padding: 0 6px; border-radius: 4px; font-size: .75rem; font-weight: 700; }
+    .pm-scegli { background: #FDE2E2; color: #B91C1C; padding: 0 6px; border-radius: 4px; font-size: .75rem; font-weight: 700; }
+</style>
+
+<div class="barra-strumenti">
+    <div>
+        <h1>Procedure di prova · metodi ArcLab collegati</h1>
+        <p class="sottotitolo">Per ogni metodo accreditato di ArcLab la sua PP. Servono per i link alla PP dalla matrice dei rischi, dalle prove in doppio, dal fascicolo operatore e dalla copertura PT.</p>
+    </div>
+    <div><a class="pulsante pulsante-tenue" href="@Url.Content("~/Qualita/ProcedureProva")">Procedure di prova</a></div>
+</div>
+
+@if (Model.Procedure.Count == 0)
+{
+    <section class="riquadro"><p>Nessuna procedura caricata: prima carica le PP.</p></section>
+}
+else
+{
+    <form method="post" action="@Url.Content("~/Qualita/ProcedureProva/Metodi")">
+        @Html.AntiForgeryToken()
+        <section class="riquadro">
+            <p class="sottotesto" style="margin-top:0">
+                <span class="pm-proposta">proposta</span> = abbinamento automatico per norma e parametro, non ancora salvato: controllalo e salva.
+                <span class="pm-scegli">da scegliere</span> = due PP con la stessa norma e lo stesso parametro, o PP con una matrice diversa da quella del metodo: scegli tu.
+                @if (daScegliere > 0 || senza > 0) { <br /><strong>@daScegliere da scegliere, @senza senza proposta.</strong> }
+            </p>
+            <div class="tabella-scorrevole">
+                <table class="tabella">
+                    <thead><tr><th>Metodo ArcLab</th><th>Riferimento normativo</th><th>Matrice</th><th style="width:34%">Procedura di prova</th></tr></thead>
+                    <tbody>
+                        @foreach (var r in Model.Righe)
+                        {
+                            var m = r.Metodo;
+                            var scelta = r.Salvato?.IdProceduraProva ?? (r.Proposta.IdProcedure.Count == 1 && !r.Proposta.DaScegliere ? r.Proposta.IdProcedure[0] : (int?)null);
+                            var proposte = r.Proposta.IdProcedure.ToHashSet();
+                            <tr>
+                                <td><strong>@m.CodMetodo?.Trim()</strong> · @m.NomeParametro<br /><span class="sottotesto">@m.DettagliMetodo@(string.IsNullOrWhiteSpace(m.CodiceRevisione) ? "" : $" · rev. {m.CodiceRevisione.Trim()}")</span></td>
+                                <td class="sottotesto">@Rif(m.RifBiblio)</td>
+                                <td>@(r.MatriceMetodo ?? "alimenti")</td>
+                                <td>
+                                    <select name="pp_@m.IdMetodo" disabled="@dis" style="max-width:100%">
+                                        <option value="0">— nessuna —</option>
+                                        @if (proposte.Count > 0)
+                                        {
+                                            <optgroup label="Proposte">
+                                                @foreach (var id in r.Proposta.IdProcedure.Where(perId.ContainsKey))
+                                                {
+                                                    var pp = perId[id];
+                                                    <option value="@id" selected="@(scelta == id)">@pp.Codice · @pp.Parametro (@(pp.Matrice ?? "matrice?"))</option>
+                                                }
+                                            </optgroup>
+                                        }
+                                        <optgroup label="Tutte le PP">
+                                            @foreach (var pp in Model.Procedure.Select(x => x.Procedura).Where(x => !proposte.Contains(x.IdProceduraProva)))
+                                            {
+                                                <option value="@pp.IdProceduraProva" selected="@(scelta == pp.IdProceduraProva)">@pp.Codice · @pp.Parametro (@(pp.Matrice ?? "matrice?"))</option>
+                                            }
+                                        </optgroup>
+                                    </select>
+                                    @if (r.Salvato is not null)
+                                    {
+                                        <a class="pp-chip" href="@Url.Content("~" + LinkProcedureProva.Percorso(r.Salvato.Codice))">@r.Salvato.Codice</a>
+                                    }
+                                    else if (r.Proposta.DaScegliere)
+                                    {
+                                        <span class="pm-scegli" title="@(r.Proposta.MatriceDiversa ? "La PP trovata ha una matrice diversa da quella del metodo" : "Più PP con la stessa norma e lo stesso parametro")">da scegliere@(r.Proposta.MatriceDiversa ? " · matrice diversa" : "")</span>
+                                    }
+                                    else if (r.Proposta.IdProcedure.Count == 1)
+                                    {
+                                        <span class="pm-proposta">proposta</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        @if (Model.PuoGestire)
+        {
+            <section class="riquadro"><button type="submit" class="pulsante">Salva collegamenti</button></section>
+        }
+    </form>
+}

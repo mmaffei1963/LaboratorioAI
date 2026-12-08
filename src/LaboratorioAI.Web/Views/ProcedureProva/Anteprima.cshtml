@@ -1,0 +1,133 @@
+@using LaboratorioAI.Core.Qualita
+@using LaboratorioAI.Dati.Qualita
+@using LaboratorioAI.Web.Controllers
+@model List<FileAnteprimaPp>
+@{
+    // 07/12/2026: anteprima prima di salvare (definizione-qualita-procedure-prova.md, «Caricamento»).
+    string Situazione(FileAnteprimaPp f) => f.Situazione switch
+    {
+        SituazioneCaricamentoPp.NuovaProcedura => "Nuova procedura: la revisione diventa vigente.",
+        SituazioneCaricamentoPp.NuovaRevisione => $"Revisione nuova: diventa vigente, la rev. {f.Vigente?.NumeroRevisione:00} resta in archivio.",
+        SituazioneCaricamentoPp.GiaCaricata => "Già caricata con lo stesso file: verrà saltata.",
+        SituazioneCaricamentoPp.StessaRevisioneFileDiverso => "Questa revisione è già caricata ma con un file diverso.",
+        SituazioneCaricamentoPp.RevisionePiuVecchia => $"Più vecchia della revisione vigente (rev. {f.Vigente?.NumeroRevisione:00}).",
+        SituazioneCaricamentoPp.NonSalvabile => "Non si può salvare: mancano codice, revisione o parametro.",
+        _ => ""
+    };
+    string Tipo(TipoSezionePp t) => t switch
+    {
+        TipoSezionePp.Rimando => "rimando", TipoSezionePp.Riferimento => "materiale di riferimento", TipoSezionePp.PuntoNorma => "punto",
+        TipoSezionePp.Bibliografia => "bibliografia", TipoSezionePp.VerificaPrestazionale => "verifica prestazionale",
+        TipoSezionePp.Incertezza => "incertezza", TipoSezionePp.Campionamento => "campionamento", _ => "non riconosciuta"
+    };
+    var matrici = new[] { "Acque", "Alimenti", "Superfici" };
+    var k = 0;
+}
+<partial name="_Stile" />
+
+<div class="barra-strumenti">
+    <div>
+        <h1>Carica procedure di prova</h1>
+        <p class="sottotitolo">Scegli uno o più Word (.docx) delle PP. Prima di salvare vedi cosa è stato letto e scegli cosa fare.</p>
+    </div>
+    <div><a class="pulsante pulsante-tenue" href="@Url.Content("~/Qualita/ProcedureProva")">Procedure di prova</a></div>
+</div>
+
+<section class="riquadro">
+    <form method="post" action="@Url.Content("~/Qualita/ProcedureProva/Anteprima")" enctype="multipart/form-data" class="pp-azioni">
+        @Html.AntiForgeryToken()
+        <input type="file" name="file" accept=".docx" multiple required />
+        <button type="submit" class="pulsante">Leggi e mostra l'anteprima</button>
+    </form>
+</section>
+
+@if (Model.Count > 0)
+{
+    <form method="post" action="@Url.Content("~/Qualita/ProcedureProva/Salva")">
+        @Html.AntiForgeryToken()
+        @foreach (var f in Model)
+        {
+            if (f.Documento is null)
+            {
+                <section class="riquadro"><strong>@f.NomeFile</strong> — <span class="pp-errore">@f.Errore</span></section>
+                continue;
+            }
+            var d = f.Documento.Procedura;
+            var i = d.Intestazione;
+            var salvabile = f.Situazione is not (SituazioneCaricamentoPp.NonSalvabile or SituazioneCaricamentoPp.GiaCaricata);
+            var predefinito = f.Situazione is SituazioneCaricamentoPp.NuovaProcedura or SituazioneCaricamentoPp.NuovaRevisione;
+            // Matrice e reparto: per una PP già caricata si parte da quelli salvati, altrimenti dalla proposta.
+            var matrice = f.Esistente?.Matrice ?? d.MatriceProposta;
+            if (d.MatriceProposta == "Superfici") { matrice = "Superfici"; }
+            var reparto = f.Esistente?.Reparto ?? d.RepartoProposto;
+            var n = k++;
+            <section class="riquadro">
+                <input type="hidden" name="scelte[@n].Token" value="@f.Token" />
+                <input type="hidden" name="scelte[@n].NomeFile" value="@f.NomeFile" />
+                <div class="pp-azioni" style="justify-content:space-between">
+                    <h2 style="margin:0">@(i.Codice ?? "codice non letto") · @(i.Parametro ?? "parametro non letto")</h2>
+                    <span class="sottotesto">@f.NomeFile</span>
+                </div>
+                <p style="margin:.3rem 0">
+                    Revisione <strong>@(i.NumeroRevisione?.ToString("00") ?? "?")</strong>@(i.DataRevisione is DateOnly dr ? $" del {dr:dd/MM/yyyy}" : "") ·
+                    norma <strong>@(i.Norma ?? "non letta")</strong> ·
+                    @d.Sezioni.Count sezioni, @d.Sezioni.Count(s => s.Applicato == ApplicatoPp.No) «non applicato», @f.Documento.Immagini.Count immagini
+                </p>
+                <p style="margin:.3rem 0"><strong class="@(salvabile ? "" : "pp-errore")">@Situazione(f)</strong></p>
+                @if (d.Avvisi.Count > 0)
+                {
+                    <ul class="pp-avviso" style="margin:.2rem 0">@foreach (var a in d.Avvisi) { <li>@a</li> }</ul>
+                }
+
+                @if (salvabile)
+                {
+                    <div class="pp-filtri" style="margin-top:.5rem">
+                        <label style="flex-direction:row;gap:.3rem"><input type="checkbox" name="scelte[@n].Includi" value="true" checked="@predefinito" /> salva questo file</label>
+                        <label>Matrice @if (d.MatriceProposta == "Superfici") { <span class="pp-avviso">(proposta: c'è il campionamento delle superfici)</span> }
+                            <input name="scelte[@n].Matrice" value="@matrice" list="pp-matrici" placeholder="da indicare" />
+                        </label>
+                        <label>Reparto
+                            <select name="scelte[@n].Reparto">
+                                <option selected="@(reparto == "Microbiologia")">Microbiologia</option>
+                                <option selected="@(reparto == "Chimica")">Chimica</option>
+                            </select>
+                        </label>
+                        <label>Link al Word in SharePoint (facoltativo)<input type="url" name="scelte[@n].LinkSharePoint" value="@f.Vigente?.LinkSharePoint" placeholder="https://…" /></label>
+                        @if (f.Situazione == SituazioneCaricamentoPp.StessaRevisioneFileDiverso)
+                        {
+                            <label style="flex-direction:row;gap:.3rem"><input type="checkbox" name="scelte[@n].Sostituisci" value="true" /> sostituisci il file già caricato</label>
+                        }
+                        @if (f.Situazione == SituazioneCaricamentoPp.RevisionePiuVecchia)
+                        {
+                            <label style="flex-direction:row;gap:.3rem"><input type="checkbox" name="scelte[@n].Archivia" value="true" /> salvala in archivio (non vigente)</label>
+                        }
+                    </div>
+                }
+
+                <details style="margin-top:.4rem">
+                    <summary style="cursor:pointer">Sezioni riconosciute</summary>
+                    <table class="tabella" style="font-size:.85rem">
+                        <thead><tr><th>#</th><th>Tipo</th><th>Titolo</th><th>Applicato</th><th>Rimandi</th></tr></thead>
+                        <tbody>
+                            @foreach (var s in d.Sezioni)
+                            {
+                                <tr class="@(s.Applicato == ApplicatoPp.No ? "pp-na" : "")">
+                                    <td>@s.Ordine</td>
+                                    <td><span class="pp-tipo" style="@(s.Tipo == TipoSezionePp.Altro ? "background:#FEF3C7;color:#92400E" : "")">@Tipo(s.Tipo)</span></td>
+                                    <td>@s.Titolo</td>
+                                    <td>@(s.Applicato switch { ApplicatoPp.No => "non applicato", ApplicatoPp.Si => "applicato", _ => "" })</td>
+                                    <td class="sottotesto">@string.Join(", ", s.Rimandi)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </details>
+            </section>
+        }
+        <datalist id="pp-matrici">@foreach (var m in matrici) { <option value="@m"></option> }</datalist>
+        <section class="riquadro">
+            <button type="submit" class="pulsante">Salva i file selezionati</button>
+            <span class="sottotesto">I file non selezionati non vengono salvati. L'anteprima resta valida per un giorno.</span>
+        </section>
+    </form>
+}

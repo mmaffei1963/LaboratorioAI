@@ -5536,6 +5536,37 @@ namespace LaboratorioAI.Dati.Migrations
                     b.ToTable("GiudiziDaRiportare", "scambio");
                 });
 
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.ImmagineProceduraProva", b =>
+                {
+                    b.Property<int>("IdImmagineProceduraProva")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdImmagineProceduraProva"));
+
+                    b.Property<byte[]>("Dati")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<int>("IdRevisioneProceduraProva")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Numero")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TipoContenuto")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("IdImmagineProceduraProva");
+
+                    b.HasIndex("IdRevisioneProceduraProva", "Numero")
+                        .IsUnique();
+
+                    b.ToTable("ImmaginiProcedureProva", "qualita");
+                });
+
             modelBuilder.Entity("LaboratorioAI.Core.Entita.ImportazioneAzw", b =>
                 {
                     b.Property<int>("IdImportazione")
@@ -7998,6 +8029,93 @@ namespace LaboratorioAI.Dati.Migrations
                     b.ToTable("PreventiviConsulenza", "cons");
                 });
 
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.ProceduraProva", b =>
+                {
+                    b.Property<int>("IdProceduraProva")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdProceduraProva"));
+
+                    b.Property<bool>("Attiva")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Codice")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("DataCreazioneUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("DataUltimaModificaUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Matrice")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Norma")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Parametro")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Reparto")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("IdProceduraProva");
+
+                    b.HasIndex("Codice")
+                        .IsUnique();
+
+                    b.ToTable("ProcedureProva", "qualita");
+                });
+
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.ProceduraProvaMetodoArcLab", b =>
+                {
+                    b.Property<int>("IdProceduraProvaMetodoArcLab")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdProceduraProvaMetodoArcLab"));
+
+                    b.Property<bool>("Attivo")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("Confermato")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ConfermatoDa")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<DateTime?>("DataConfermaUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("DataCreazioneUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("IdMetodoArcLab")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IdProceduraProva")
+                        .HasColumnType("int");
+
+                    b.HasKey("IdProceduraProvaMetodoArcLab");
+
+                    b.HasIndex("IdMetodoArcLab");
+
+                    b.HasIndex("IdProceduraProva", "IdMetodoArcLab")
+                        .IsUnique();
+
+                    b.ToTable("ProcedureProvaMetodiArcLab", "qualita");
+                });
+
             modelBuilder.Entity("LaboratorioAI.Core.Entita.PropostaControllo", b =>
                 {
                     b.Property<int>("IdPropostaControllo")
@@ -9067,6 +9185,71 @@ namespace LaboratorioAI.Dati.Migrations
                     b.HasIndex("IdModelloDocumento", "Stato");
 
                     b.ToTable("RevisioniModello", "man");
+                });
+
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.RevisioneProceduraProva", b =>
+                {
+                    b.Property<int>("IdRevisioneProceduraProva")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdRevisioneProceduraProva"));
+
+                    b.Property<string>("CaricataDa")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<DateTime>("DataCaricamentoUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DataRevisione")
+                        .HasColumnType("date");
+
+                    b.Property<byte[]>("FileDocx")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<int>("IdProceduraProva")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ImprontaFile")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("LinkSharePoint")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("NomeFile")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("nvarchar(260)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("NumeroRevisione")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("Vigente")
+                        .HasColumnType("bit");
+
+                    b.HasKey("IdRevisioneProceduraProva");
+
+                    b.HasIndex("IdProceduraProva")
+                        .IsUnique()
+                        .HasDatabaseName("IX_RevisioniProcedureProva_Vigente")
+                        .HasFilter("[Vigente] = 1");
+
+                    b.HasIndex("ImprontaFile");
+
+                    b.HasIndex("IdProceduraProva", "NumeroRevisione")
+                        .IsUnique();
+
+                    b.ToTable("RevisioniProcedureProva", "qualita");
                 });
 
             modelBuilder.Entity("LaboratorioAI.Core.Entita.Ricetta", b =>
@@ -10462,6 +10645,58 @@ namespace LaboratorioAI.Dati.Migrations
                         .IsUnique();
 
                     b.ToTable("SessioniPortale", "portale");
+                });
+
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.SezioneProceduraProva", b =>
+                {
+                    b.Property<int>("IdSezioneProceduraProva")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdSezioneProceduraProva"));
+
+                    b.Property<int>("Applicato")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Html")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("IdRevisioneProceduraProva")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Ordine")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Pagina")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Punto")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Rimandi")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Testo")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Tipo")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Titolo")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("IdSezioneProceduraProva");
+
+                    b.HasIndex("IdRevisioneProceduraProva", "Ordine")
+                        .IsUnique();
+
+                    b.ToTable("SezioniProcedureProva", "qualita");
                 });
 
             modelBuilder.Entity("LaboratorioAI.Core.Entita.SiglaLaboratorioEsterno", b =>
@@ -13457,6 +13692,15 @@ namespace LaboratorioAI.Dati.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.ImmagineProceduraProva", b =>
+                {
+                    b.HasOne("LaboratorioAI.Core.Entita.RevisioneProceduraProva", null)
+                        .WithMany("Immagini")
+                        .HasForeignKey("IdRevisioneProceduraProva")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("LaboratorioAI.Core.Entita.IntestatarioContratto", b =>
                 {
                     b.HasOne("LaboratorioAI.Core.Entita.Compilazione", "Compilazione")
@@ -13680,6 +13924,15 @@ namespace LaboratorioAI.Dati.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.ProceduraProvaMetodoArcLab", b =>
+                {
+                    b.HasOne("LaboratorioAI.Core.Entita.ProceduraProva", null)
+                        .WithMany("MetodiArcLab")
+                        .HasForeignKey("IdProceduraProva")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("LaboratorioAI.Core.Entita.PropostaRigaMetodo", b =>
                 {
                     b.HasOne("LaboratorioAI.Core.Entita.PropostaControllo", "Proposta")
@@ -13767,6 +14020,15 @@ namespace LaboratorioAI.Dati.Migrations
                         .IsRequired();
 
                     b.Navigation("ModelloDocumento");
+                });
+
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.RevisioneProceduraProva", b =>
+                {
+                    b.HasOne("LaboratorioAI.Core.Entita.ProceduraProva", null)
+                        .WithMany("Revisioni")
+                        .HasForeignKey("IdProceduraProva")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("LaboratorioAI.Core.Entita.RicevutaRimborso", b =>
@@ -13978,6 +14240,15 @@ namespace LaboratorioAI.Dati.Migrations
                     b.HasOne("LaboratorioAI.Core.Entita.CondizioneSegnalatore", null)
                         .WithMany()
                         .HasForeignKey("IdCondizioneSegnalatore")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.SezioneProceduraProva", b =>
+                {
+                    b.HasOne("LaboratorioAI.Core.Entita.RevisioneProceduraProva", null)
+                        .WithMany("Sezioni")
+                        .HasForeignKey("IdRevisioneProceduraProva")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -14380,6 +14651,13 @@ namespace LaboratorioAI.Dati.Migrations
                     b.Navigation("Righe");
                 });
 
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.ProceduraProva", b =>
+                {
+                    b.Navigation("MetodiArcLab");
+
+                    b.Navigation("Revisioni");
+                });
+
             modelBuilder.Entity("LaboratorioAI.Core.Entita.PropostaControllo", b =>
                 {
                     b.Navigation("Righe");
@@ -14403,6 +14681,13 @@ namespace LaboratorioAI.Dati.Migrations
             modelBuilder.Entity("LaboratorioAI.Core.Entita.RevisioneModello", b =>
                 {
                     b.Navigation("Approvazioni");
+                });
+
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.RevisioneProceduraProva", b =>
+                {
+                    b.Navigation("Immagini");
+
+                    b.Navigation("Sezioni");
                 });
 
             modelBuilder.Entity("LaboratorioAI.Core.Entita.Ricetta", b =>

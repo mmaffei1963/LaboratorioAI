@@ -1,0 +1,21 @@
+@* Procedure di prova (07/12/2026): stile comune alle pagine e messaggi. *@
+<style>
+    .pp-azioni { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+    .pp-filtri { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .5rem; align-items: end; }
+    .pp-chip { display: inline-block; padding: 0 7px; border-radius: 4px; font-size: .78rem; font-weight: 700; background: #E0F2F1; color: #0F766E; text-decoration: none; white-space: nowrap; }
+    .pp-chip:hover { background: #0F766E; color: #fff; }
+    .pp-avviso { color: #92400E; font-size: .85rem; }
+    .pp-errore { color: #B91C1C; font-weight: 700; }
+    .pp-tipo { display: inline-block; padding: 0 6px; border-radius: 4px; font-size: .72rem; font-weight: 700; background: #E5E7EB; color: #374151; }
+    .pp-na { color: #9CA3AF; }
+    .pp-na .pp-titolo-sez::after { content: " · non applicato"; font-weight: 400; font-size: .8rem; }
+    mark.pp-rimando { background: #DBEAFE; color: #1E3A8A; padding: 0 2px; border-radius: 3px; }
+    mark.pp-trovato { background: #FDE68A; padding: 0 2px; }
+    .pp-testo table.pp-tabella { border-collapse: collapse; margin: .4rem 0; font-size: .85rem; }
+    .pp-testo table.pp-tabella td { border: 1px solid #9CA3AF; padding: 2px 6px; vertical-align: top; }
+    .pp-testo img { max-width: 100%; height: auto; margin: .3rem 0; }
+    .pp-testo p { margin: .25rem 0; }
+    .pp-didascalia { font-style: italic; color: #4B5563; font-size: .85rem; }
+</style>
+@if (TempData["Messaggio"] is string msg) { <section class="riquadro"><strong>@msg</strong></section> }
+@if (TempData["Errore"] is string err) { <section class="riquadro" style="border-left:4px solid #B91C1C"><strong>@err</strong></section> }

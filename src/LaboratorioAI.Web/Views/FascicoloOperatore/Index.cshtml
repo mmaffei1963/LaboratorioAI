@@ -1,8 +1,10 @@
 @using LaboratorioAI.Core.Qualita
 @using LaboratorioAI.Web.Controllers
 @model ModelloFascicoloOperatore
+@inject LaboratorioAI.Web.Servizi.LinkProcedureProva LinkPp
 @{
     var f = Model.Filtri;
+    var ppFascicolo = await LinkPp.MappeAsync(Context.RequestAborted); // 07/12/2026 link alla PP del metodo
     var fa = Model.Fascicolo;
     string Cl(ContiFascicolo c) => c.Totale == 0 ? "fo-nd" : c.Classe switch { "A" => "fo-A", "B" => "fo-B", "C" => "fo-C", _ => "fo-nd" };
     string ClasseTesto(ContiFascicolo c) => c.Totale == 0 ? "—" : c.Classe;
@@ -148,7 +150,7 @@
                         {
                             var r = fa.Righe[i];
                             <tr class="@(r.HaNc ? "fo-nc" : r.SenzaControlli ? "fo-vuoto" : "")">
-                                <td><strong>@r.Parametro</strong><br /><span class="sottotesto">@r.Metodo</span>
+                                <td><strong>@r.Parametro</strong>@if (ppFascicolo.PerChiave.GetValueOrDefault(r.Chiave) is string cpp) { <text> </text><a class="pp-chip" style="display:inline-block;padding:0 7px;border-radius:4px;font-size:.78rem;font-weight:700;background:#E0F2F1;color:#0F766E;text-decoration:none" title="Procedura di prova" href="@Url.Content("~" + LaboratorioAI.Web.Servizi.LinkProcedureProva.Percorso(cpp))">@cpp</a> }<br /><span class="sottotesto">@r.Metodo</span>
                                     @if (r.SenzaControlli) { <br /><span class="sottotesto" style="color:#92400E">nessun controllo nel periodo</span> }</td>
                                 <td class="numerico">@(r.ProveEseguite > 0 ? r.ProveEseguite.ToString() : "")</td>
                                 <td class="numerico">@(r.Pt.Totale > 0 ? r.Pt.Totale.ToString() : "")</td>
