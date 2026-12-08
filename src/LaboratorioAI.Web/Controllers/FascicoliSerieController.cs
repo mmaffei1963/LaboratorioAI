@@ -227,16 +227,18 @@ public class FascicoliSerieController : Controller
         FascicoloOperatoreController.Foglio(wb, "Riepilogo", titolo,
             new[] { "N.", "Parametro", "Metodo", "PP", "Periodo PT", "Periodo prove in doppio", "Periodo χ² diluizioni",
                 "PT", "PT dubbi", "PT insoddisfacenti", "Classe PT", "Prove in doppio", "Doppi attenzione", "Doppi fuori limite", "Classe doppi",
-                "χ² diluizioni", "χ² oltre 3,842", "Classe χ²", "NC (fuori / insoddisfacenti)", "Nota" },
+                "χ² diluizioni", "χ² oltre 3,842", "Classe χ²", "Sensibilità (qualitativi)", "Specificità (qualitativi)", "NC (fuori / insoddisfacenti)", "Nota" },
             serie.Fascicoli.Select(v =>
             {
                 var fa = v.Fascicolo;
                 return new object?[] { v.Numero, fa.Parametro, fa.Riferimento, v.Pp?.Descrizione ?? "nessuna PP collegata",
                     v.PeriodoPt.Descrizione, v.PeriodoDoppi.Descrizione, v.PeriodoDiluizioni.Descrizione,
                     fa.Pt.Totale, fa.Pt.Attenzione, fa.Pt.Fuori, Classe(fa.Pt), fa.Doppi.Totale, fa.Doppi.Attenzione, fa.Doppi.Fuori, Classe(fa.Doppi),
-                    fa.Diluizioni.Totale, fa.Diluizioni.Fuori, Classe(fa.Diluizioni), ModelloSerie.Nc(fa), ModelloSerie.Nota(fa) };
+                    fa.Diluizioni.Totale, fa.Diluizioni.Fuori, Classe(fa.Diluizioni),
+                    fa.Qualitativi is { } q1 ? MotoreQualitativi.Percento(q1.Sensibilita) : null, fa.Qualitativi is { } q2 ? MotoreQualitativi.Percento(q2.Specificita) : null,
+                    ModelloSerie.Nc(fa), ModelloSerie.Nota(fa) };
             }).ToList(),
-            serie.Fascicoli.Select(v => ModelloSerie.Nc(v.Fascicolo) > 0 ? "#F8CBAD" : ModelloSerie.SenzaControlli(v.Fascicolo) ? "#FFE699" : null).ToList());
+            serie.Fascicoli.Select(v => ModelloSerie.Nc(v.Fascicolo) > 0 || v.Fascicolo.Qualitativi?.Bassa == true ? "#F8CBAD" : ModelloSerie.SenzaControlli(v.Fascicolo) ? "#FFE699" : null).ToList());
         using var ms = new MemoryStream();
         wb.SaveAs(ms);
         return File(ms.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

@@ -1,0 +1,45 @@
+@using LaboratorioAI.Core.Qualita
+@using LaboratorioAI.Web.Servizi
+@model RiquadroQualitativo
+@{
+    var c = Model.Conti;
+}
+@* Metodi qualitativi: sensibilità e specificità (08/12/2026, definizione-qualita-pt.md, come il report Access CQest EL 18). *@
+<div class="riquadro-qualitativo" style="border:1px solid #D1D5DB;border-left:4px solid #0F766E;border-radius:8px;padding:.5rem .8rem;margin:.6rem 0;break-inside:avoid;max-width:44rem">
+    <strong>@Model.Titolo</strong> <span class="sottotesto">(presenza / assenza)</span>
+    <table class="tabella" style="margin:.3rem 0;width:auto">
+        <thead>
+            <tr>
+                <th class="numerico" title="Veri positivi: trovato e atteso positivi">VP</th>
+                <th class="numerico" title="Falsi negativi: z = −4">FN</th>
+                <th class="numerico" title="Veri negativi: trovato e atteso negativi">VN</th>
+                <th class="numerico" title="Falsi positivi: z = +4">FP</th>
+                <th class="numerico" title="VP / (VP + FN) × 100">Sensibilità</th>
+                <th class="numerico" title="VN / (VN + FP) × 100">Specificità</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td class="numerico">@c.Vp</td>
+                <td class="numerico" style="@(c.Fn > 0 ? "color:#B91C1C;font-weight:700" : "")">@c.Fn</td>
+                <td class="numerico">@c.Vn</td>
+                <td class="numerico" style="@(c.Fp > 0 ? "color:#B91C1C;font-weight:700" : "")">@c.Fp</td>
+                <td class="numerico" style="font-weight:700;@(c.SensibilitaBassa ? "background:#FDE2E2;color:#B91C1C;-webkit-print-color-adjust:exact;print-color-adjust:exact" : "")">@MotoreQualitativi.Percento(c.Sensibilita)</td>
+                <td class="numerico" style="font-weight:700;@(c.SpecificitaBassa ? "background:#FDE2E2;color:#B91C1C;-webkit-print-color-adjust:exact;print-color-adjust:exact" : "")">@MotoreQualitativi.Percento(c.Specificita)</td>
+            </tr>
+        </tbody>
+    </table>
+    <span class="sottotesto">«n.d.» = nessun campione positivo (sensibilità) o negativo (specificità) nel periodo. In rosso i valori sotto il 100%.</span>
+    @if (c.Incoerenti.Count > 0)
+    {
+        <div class="sottotesto" style="margin-top:.4rem;color:#92400E">
+            <strong>Righe non contate</strong> (trovato diverso da atteso ma z = 0, come nel report Access):
+            <ul style="margin:.2rem 0 0 1.1rem;padding:0">
+                @foreach (var p in c.Incoerenti)
+                {
+                    <li>@p.Data?.ToString("dd/MM/yyyy") · @p.NomeParametro@(string.IsNullOrWhiteSpace(p.CodMetodo) ? "" : " (" + p.CodMetodo!.Trim() + ")") · trovato @p.Trovato, atteso @p.Atteso · @(string.IsNullOrWhiteSpace(p.Commenti) ? "senza commento" : p.Commenti)</li>
+                }
+            </ul>
+        </div>
+    }
+</div>

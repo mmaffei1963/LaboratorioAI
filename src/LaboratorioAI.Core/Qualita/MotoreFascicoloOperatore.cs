@@ -42,6 +42,8 @@ public record DoppiPerTipo(TipoDoppio Tipo, ContiFascicolo Conti, IReadOnlyList<
 public record RigaFascicolo
 {
     public string Chiave { get; init; } = "";
+    /// <summary>Solo metodi qualitativi con PT dell'operatore: VP, FN, VN, FP, sensibilità e specificità (08/12/2026).</summary>
+    public ContiQualitativo? Qualitativi { get; init; }
     public string Parametro { get; init; } = "";
     public string Metodo { get; init; } = "";
     public int ProveEseguite { get; init; }
@@ -79,14 +81,15 @@ public record FascicoloOperatore
 public static class MotoreFascicoloOperatore
 {
     /// <summary>
-    /// Esito di un PT: dallo z-score (OK |z| ≤ 2, attenzione 2 &lt; |z| &lt; 3, fuori |z| ≥ 3). PT interni senza z-score
-    /// (metodi qualitativi): trovato diverso da atteso = insoddisfacente, uguale = OK (decisione di Mirko, 07/12/2026,
-    /// come i campioni contaminati della matrice dei rischi). Altrimenti non valutabile.
+    /// Esito di un PT: prima lo z-score (OK |z| ≤ 2, attenzione 2 &lt; |z| &lt; 3, fuori |z| ≥ 3; nei qualitativi z = ±4 è un
+    /// falso negativo/positivo). Solo se lo z manca e il metodo è qualitativo (esterno o interno): trovato diverso da atteso =
+    /// insoddisfacente, uguale = OK. Un quantitativo senza z non è valutabile (decisione di Mirko, 08/12/2026; prima la regola
+    /// trovato ≠ atteso valeva per tutti i PT interni, anche quantitativi).
     /// </summary>
     public static EsitoControllo EsitoDiPt(ProvaPt p)
     {
         if (p.Z is double z) return MotorePt.Esito(z) switch { EsitoPt.Ok => EsitoControllo.Ok, EsitoPt.Warn => EsitoControllo.Attenzione, _ => EsitoControllo.Fuori };
-        if (!p.Esterno && p.Trovato is double t && p.Atteso is double a) return Math.Abs(t - a) > 1e-9 ? EsitoControllo.Fuori : EsitoControllo.Ok;
+        if (p.Qualitativo && p.Trovato is double t && p.Atteso is double a) return Math.Abs(t - a) > 1e-9 ? EsitoControllo.Fuori : EsitoControllo.Ok;
         return EsitoControllo.NonValutabile;
     }
 
@@ -157,6 +160,7 @@ public static class MotoreFascicoloOperatore
                 PtInterni = ContiFascicolo.Da(ptK.Where(p => !p.Esterno).Select(EsitoDiPt)),
                 Pt = ContiFascicolo.Da(ptK.Select(EsitoDiPt)),
                 OkDopoUltimoFail = OkDopoUltimoFail(ptK),
+                Qualitativi = metodi.Any(m => m.Qualitativo) && ptK.Count > 0 ? MotoreQualitativi.Calcola(ptK) : null,
                 Doppi = ContiFascicolo.Da(rip.Select(EsitoDiDoppio)),
                 DoppiPerTipo = rip.GroupBy(p => p.Tipo).OrderBy(g => g.Key)
                     .Select(g => new DoppiPerTipo(g.Key, ContiFascicolo.Da(g.Select(EsitoDiDoppio)), g.Select(p => p.IdMetodo).Distinct().OrderBy(x => x).ToList()))

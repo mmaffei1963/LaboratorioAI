@@ -114,10 +114,13 @@ public class FascicoloOperatoreController : Controller
         // Per metodo
         Foglio(wb, "Per metodo", titolo,
             new[] { "Parametro", "Metodo", "Prove eseguite", "PT", "di cui esterni", "di cui interni", "PT dubbi", "PT insoddisfacenti", "PT OK dopo l'ultimo insoddisfacente", "Classe PT",
-                "Tipo doppi", "Prove in doppio", "Doppi attenzione", "Doppi fuori limite", "Doppi senza limite", "Classe doppi", "χ² diluizioni", "χ² oltre 3,842", "Classe χ²", "Nota" },
+                "Tipo doppi", "Prove in doppio", "Doppi attenzione", "Doppi fuori limite", "Doppi senza limite", "Classe doppi", "χ² diluizioni", "χ² oltre 3,842", "Classe χ²", "VP", "FN", "VN", "FP", "Sensibilità", "Specificità", "Nota" },
             fa.Righe.Select(r => new object?[] { r.Parametro, r.Metodo, r.ProveEseguite, r.Pt.Totale, r.PtEsterni.Totale, r.PtInterni.Totale, r.Pt.Attenzione, r.Pt.Fuori,
                 r.OkDopoUltimoFail, Classe(r.Pt), string.Join(", ", r.DoppiPerTipo.Select(d => DoppiController.NomeBreve(d.Tipo))), r.Doppi.Totale, r.Doppi.Attenzione,
                 r.Doppi.Fuori, r.Doppi.NonValutabili, Classe(r.Doppi), r.Diluizioni.Totale, r.Diluizioni.Fuori, Classe(r.Diluizioni),
+                // 08/12/2026: metodi qualitativi.
+                r.Qualitativi?.Vp, r.Qualitativi?.Fn, r.Qualitativi?.Vn, r.Qualitativi?.Fp,
+                r.Qualitativi is { } q1 ? MotoreQualitativi.Percento(q1.Sensibilita) : null, r.Qualitativi is { } q2 ? MotoreQualitativi.Percento(q2.Specificita) : null,
                 r.SenzaControlli ? "nessun controllo nel periodo" : null }).ToList(),
             fa.Righe.Select(r => r.HaNc ? "#F8CBAD" : r.SenzaControlli ? "#FFE699" : null).ToList());
 

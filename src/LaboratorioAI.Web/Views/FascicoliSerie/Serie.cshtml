@@ -61,6 +61,7 @@
                 <tr>
                     <th rowspan="2">N.</th><th rowspan="2">Parametro / metodo</th><th rowspan="2">PP</th><th rowspan="2">Periodi</th>
                     <th colspan="4" class="fo-gruppo">Proficiency test</th><th colspan="4" class="fo-gruppo">Prove in doppio</th><th colspan="3" class="fo-gruppo">χ² diluizioni</th>
+                    <th rowspan="2" title="Solo metodi qualitativi: sensibilità / specificità sui PT del periodo">S / Sp</th>
                     <th rowspan="2" class="numerico" title="Esiti fuori / insoddisfacenti in tutte le sezioni">NC</th>
                 </tr>
                 <tr>
@@ -74,7 +75,7 @@
                 {
                     var fa = v.Fascicolo;
                     var nc = ModelloSerie.Nc(fa);
-                    <tr class="@(nc > 0 ? "fo-nc" : ModelloSerie.SenzaControlli(fa) ? "fo-vuoto" : "")">
+                    <tr class="@(nc > 0 || fa.Qualitativi?.Bassa == true ? "fo-nc" : ModelloSerie.SenzaControlli(fa) ? "fo-vuoto" : "")">
                         <td><a href="#@(v.Prefisso)fascicolo">@v.Numero</a></td>
                         <td><strong>@fa.Parametro</strong><br /><span class="sottotesto">@fa.Riferimento</span>
                             @if (ModelloSerie.Nota(fa) is string nota) { <br /><span class="sottotesto" style="color:#92400E">@nota</span> }</td>
@@ -91,6 +92,12 @@
                         <td class="numerico">@fa.Diluizioni.Totale</td>
                         <td class="numerico">@(fa.Diluizioni.Fuori > 0 ? fa.Diluizioni.Fuori.ToString() : "")</td>
                         <td><span class="fo-stato @Cl(fa.Diluizioni)">@ClasseTesto(fa.Diluizioni)</span></td>
+                        @* 08/12/2026: metodi qualitativi, in rosso sotto il 100%. *@
+                        <td style="white-space:nowrap">@if (fa.Qualitativi is { } q)
+                            {
+                                <span style="@(q.SensibilitaBassa ? "color:#B91C1C;font-weight:700" : "")">@MotoreQualitativi.Percento(q.Sensibilita)</span><text> / </text><span style="@(q.SpecificitaBassa ? "color:#B91C1C;font-weight:700" : "")">@MotoreQualitativi.Percento(q.Specificita)</span>
+                            }
+                            else { <span class="sottotesto">—</span> }</td>
                         <td class="numerico" style="font-weight:700">@(nc > 0 ? nc.ToString() : "")</td>
                     </tr>
                 }
@@ -98,7 +105,8 @@
         </table>
     </div>
     <p class="sottotesto">Classe sulle prove del periodo, senza recupero: <strong>C</strong> se fuori/insoddisfacenti ≥ 5% o OK &lt; 85%, <strong>B</strong> se OK &lt; 95%, altrimenti <strong>A</strong>; dubbi e «attenzione» pesano come WARN.
-        Righe <span class="fo-nc" style="padding:0 4px">rosse</span>: almeno un esito fuori/insoddisfacente; <span class="fo-vuoto" style="padding:0 4px">gialle</span>: nessun controllo nel periodo.
+        S / Sp: sensibilità e specificità dei metodi qualitativi («n.d.» senza campioni positivi o negativi).
+        Righe <span class="fo-nc" style="padding:0 4px">rosse</span>: almeno un esito fuori/insoddisfacente o S / Sp sotto il 100%; <span class="fo-vuoto" style="padding:0 4px">gialle</span>: nessun controllo nel periodo.
         Il dettaglio di ogni metodo è nel suo fascicolo, nelle pagine seguenti.</p>
 </section>
 

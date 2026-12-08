@@ -46,8 +46,8 @@ PT, prove in doppio e prove eseguite sono abbinati al metodo con la stessa chiav
   - dubbio se 2 < |z| < 3;
   - insoddisfacente se |z| ≥ 3.
 
-  PT **interni senza z-score**: trovato diverso da atteso = insoddisfacente, uguale = OK (decisione 3, come i campioni
-  contaminati della matrice dei rischi). PT esterni senza z: non valutabili.
+  PT **senza z-score**: dal 08/12/2026 solo nei metodi qualitativi (esterni e interni) trovato diverso da atteso =
+  insoddisfacente, uguale = OK; i quantitativi senza z non sono valutabili. Prima la regola valeva per tutti i PT interni.
 - **Esito prove in doppio e χ²**: quelli della pagina Prove in doppio (`ProvaDoppio.Esito`). Le prove MPN contano solo se G è calcolabile.
 - **Classe**: `MotorePt.Classe` sulle sole prove del periodo, **senza recupero** (decisione 2):
   - C se fuori ≥ 5% oppure OK < 85%;
@@ -73,3 +73,10 @@ PT, prove in doppio e prove eseguite sono abbinati al metodo con la stessa chiav
 ## Vincoli
 - ArcLab solo in lettura, nessuna migrazione.
 - Calcoli in Core (`MotoreFascicoloOperatore`) con test (`MotoreFascicoloOperatoreTest`).
+
+## Metodi qualitativi (08/12/2026)
+- Per i metodi qualitativi il fascicolo mostra VP, FN, VN, FP, sensibilità e specificità **dell'operatore**:
+  - nella tabella «Per metodo», sotto il nome (in rosso se sotto il 100%);
+  - nel riquadro dentro il dettaglio dei PT;
+  - nelle colonne del foglio «Per metodo» dell'Excel.
+- Regole in `definizione-qualita-pt.md`.

@@ -44,3 +44,9 @@ public static class GraficiQualita
     /// <summary>Grandezza sull'asse Y della carta.</summary>
     public static string AsseY(TipoDoppio tipo) => tipo switch { TipoDoppio.Micro => "Kp", TipoDoppio.Chimici => "|X1−X2|", TipoDoppio.Diluizioni => "χ²", _ => "G" };
 }
+
+/// <summary>
+/// (08/12/2026) Riquadro «Metodo qualitativo» (Views/Shared/_RiquadroQualitativo.cshtml): VP, FN, VN, FP, sensibilità e
+/// specificità come la tabella del report Access CQest (EL 18), con la nota delle righe non contate.
+/// </summary>
+public sealed record RiquadroQualitativo(LaboratorioAI.Core.Qualita.ContiQualitativo Conti, string Titolo = "Metodo qualitativo");

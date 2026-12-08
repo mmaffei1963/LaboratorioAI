@@ -151,7 +151,8 @@
                             var r = fa.Righe[i];
                             <tr class="@(r.HaNc ? "fo-nc" : r.SenzaControlli ? "fo-vuoto" : "")">
                                 <td><a href="@Url.Content("~/Qualita/FascicoloMetodo?metodo=" + Uri.EscapeDataString(r.Chiave))" title="Apri il fascicolo del metodo (08/12/2026)"><strong>@r.Parametro</strong></a>@if (ppFascicolo.PerChiave.GetValueOrDefault(r.Chiave) is string cpp) { <text> </text><a class="pp-chip" style="display:inline-block;padding:0 7px;border-radius:4px;font-size:.78rem;font-weight:700;background:#E0F2F1;color:#0F766E;text-decoration:none" title="Procedura di prova" href="@Url.Content("~" + LaboratorioAI.Web.Servizi.LinkProcedureProva.Percorso(cpp))">@cpp</a> }<br /><span class="sottotesto">@r.Metodo</span>
-                                    @if (r.SenzaControlli) { <br /><span class="sottotesto" style="color:#92400E">nessun controllo nel periodo</span> }</td>
+                                    @if (r.SenzaControlli) { <br /><span class="sottotesto" style="color:#92400E">nessun controllo nel periodo</span> }
+                                    @if (r.Qualitativi is { } qr) { <br /><span class="sottotesto" style="@(qr.Bassa ? "color:#B91C1C;font-weight:700" : "")" title="Metodo qualitativo: sensibilità / specificità dei PT dell'operatore">qualitativo · @qr.Breve</span> }</td>
                                 <td class="numerico">@(r.ProveEseguite > 0 ? r.ProveEseguite.ToString() : "")</td>
                                 <td class="numerico">@(r.Pt.Totale > 0 ? r.Pt.Totale.ToString() : "")</td>
                                 <td class="numerico">@(r.Pt.Totale > 0 ? $"{r.PtEsterni.Totale} / {r.PtInterni.Totale}" : "")</td>
@@ -191,8 +192,13 @@
             @foreach (var (r, i) in righePt)
             {
                 var prove = fa.ProvePt.Where(p => MotorePt.ChiaveMetodo(p.NomeParametro, p.RifBiblio) == r.Chiave).ToList();
-                <details id="pt-@i" open="@(r.Pt.Fuori + r.Pt.Attenzione > 0)" style="margin:.3rem 0;break-inside:avoid">
-                    <summary style="cursor:pointer"><strong>@r.Parametro</strong> · @r.Metodo · @($"{prove.Count} PT")@(r.Pt.Fuori > 0 ? $", {r.Pt.Fuori} insoddisfacenti" : "")@(r.Pt.Attenzione > 0 ? $", {r.Pt.Attenzione} dubbi" : "")</summary>
+                <details id="pt-@i" open="@(r.Pt.Fuori + r.Pt.Attenzione > 0 || r.Qualitativi?.Bassa == true)" style="margin:.3rem 0;break-inside:avoid">
+                    <summary style="cursor:pointer"><strong>@r.Parametro</strong> · @r.Metodo · @($"{prove.Count} PT")@(r.Pt.Fuori > 0 ? $", {r.Pt.Fuori} insoddisfacenti" : "")@(r.Pt.Attenzione > 0 ? $", {r.Pt.Attenzione} dubbi" : "")@(r.Qualitativi is { } qs ? " · " + qs.Breve : "")</summary>
+                    @* 08/12/2026: metodi qualitativi, sensibilità e specificità dell'operatore. *@
+                    @if (r.Qualitativi is { } q)
+                    {
+                        <partial name="_RiquadroQualitativo" model="@(new LaboratorioAI.Web.Servizi.RiquadroQualitativo(q, "Metodo qualitativo – sensibilità e specificità dell'operatore"))" />
+                    }
                     <table class="tabella" style="margin-top:.3rem">
                         <thead><tr><th>Data</th><th>Est. / int.</th><th>Circuito</th><th>Campione</th><th>Matrice</th><th class="numerico">Trovato</th><th class="numerico">Atteso</th><th class="numerico">z</th><th>Esito</th><th>Commenti / azioni</th></tr></thead>
                         <tbody>

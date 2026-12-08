@@ -37,15 +37,20 @@ public class MotoreFascicoloOperatoreTest
             doppi ?? Array.Empty<ProvaDoppio>(), eseguite ?? Array.Empty<ProveEseguiteMetodo>());
 
     [Fact]
-    public void EsitoPt_ZScore_E_InterniSenzaZ()
+    public void EsitoPt_ZScore_E_QualitativiSenzaZ()
     {
         Assert.Equal(EsitoControllo.Ok, MotoreFascicoloOperatore.EsitoDiPt(Pt(10, Dal, 2.0)));
         Assert.Equal(EsitoControllo.Attenzione, MotoreFascicoloOperatore.EsitoDiPt(Pt(10, Dal, -2.5)));
         Assert.Equal(EsitoControllo.Fuori, MotoreFascicoloOperatore.EsitoDiPt(Pt(10, Dal, 3.0)));
-        // Interni senza z: trovato diverso da atteso = insoddisfacente (decisione 07/12/2026).
-        Assert.Equal(EsitoControllo.Fuori, MotoreFascicoloOperatore.EsitoDiPt(Pt(10, Dal, null, false, trovato: 0, atteso: 1)));
-        Assert.Equal(EsitoControllo.Ok, MotoreFascicoloOperatore.EsitoDiPt(Pt(10, Dal, null, false, trovato: 1, atteso: 1)));
-        // Esterni senza z: non valutabili.
+        // 08/12/2026: prima lo z (anche nei qualitativi: z = 0 con trovato ≠ atteso resta OK, come Access).
+        Assert.Equal(EsitoControllo.Ok, MotoreFascicoloOperatore.EsitoDiPt(Pt(10, Dal, 0, false, trovato: 0, atteso: 1) with { Qualitativo = true }));
+        Assert.Equal(EsitoControllo.Fuori, MotoreFascicoloOperatore.EsitoDiPt(Pt(10, Dal, -4, true, trovato: 0, atteso: 1) with { Qualitativo = true }));
+        // Senza z, solo nei qualitativi (esterni e interni): trovato diverso da atteso = insoddisfacente.
+        Assert.Equal(EsitoControllo.Fuori, MotoreFascicoloOperatore.EsitoDiPt(Pt(10, Dal, null, false, trovato: 0, atteso: 1) with { Qualitativo = true }));
+        Assert.Equal(EsitoControllo.Fuori, MotoreFascicoloOperatore.EsitoDiPt(Pt(10, Dal, null, true, trovato: 0, atteso: 1) with { Qualitativo = true }));
+        Assert.Equal(EsitoControllo.Ok, MotoreFascicoloOperatore.EsitoDiPt(Pt(10, Dal, null, false, trovato: 1, atteso: 1) with { Qualitativo = true }));
+        // Quantitativi senza z: non valutabili, anche interni.
+        Assert.Equal(EsitoControllo.NonValutabile, MotoreFascicoloOperatore.EsitoDiPt(Pt(10, Dal, null, false, trovato: 0, atteso: 1)));
         Assert.Equal(EsitoControllo.NonValutabile, MotoreFascicoloOperatore.EsitoDiPt(Pt(10, Dal, null, true, trovato: 0, atteso: 1)));
     }
 

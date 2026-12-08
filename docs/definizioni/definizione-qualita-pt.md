@@ -66,3 +66,30 @@ Bozza del 04/12/2026. In attesa di due conferme di Mirko (§7) prima di realizza
 ## Da confermare (§7)
 1. Esterno_Interno: quale valore (0 o 1) indica i circuiti esterni?
 2. SQL delle query Access qPT_Riep_Trend_OpMet e qPT_RecOK_AfterFail_OpMet, per riprodurre al centesimo il report 1. In mancanza si usano le regole sopra.
+
+## Metodi qualitativi: sensibilità e specificità (decisioni di Mirko, 08/12/2026)
+- **Quali**: metodi con «Tipo metodo» = qualitativo in ArcLab (tabella TipoMetodo). Verificato sui dati: i loro PT hanno
+  trovato e atteso 0/1 e z 0 o ±4. I PT con trovato 0/1 o il nome con «ricerca» non bastano a riconoscerli. Accreditati
+  qualitativi: Salmonella (250 g, 100 g, 450 g, 2 e 5 U.C., superfici), Listeria (1 e 5 U.C., superfici); con PT solo
+  Salmonella 250 g e Listeria 1 U.C.
+- **Conteggi** (query Access CQQ, CQVP, CQVN, CQFN, CQFP del report CQest, EL 18), sulle prove del periodo e del filtro PT:
+  - VP: trovato + atteso = 2;
+  - VN: trovato + atteso = 0;
+  - FN: z = −4;
+  - FP: z = +4.
+- **Formule**: S = VP / (VP + FN) × 100, Sp = VN / (VN + FP) × 100. Con denominatore 0 il valore è «n.d.».
+  S o Sp sotto il 100% sono in rosso.
+- **Righe non contate**: trovato ≠ atteso ma z = 0, come in Access. Sono elencate sotto il riquadro con data, metodo e
+  commento.
+- **Classe**: la classe A/B/C resta quella di MotorePt (|z| = 4 → insoddisfacente); S e Sp si aggiungono.
+- **Esito di un PT**:
+  - prima lo z;
+  - se lo z manca, solo nei qualitativi (esterni e interni): trovato ≠ atteso = insoddisfacente, uguale = OK;
+  - un quantitativo senza z non è valutabile.
+- **Dove compare**:
+  - PT › Risultati: un riquadro per ogni metodo ArcLab (IdMetodo, come Access);
+  - fascicolo metodo e fascicoli in serie: sul metodo raggruppato;
+  - fascicolo operatore: per metodo e operatore;
+  - matrice dei rischi.
+- **Verifica** con Access: Salmonella AFNOR BRD 07/11-12/05 (250 g), ultimi 4 anni → VP 38, VN 30, S 100%, Sp 100%,
+  uguale al report.

@@ -10,6 +10,7 @@ namespace LaboratorioAI.Dati.ArcLab.Repository;
 /// CQ → metodo → Parametro, ProceduraMetodo (IdMetodi) → SigleProcedura, Organico (IdOperatore).
 /// Differenza voluta: in Access la join con ProceduraMetodo può duplicare le prove se un metodo ha più procedure;
 /// qui si prende UNA procedura per metodo (la attiva più recente), così ogni prova conta una volta sola.
+/// 08/12/2026: Qualitativo dal «Tipo metodo» del metodo (TipoMetodo «qualitativo»), per sensibilità e specificità.
 /// TipoControllo = 1 («Circuito Valutazione Esterna») è l'unico tipo esistente; Esterno_Interno 1 = esterno, 0 = interno.
 /// </remarks>
 public class RepositoryPt : IRepositoryPt
@@ -31,7 +32,9 @@ public class RepositoryPt : IRepositoryPt
         m.IdMetodo, CONVERT(nvarchar(300), par.NomeParametro) AS NomeParametro, CONVERT(nvarchar(100), m.CodMetodo) AS CodMetodo,
         CONVERT(nvarchar(1000), m.DettagliMetodo) AS DettagliMetodo, CONVERT(nvarchar(500), m.RifBiblio) AS RifBiblio,
         pr.SiglaProcedura, pr.CodiceRevisione, pr.DataRevisione,
-        CAST(ISNULL(m.Accreditato, 0) AS bit) AS Accreditato, CAST(ISNULL(pr.Attivo, 0) AS bit) AS ProceduraAttiva
+        CAST(ISNULL(m.Accreditato, 0) AS bit) AS Accreditato, CAST(ISNULL(pr.Attivo, 0) AS bit) AS ProceduraAttiva,
+        CAST(CASE WHEN EXISTS (SELECT 1 FROM TipoMetodo tm WHERE tm.IdTipoMetodo = m.IdTipoMetodo
+                                AND CONVERT(nvarchar(100), tm.TipoMetodo) LIKE '%qualitativ%') THEN 1 ELSE 0 END AS bit) AS Qualitativo
         """;
 
     public async Task<IReadOnlyList<ProvaPt>> ProveAsync(DateTime dal, bool? esterni, bool soloAccreditatiAttivi, CancellationToken ct = default)

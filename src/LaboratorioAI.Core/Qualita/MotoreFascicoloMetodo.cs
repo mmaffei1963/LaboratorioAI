@@ -80,6 +80,10 @@ public record FascicoloMetodo
     public ContiFascicolo Pt { get; init; } = ContiFascicolo.Vuoto;
     /// <summary>PT OK dopo l'ultimo insoddisfacente (informazione: la classe non si recupera).</summary>
     public int OkDopoUltimoFail { get; init; }
+    /// <summary>Metodo qualitativo (Tipo metodo di ArcLab), 08/12/2026.</summary>
+    public bool Qualitativo { get; init; }
+    /// <summary>Solo nei qualitativi: VP, FN, VN, FP, sensibilità e specificità sui PT del fascicolo (periodo, tipo, operatore).</summary>
+    public ContiQualitativo? Qualitativi { get; init; }
     /// <summary>Prove in doppio (micro, chimici, MPN) nel periodo delle prove in doppio.</summary>
     public ContiFascicolo Doppi { get; init; } = ContiFascicolo.Vuoto;
     /// <summary>Prove in doppio per tipo, con gli IdMetodo coinvolti.</summary>
@@ -202,6 +206,8 @@ public static class MotoreFascicoloMetodo
             PtInterni = ContiFascicolo.Da(provePt.Where(p => !p.Esterno).Select(MotoreFascicoloOperatore.EsitoDiPt)),
             Pt = ContiFascicolo.Da(provePt.Select(MotoreFascicoloOperatore.EsitoDiPt)),
             OkDopoUltimoFail = MotoreFascicoloOperatore.OkDopoUltimoFail(provePt),
+            Qualitativo = revisioni.Any(m => m.Qualitativo),
+            Qualitativi = revisioni.Any(m => m.Qualitativo) ? MotoreQualitativi.Calcola(provePt) : null,
             Doppi = ContiFascicolo.Da(rip.Select(MotoreFascicoloOperatore.EsitoDiDoppio)),
             DoppiPerTipo = rip.GroupBy(p => p.Tipo).OrderBy(g => g.Key)
                 .Select(g => new DoppiPerTipo(g.Key, ContiFascicolo.Da(g.Select(MotoreFascicoloOperatore.EsitoDiDoppio)),

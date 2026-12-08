@@ -55,5 +55,10 @@
                 </tbody>
             </table>
         </div>
+        @* 08/12/2026: metodi qualitativi, sensibilità e specificità delle prove mostrate (per IdMetodo, come il report Access CQest). *@
+        if (m.Qualitativo)
+        {
+            <partial name="_RiquadroQualitativo" model="@(new LaboratorioAI.Web.Servizi.RiquadroQualitativo(MotoreQualitativi.Calcola(lista)))" />
+        }
     }
 </section>

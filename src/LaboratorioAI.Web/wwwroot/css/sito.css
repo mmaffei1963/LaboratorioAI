@@ -907,6 +907,9 @@ details summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 .scheda-guida small { color: var(--grigio-500); }
 @media print {
     .intestazione, .navigazione, .pie, .pannello-guida, .barra-strumenti .riga-pulsanti, .chiedi-guida { display: none !important; }
+    /* 08/12/2026: avvisi e promemoria della pagina (aggiornamento AZW, campioni in ritardo, sola lettura) mai in stampa:
+       finivano nei PDF dei fascicoli. */
+    .avviso-azw, .avviso-ritardi, .avviso-sola-lettura { display: none !important; }
     .guida details.situazione { break-inside: avoid; }
 }
 .guida .schermate-telefono { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0; }

@@ -41,6 +41,10 @@ con i suoi periodi, e stamparli in **un unico PDF**.
   «Fascicolo n di N – metodo». La copertina porta «Fascicoli metodo in serie – riepilogo».
 - «Pagina X di Y» conta tutto il documento. Dentro ogni fascicolo le sezioni partono su una pagina nuova; ognuno ha il suo
   riquadro note e firma.
+- Numerazione **continua** (decisione di Mirko, 08/12/2026). Con la stampa del browser «Pagina X di Y» non può ricominciare per
+  ogni fascicolo: è stato verificato con Edge. Le alternative (PDF generato dall'app con Edge e PDFsharp, oppure una pagina
+  «Numera PDF») sono state scartate per ora.
+- Gli avvisi della pagina (AZW, ritardi, sola lettura) non si stampano.
 
 ## Regole
 - ArcLab solo in lettura. I dati si leggono **una volta sola** per tutti i metodi, sul periodo che contiene tutti i periodi
@@ -49,3 +53,8 @@ con i suoi periodi, e stamparli in **un unico PDF**.
 - Classi ed esiti come nel Fascicolo metodo: classe senza recupero; gli operatori esclusi (`Qualita.PT.OperatoriEsclusi`)
   mancano solo dal dettaglio per operatore.
 - Audit: `qualita.fascicoliserie.genera` ed `.esporta` (metodi e periodi), `.ricorda` (predefiniti, spunte, periodi diversi).
+
+## Metodi qualitativi (08/12/2026)
+- In copertina c'è la colonna **S / Sp** (sensibilità / specificità dei qualitativi, «—» per gli altri). La riga è rossa se
+  uno dei due è sotto il 100%.
+- Stesse colonne nell'Excel riassuntivo. Nel fascicolo di ogni qualitativo c'è il riquadro «Metodo qualitativo».

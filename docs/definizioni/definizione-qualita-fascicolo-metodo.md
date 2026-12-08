@@ -66,7 +66,7 @@ Qualità › **Fascicolo metodo** (`/Qualita/FascicoloMetodo`), permesso `qualit
 ### Regole
 - Esiti e classe sono quelli del fascicolo operatore:
   - PT con z: OK se |z| ≤ 2, dubbio se 2 < |z| < 3, insoddisfacente se |z| ≥ 3;
-  - PT interni senza z: trovato diverso da atteso = insoddisfacente;
+  - PT senza z: solo nei metodi qualitativi (esterni e interni) trovato diverso da atteso = insoddisfacente; quantitativi senza z non valutabili (08/12/2026);
   - prove in doppio e χ²: esiti della pagina Prove in doppio, e le MPN contano solo con G calcolabile;
   - classe con `MotorePt.Classe` sulle prove del periodo, senza recupero.
 - Nei totali del metodo contano tutte le prove, anche quelle degli operatori esclusi dalla ripartizione.
@@ -93,3 +93,9 @@ Qualità › **Fascicolo metodo** (`/Qualita/FascicoloMetodo`), permesso `qualit
 ## Vincoli
 - ArcLab solo in lettura, nessuna migrazione.
 - Calcoli in Core (`MotoreFascicoloMetodo`), con i test in `MotoreFascicoloMetodoTest`.
+
+## Metodi qualitativi (08/12/2026)
+- Nella sezione PT dei metodi qualitativi (Tipo metodo di ArcLab) c'è il riquadro «Metodo qualitativo»: VP, FN, VN, FP,
+  sensibilità e specificità sui PT della sezione (periodo, tipo, operatore). Sotto ci sono le righe non contate.
+  Regole in `definizione-qualita-pt.md`.
+- Nel foglio Riepilogo dell'Excel c'è una riga con conteggi e S / Sp.

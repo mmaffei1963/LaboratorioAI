@@ -161,6 +161,13 @@ public class FascicoloMetodoController : Controller
         var coloriRiep = sezioni.Select(s => FascicoloOperatoreController.Colore(s.C)).ToList();
         righeRiep.Add(new object?[] { "PT OK dopo l'ultimo insoddisfacente", null, fa.OkDopoUltimoFail });
         coloriRiep.Add(null);
+        if (fa.Qualitativi is { } q)
+        {
+            // 08/12/2026: metodi qualitativi, come la tabella del report Access CQest (EL 18).
+            righeRiep.Add(new object?[] { "Metodo qualitativo (PT)", $"VP {q.Vp} · FN {q.Fn} · VN {q.Vn} · FP {q.Fp}",
+                null, null, null, null, null, $"Sensibilità {MotoreQualitativi.Percento(q.Sensibilita)} · specificità {MotoreQualitativi.Percento(q.Specificita)}" });
+            coloriRiep.Add(q.Bassa ? "#F8CBAD" : null);
+        }
         righeRiep.Add(new object?[] { "Revisioni ArcLab", string.Join(" / ", fa.Revisioni.Select(r => r.Descrizione)) });
         coloriRiep.Add(null);
         righeRiep.Add(new object?[] { "Procedura di prova", m.Pp is null ? "nessuna PP collegata" : m.Pp.Descrizione });

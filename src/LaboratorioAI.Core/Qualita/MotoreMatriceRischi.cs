@@ -242,8 +242,18 @@ public static class CalcoliMatriceRischi
             p = fail.Count > 0 ? 3 : (warn.Count >= 2 || (double)warn.Count / recenti.Count > 0.10) ? 2 : 1;
         }
         testo += $"Ultimo circuito: {Circuito(ultima)}.";
+        // 08/12/2026: metodi qualitativi, sensibilità e specificità sui circuiti degli ultimi N anni; sotto il 100% probabilità
+        // almeno 2; «n.d.» non cambia la probabilità.
+        ContiQualitativo? q = null;
+        if (recenti.Count > 0 && recenti.Any(x => x.Qualitativo))
+        {
+            q = MotoreQualitativi.Calcola(recenti);
+            testo += " " + MotoreQualitativi.TestoMatrice(q, "nei circuiti esterni del periodo");
+            if (q.Bassa) p = Math.Max(p, 2);
+        }
         return new(AspettoRischio.CircuitiInterlaboratorio, testo, p,
-            new { prove = valide.Count, circuiti = Circuiti(valide), recenti = recenti.Count, dal, ultimo = ultima.Data });
+            new { prove = valide.Count, circuiti = Circuiti(valide), recenti = recenti.Count, dal, ultimo = ultima.Data,
+                  qualitativo = q is null ? null : new { q.Vp, q.Fn, q.Vn, q.Fp, q.Sensibilita, q.Specificita } });
     }
 
     /// <summary>Prove in doppio (ripetibilità micro, chimici, MPN) negli ultimi N anni; il χ² delle diluizioni è riportato come informazione.</summary>
@@ -281,7 +291,8 @@ public static class CalcoliMatriceRischi
 
     /// <summary>
     /// Campioni artificialmente contaminati (PT interni del metodo) negli ultimi N anni. Non soddisfacente: |z| ≥ 3 oppure,
-    /// senza z-score, valore trovato diverso dall'atteso (metodi qualitativi: presenza/assenza).
+    /// senza z-score e solo nei metodi qualitativi, valore trovato diverso dall'atteso. Nei qualitativi si aggiungono sensibilità
+    /// e specificità (08/12/2026): sotto il 100% probabilità almeno 2.
     /// </summary>
     public static PropostaVoceRischio Contaminati(IReadOnlyList<ProvaPt> interne, DateTime dataRiesame, SoglieMatriceRischi s)
     {
@@ -289,13 +300,22 @@ public static class CalcoliMatriceRischi
         var nel = interne.Where(p => p.Data is DateTime d && d >= dal && d <= dataRiesame.Date.AddDays(1)).ToList();
         if (nel.Count == 0)
             return new(AspettoRischio.CampioniContaminati, $"Negli ultimi {s.AnniContaminati} anni (dal {dal:dd/MM/yyyy}) nessuna prova su campioni contaminati registrata.", 2, new { dal, prove = 0 });
+        // 08/12/2026: prima lo z; trovato ≠ atteso solo se lo z manca e il metodo è qualitativo.
         static bool Ko(ProvaPt p) => p.Z is double z ? MotorePt.Esito(z) == EsitoPt.Fail
-            : p.Trovato is double t && p.Atteso is double a && Math.Abs(t - a) > 1e-9;
+            : p.Qualitativo && p.Trovato is double t && p.Atteso is double a && Math.Abs(t - a) > 1e-9;
         var ko = nel.Where(Ko).ToList();
         var testo = $"Su {N(nel.Count)} prove su campioni artificialmente contaminati negli ultimi {s.AnniContaminati} anni (dal {dal:dd/MM/yyyy}) " +
                     (ko.Count == 0 ? "nessun esito non soddisfacente." : $"{ko.Count} {(ko.Count == 1 ? "esito non soddisfacente" : "esiti non soddisfacenti")} ({string.Join("; ", ko.Select(x => $"{x.Data:dd/MM/yyyy}"))}).");
         var p = ko.Count == 0 ? 1 : ko.Count == 1 && (double)ko.Count / nel.Count <= 0.10 ? 2 : 3;
-        return new(AspettoRischio.CampioniContaminati, testo, p, new { dal, prove = nel.Count, nonSoddisfacenti = ko.Count });
+        ContiQualitativo? q = null;
+        if (nel.Any(x => x.Qualitativo))
+        {
+            q = MotoreQualitativi.Calcola(nel);
+            testo += " " + MotoreQualitativi.TestoMatrice(q, "tra i campioni contaminati del periodo");
+            if (q.Bassa) p = Math.Max(p, 2);
+        }
+        return new(AspettoRischio.CampioniContaminati, testo, p, new { dal, prove = nel.Count, nonSoddisfacenti = ko.Count,
+            qualitativo = q is null ? null : new { q.Vp, q.Fn, q.Vn, q.Fp, q.Sensibilita, q.Specificita } });
     }
 
     /// <summary>NC da clienti (numero inserito a mano).</summary>

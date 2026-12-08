@@ -104,6 +104,11 @@
     }
     else
     {
+        @* 08/12/2026: metodi qualitativi, sensibilità e specificità sui PT della sezione. *@
+        if (fa.Qualitativi is { } qual)
+        {
+            <partial name="_RiquadroQualitativo" model="@(new RiquadroQualitativo(qual))" />
+        }
         if (fa.ProvePt.Any(p => p.Z is not null))
         {
             <p style="display:flex;gap:.8rem;flex-wrap:wrap;margin:.4rem 0">

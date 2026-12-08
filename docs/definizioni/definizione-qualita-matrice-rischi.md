@@ -104,3 +104,18 @@ PxG e livello non si salvano: si calcolano in Core (`MotoreMatriceRischi`).
   - soglie per ora fisse nel codice (`SoglieMatriceRischi`), non ancora da Impostazioni.
   - Limite: Salmonella/Listeria alimenti e superfici condividono lo stesso metodo ArcLab → stessi conteggi (manca la distinzione per matrice).
 - **06/12/2026 – fase 3 (valutazione complessiva con AI)**: pulsante per scheda (usa i valori del form, non salva) e «per tutte» nell'elenco (solo schede con valutazione ancora identica alla revisione precedente, 4 richieste in parallelo, testi salvati in bozza); istruzioni in `ValutazioneMatriceAi.Sistema` (solo dati forniti, citare righe ALARP/inaccettabili, niente «sempre positivi» con esiti negativi, stile dell'anno prima). Avviso «valutazione da rivedere» = testo uguale alla revisione precedente e almeno una P cambiata. Schede tolte dalla matrice: disattivate, restano nelle revisioni approvate.
+
+## Metodi qualitativi: sensibilità e specificità (decisioni di Mirko, 08/12/2026)
+- Per i metodi qualitativi (Tipo metodo di ArcLab) il dettaglio proposto riporta VP, FN, VN, FP, sensibilità e specificità:
+  - riga «circuiti interlaboratorio»: PT esterni degli ultimi 4 anni;
+  - riga «campioni artificialmente contaminati»: PT interni degli ultimi 3 anni.
+- S o Sp sotto il 100% → probabilità proposta almeno 2.
+- «n.d.» non cambia la probabilità, ma il dettaglio lo dice esplicitamente:
+  - «Nessun campione positivo nei circuiti esterni del periodo: sensibilità non valutabile»;
+  - lo stesso per i negativi e la specificità, e per i campioni contaminati.
+- Campioni contaminati, non soddisfacente:
+  - |z| ≥ 3;
+  - senza z, solo nei qualitativi: trovato ≠ atteso (prima valeva per tutti).
+- Esempio, Salmonella 250 g sulla bozza del 06/12/2026:
+  - circuiti: VN 3, sensibilità n.d.;
+  - contaminati: VP 28, VN 22, S e Sp 100%.

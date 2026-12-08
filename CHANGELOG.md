@@ -1828,3 +1828,43 @@ Principio: nei documenti per il cliente nessun impegno non richiesto da legge, n
   - test: tests/LaboratorioAI.Core.Tests/MotoreFascicoliSerieTest.cs;
   - documenti: CLAUDE.md e HANDOFF §11 (nuova regola sulle migrazioni), docs/definizioni/definizione-qualita-fascicoli-in-serie.md,
     LEGGIMI.md.
+
+## 08/12/2026 – Stampa: niente avvisi della pagina nei PDF
+- Gli avvisi e promemoria della pagina (aggiornamento dati AZW, campioni in ritardo, «consultazione in sola lettura») non
+  vengono più stampati. Finivano nei PDF di fascicolo metodo, fascicolo operatore e fascicoli in serie. La regola è nel CSS
+  comune, quindi vale per la stampa di tutte le pagine.
+  Verificato con un PDF di Edge: l'avviso AZW era visibile a schermo e nel PDF non c'è.
+- Fascicoli in serie: verificato che con la stampa del browser «Pagina X di Y» non può ricominciare per ogni fascicolo.
+  Con Edge il contatore delle pagine non si azzera e «di Y» è sempre il totale del documento. Resta la numerazione
+  continua, con «Fascicolo n di N – metodo» nel piè di pagina; verificato anche questo su un PDF reale (22 pagine, 4 fascicoli).
+- File: Web/wwwroot/css/sito.css.
+
+## 08/12/2026 – Qualità: metodi qualitativi, sensibilità e specificità
+- **Metodi qualitativi** (presenza/assenza): riconosciuti dal «Tipo metodo» = qualitativo di ArcLab.
+- **Conteggi e formule**: VP (trovato + atteso = 2), VN (= 0), FN (z = −4), FP (z = +4), come le query Access del report
+  CQest (EL 18). Sensibilità = VP / (VP + FN), specificità = VN / (VN + FP), «n.d.» se il denominatore è 0. In rosso sotto il
+  100%. La classe A/B/C non cambia.
+- **Righe non contate**: trovato ≠ atteso ma z = 0, come Access. Sono elencate sotto il riquadro con data, metodo e commento.
+- **Dove**:
+  - **PT › Risultati**: riquadro sotto ogni metodo qualitativo.
+  - **Fascicolo metodo**: riquadro «Metodo qualitativo» nella sezione PT, riga nell'Excel.
+  - **Fascicoli in serie**: colonna S / Sp in copertina e nell'Excel.
+  - **Fascicolo operatore**: S / Sp dell'operatore nella tabella per metodo e nel dettaglio PT; colonne VP…Sp nell'Excel.
+  - **Matrice dei rischi**: S e Sp nel dettaglio proposto di «circuiti interlaboratorio» e «campioni contaminati».
+    Sotto il 100% la probabilità proposta è almeno 2. Con «n.d.» la probabilità non cambia e il dettaglio scrive
+    «nessun campione positivo… sensibilità non valutabile» (o negativo / specificità).
+- **Regola corretta** per i PT senza z-score: prima lo z; se manca, «trovato ≠ atteso = insoddisfacente» solo nei qualitativi
+  (esterni e interni). I quantitativi senza z sono «non valutabili»; prima, se interni, risultavano insoddisfacenti. Vale per
+  fascicoli e campioni contaminati della matrice.
+- **Verifica con Access**: Salmonella AFNOR BRD 07/11-12/05 (250 g), ultimi 4 anni → VP 38, VN 30, S 100%, Sp 100%, come il
+  report.
+- Nessuna migrazione. ArcLab solo in lettura (letto in più il tipo del metodo).
+- File:
+  - Core: Qualita/MotoreQualitativi.cs (nuovo), Qualita/MotorePt.cs (ProvaPt.Qualitativo), Qualita/MotoreFascicoloOperatore.cs,
+    Qualita/MotoreFascicoloMetodo.cs, Qualita/MotoreMatriceRischi.cs;
+  - Dati: ArcLab/Repository/RepositoryPt.cs;
+  - Web: Servizi/GraficiQualita.cs (RiquadroQualitativo), Views/Shared/_RiquadroQualitativo.cshtml, Views/FascicoloMetodo/_Contenuto.cshtml,
+    Views/FascicoliSerie/Serie.cshtml, Views/FascicoloOperatore/Index.cshtml, Views/Pt/Risultati.cshtml,
+    Controllers/FascicoloMetodoController.cs, Controllers/FascicoliSerieController.cs, Controllers/FascicoloOperatoreController.cs;
+  - test: MotoreQualitativiTest.cs (nuovo), MotoreFascicoloOperatoreTest.cs;
+  - documenti: definizioni pt, fascicolo-metodo, fascicolo-operatore, fascicoli-in-serie, matrice-rischi.

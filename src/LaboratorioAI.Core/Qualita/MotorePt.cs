@@ -20,6 +20,8 @@ public record ProvaPt
     public DateTime? DataRevisione { get; init; }
     public bool Accreditato { get; init; }
     public bool ProceduraAttiva { get; init; }
+    /// <summary>Metodo qualitativo (presenza/assenza): in ArcLab «Tipo metodo» = qualitativo (08/12/2026).</summary>
+    public bool Qualitativo { get; init; }
     public int? IdOperatore { get; init; }
     public string? Operatore { get; init; }
     public DateTime? FineServizioOperatore { get; init; }
