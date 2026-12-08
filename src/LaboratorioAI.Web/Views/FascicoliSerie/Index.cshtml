@@ -1,0 +1,171 @@
+@using LaboratorioAI.Core.Qualita
+@using LaboratorioAI.Web.Controllers
+@model ModelloFascicoliSerie
+@{
+    var pr = Model.Predefiniti;
+    string Gg(DateTime? d) => d?.ToString("yyyy-MM-dd") ?? "";
+    string D(DateTime? d) => d?.ToString("dd/MM/yy") ?? "";
+    var reparti = Model.Righe.Select(r => r.Metodo.Reparto).Distinct().Order().ToList();
+    var matrici = Model.Righe.Select(r => r.Metodo.Matrice).Distinct().Order().ToList();
+}
+@* Fascicoli metodo in serie (08/12/2026, docs/definizioni/definizione-qualita-fascicoli-in-serie.md): pagina di scelta. *@
+<style>
+    .fs-gen { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .5rem; align-items: end; }
+    .fs-filtri { display: flex; gap: .6rem; flex-wrap: wrap; align-items: end; margin: .8rem 0 .4rem; }
+    .fs td { vertical-align: top; }
+    .fs select { max-width: 8.5rem; }
+    .fs .fs-date { display: flex; flex-direction: column; gap: 2px; margin-top: 2px; }
+    .fs .fs-date input { width: 8.5rem; font-size: .8rem; }
+    .fs tr.fs-diverso td.fs-per { background: #EEF6FF; }
+    .fs tr.fs-scelto td:first-child { box-shadow: inset 3px 0 0 #0F766E; }
+    .fs-pp { display: inline-block; padding: 0 7px; border-radius: 4px; font-size: .78rem; font-weight: 700; background: #E0F2F1; color: #0F766E; text-decoration: none; }
+    .fs-ei { display: inline-block; min-width: 1.2rem; text-align: center; border-radius: 3px; font-size: .72rem; font-weight: 700; background: #E5E7EB; margin-left: 3px; }
+    .fs-barra { position: sticky; bottom: 0; background: #fff; border-top: 1px solid #D1D5DB; padding: .6rem 0; display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+</style>
+
+@if (TempData["Messaggio"] is string msg) { <section class="riquadro"><strong>@msg</strong></section> }
+@if (TempData["Errore"] is string err) { <section class="riquadro" style="border-left:4px solid #B91C1C"><strong>@err</strong></section> }
+
+<div class="barra-strumenti">
+    <div>
+        <h1>Fascicoli metodo in serie</h1>
+        <p class="sottotitolo">Prepara in una volta i fascicoli di più metodi accreditati, per il riesame e le visite ACCREDIA: copertina con la tabella riassuntiva, poi il fascicolo di ogni metodo (uguale a «Fascicolo metodo»), tutto in un unico PDF con «Stampa / PDF».</p>
+    </div>
+</div>
+
+<form method="post" action="@Url.Content("~/Qualita/FascicoliSerie")" id="fs-form">
+    @Html.AntiForgeryToken()
+    <section class="riquadro">
+        <h2 style="margin-top:0">Impostazioni generali</h2>
+        <div class="fs-gen">
+            <label>Periodo PT
+                <select name="PtAnni">@foreach (var a in MotoreFascicoliSerie.AnniPossibili) { <option value="@a" selected="@(pr.PtAnni == a)">ultimi @a anni</option> }</select>
+            </label>
+            <label>Periodo prove in doppio
+                <select name="DoppiAnni">@foreach (var a in MotoreFascicoliSerie.AnniPossibili) { <option value="@a" selected="@(pr.DoppiAnni == a)">ultimi @a anni</option> }</select>
+            </label>
+            <label>Periodo χ² diluizioni
+                <select name="DiluizioniAnni">@foreach (var a in MotoreFascicoliSerie.AnniPossibili) { <option value="@a" selected="@(pr.DiluizioniAnni == a)">ultimi @a anni</option> }</select>
+            </label>
+            <label>PT
+                <select name="Tipo">
+                    <option value="tutti" selected="@(pr.Tipo == "tutti")">tutti</option>
+                    <option value="esterni" selected="@(pr.Tipo == "esterni")">solo esterni</option>
+                    <option value="interni" selected="@(pr.Tipo == "interni")">solo interni</option>
+                </select>
+            </label>
+        </div>
+        <p class="sottotesto" style="margin:.4rem 0 0">I periodi arrivano fino a oggi (@Model.Oggi.ToString("dd/MM/yyyy")). Per ogni metodo puoi sceglierne uno diverso nella tabella; «predefinito» usa quelli qui sopra.
+            I numeri di PT, doppi e χ² nella tabella sono contati nei periodi predefiniti salvati con «Ricorda» (l'ultimo PT è di sempre).</p>
+    </section>
+
+    <section class="riquadro">
+        <div class="fs-filtri">
+            <label>Reparto
+                <select id="fs-reparto"><option value="">tutti</option>@foreach (var r in reparti) { <option>@r</option> }</select>
+            </label>
+            <label>Matrice
+                <select id="fs-matrice"><option value="">tutte</option>@foreach (var m in matrici) { <option>@m</option> }</select>
+            </label>
+            <label>Cerca<input type="search" id="fs-testo" placeholder="parametro, norma, PP…" autocomplete="off" /></label>
+            <button type="button" class="pulsante pulsante-tenue" id="fs-tutti">Spunta tutti</button>
+            <button type="button" class="pulsante pulsante-tenue" id="fs-nessuno">Nessuno</button>
+            <span class="sottotesto" id="fs-conteggio"></span>
+        </div>
+        <div class="tabella-scorrevole">
+            <table class="tabella fs" id="fs-tabella">
+                <thead>
+                    <tr>
+                        <th></th><th>Parametro / metodo</th><th>Reparto</th><th>Matrice</th><th>PP</th>
+                        <th title="Ultimo PT di sempre, secondo il tipo di PT scelto: E = esterno, I = interno">Ultimo PT</th>
+                        <th class="numerico" title="PT nel periodo predefinito">PT</th><th class="numerico" title="Prove in doppio nel periodo predefinito">Doppi</th><th class="numerico" title="Prove di congruità delle diluizioni nel periodo predefinito">χ²</th>
+                        <th>Periodo PT</th><th>Prove in doppio</th><th>χ² diluizioni</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (var i = 0; i < Model.Righe.Count; i++)
+                    {
+                        var r = Model.Righe[i];
+                        var m = r.Metodo;
+                        var cerca = $"{m.Parametro} {m.Riferimento} {m.Pp}".ToLowerInvariant();
+                        <tr class="@(r.Diverso ? "fs-diverso" : "") @(r.Scelto ? "fs-scelto" : "")" data-reparto="@m.Reparto" data-matrice="@m.Matrice" data-cerca="@cerca">
+                            <td>
+                                <input type="hidden" name="Metodi[@i].Chiave" value="@m.Chiave" />
+                                <input type="checkbox" name="Metodi[@i].Scelto" value="true" checked="@r.Scelto" class="fs-spunta" aria-label="Scegli @m.Parametro" />
+                            </td>
+                            <td><strong>@m.Parametro</strong><br /><span class="sottotesto">@m.Riferimento</span></td>
+                            <td>@m.Reparto</td>
+                            <td>@m.Matrice</td>
+                            <td>@if (m.Pp is string cpp) { <a class="fs-pp" href="@Url.Content("~" + LaboratorioAI.Web.Servizi.LinkProcedureProva.Percorso(cpp))" target="_blank">@cpp</a> } else { <span class="sottotesto">—</span> }</td>
+                            <td style="white-space:nowrap">@if (m.UltimoPt is not null) { @D(m.UltimoPt)<span class="fs-ei" title="@(m.UltimoPtEsterno == true ? "esterno" : "interno")">@(m.UltimoPtEsterno == true ? "E" : "I")</span> } else { <span class="sottotesto">mai</span> }</td>
+                            <td class="numerico">@m.Pt</td>
+                            <td class="numerico">@m.Doppi</td>
+                            <td class="numerico">@m.Diluizioni</td>
+                            @foreach (var (nome, s) in new[] { ("Pt", r.Pt), ("Dp", r.Doppi), ("Dl", r.Diluizioni) })
+                            {
+                                <td class="fs-per">
+                                    <select name="Metodi[@i].@nome" class="fs-scelta">
+                                        <option value="" selected="@(s.Codice == "")">predefinito</option>
+                                        @foreach (var a in MotoreFascicoliSerie.AnniPossibili) { <option value="@a" selected="@(s.Codice == a.ToString())">@a anni</option> }
+                                        <option value="date" selected="@(s.Codice == "date")">date a mano</option>
+                                    </select>
+                                    <div class="fs-date" hidden="@(s.Codice != "date")">
+                                        <input type="date" name="Metodi[@i].@(nome)Dal" value="@Gg(s.Dal)" aria-label="dal" />
+                                        <input type="date" name="Metodi[@i].@(nome)Al" value="@Gg(s.Al)" aria-label="al" />
+                                    </div>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="fs-barra">
+            <button type="submit" class="pulsante" name="Azione" value="prepara" formtarget="_blank" id="fs-prepara">Prepara i fascicoli</button>
+            <button type="submit" class="pulsante pulsante-tenue" name="Azione" value="excel">Excel riassuntivo</button>
+            @if (Model.PuoRicordare)
+            {
+                <button type="submit" class="pulsante pulsante-tenue" name="Azione" value="ricorda" title="Salva per la prossima volta periodi predefiniti, tipo di PT, periodi di ogni metodo e spunte">Ricorda queste impostazioni</button>
+            }
+            else
+            {
+                <span class="sottotesto">Per ricordare le impostazioni serve il permesso «Qualità – gestisci».</span>
+            }
+            <span class="sottotesto" id="fs-attesa"></span>
+        </div>
+    </section>
+</form>
+
+<script>
+    // 08/12/2026: filtri sul lato client, spunte, date a mano.
+    (() => {
+        const righe = [...document.querySelectorAll('#fs-tabella tbody tr')];
+        const rep = document.getElementById('fs-reparto'), mat = document.getElementById('fs-matrice'), testo = document.getElementById('fs-testo');
+        const conta = () => {
+            const n = righe.filter(tr => tr.querySelector('.fs-spunta').checked).length;
+            const v = righe.filter(tr => !tr.hidden).length;
+            document.getElementById('fs-conteggio').textContent = `${n} metodi spuntati · ${v} di ${righe.length} in elenco`;
+        };
+        const filtra = () => {
+            const parole = (testo.value || '').toLowerCase().split(/\s+/).filter(Boolean);
+            righe.forEach(tr => tr.hidden = !((!rep.value || tr.dataset.reparto === rep.value) && (!mat.value || tr.dataset.matrice === mat.value)
+                && parole.every(p => tr.dataset.cerca.includes(p))));
+            conta();
+        };
+        [rep, mat].forEach(x => x.addEventListener('change', filtra));
+        testo.addEventListener('input', filtra);
+        const segna = v => { righe.filter(tr => !tr.hidden).forEach(tr => { tr.querySelector('.fs-spunta').checked = v; tr.classList.toggle('fs-scelto', v); }); conta(); };
+        document.getElementById('fs-tutti').addEventListener('click', () => segna(true));
+        document.getElementById('fs-nessuno').addEventListener('click', () => segna(false));
+        righe.forEach(tr => {
+            tr.querySelector('.fs-spunta').addEventListener('change', e => { tr.classList.toggle('fs-scelto', e.target.checked); conta(); });
+            tr.querySelectorAll('.fs-scelta').forEach(s => s.addEventListener('change', () => {
+                s.nextElementSibling.hidden = s.value !== 'date';
+                tr.classList.toggle('fs-diverso', [...tr.querySelectorAll('.fs-scelta')].some(x => x.value !== ''));
+            }));
+        });
+        document.getElementById('fs-prepara').addEventListener('click', () =>
+            document.getElementById('fs-attesa').textContent = 'Preparo i fascicoli in una nuova scheda: con molti metodi può servire qualche secondo.');
+        conta();
+    })();
+</script>

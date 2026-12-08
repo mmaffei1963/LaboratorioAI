@@ -5609,6 +5609,64 @@ namespace LaboratorioAI.Dati.Migrations
                     b.ToTable("ImportazioniAzw", "provv");
                 });
 
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.ImpostazioneFascicoloMetodo", b =>
+                {
+                    b.Property<int>("IdImpostazioneFascicoloMetodo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdImpostazioneFascicoloMetodo"));
+
+                    b.Property<string>("ChiaveMetodo")
+                        .IsRequired()
+                        .HasMaxLength(850)
+                        .HasColumnType("nvarchar(850)");
+
+                    b.Property<DateTime>("DataModificaUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DiluizioniAl")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("DiluizioniAnni")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DiluizioniDal")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("DoppiAl")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("DoppiAnni")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DoppiDal")
+                        .HasColumnType("date");
+
+                    b.Property<string>("ModificatoDa")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<DateTime?>("PtAl")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("PtAnni")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("PtDal")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("Scelto")
+                        .HasColumnType("bit");
+
+                    b.HasKey("IdImpostazioneFascicoloMetodo");
+
+                    b.HasIndex("ChiaveMetodo")
+                        .IsUnique();
+
+                    b.ToTable("ImpostazioniFascicoloMetodo", "qualita");
+                });
+
             modelBuilder.Entity("LaboratorioAI.Core.Entita.ImpostazionePresenze", b =>
                 {
                     b.Property<int>("IdImpostazione")

@@ -211,9 +211,12 @@ public class FascicoloMetodoController : Controller
     }
 
     /// <summary>Sezioni del riepilogo (con «tutti» i PT esterni, interni e totale), con il loro periodo.</summary>
-    public static List<(string Nome, PeriodoFascicolo Periodo, ContiFascicolo C)> Sezioni(ModelloFascicoloMetodo m)
+    public static List<(string Nome, PeriodoFascicolo Periodo, ContiFascicolo C)> Sezioni(ModelloFascicoloMetodo m) => Sezioni(m.Vista!);
+
+    /// <summary>Sezioni del riepilogo di un fascicolo (anche nella serie).</summary>
+    public static List<(string Nome, PeriodoFascicolo Periodo, ContiFascicolo C)> Sezioni(VistaFascicoloMetodo f)
     {
-        var f = m.Filtri; var fa = m.Fascicolo!;
+        var fa = f.Fascicolo;
         var s = new List<(string, PeriodoFascicolo, ContiFascicolo)>();
         if (f.Esterni != false) s.Add(("PT esterni", f.PeriodoPt, fa.PtEsterni));
         if (f.Esterni != true) s.Add(("PT interni", f.PeriodoPt, fa.PtInterni));
@@ -234,4 +237,26 @@ public sealed record InfoPpFascicolo(string Codice, string? Parametro, int? Revi
 }
 
 public sealed record ModelloFascicoloMetodo(FascicoloMetodoController.FiltriFascicoloMetodo Filtri, IReadOnlyList<(string Chiave, string Nome)> Metodi,
-    FascicoloMetodo? Fascicolo, InfoPpFascicolo? Pp, string? Avviso, string? NomeOperatore);
+    FascicoloMetodo? Fascicolo, InfoPpFascicolo? Pp, string? Avviso, string? NomeOperatore)
+{
+    /// <summary>Dati per la vista condivisa _Contenuto (08/12/2026).</summary>
+    public VistaFascicoloMetodo? Vista => Fascicolo is null ? null
+        : new VistaFascicoloMetodo(Fascicolo, Pp, Filtri.Periodo, Filtri.PeriodoPt, Filtri.PeriodoDoppi, Filtri.PeriodoDiluizioni, Filtri.Tipo,
+            Filtri.Operatore, NomeOperatore);
+}
+
+/// <summary>
+/// (08/12/2026) Quello che serve alla vista condivisa del fascicolo di un metodo (Views/FascicoloMetodo/_Contenuto.cshtml),
+/// usata dal Fascicolo metodo e dai Fascicoli metodo in serie. <paramref name="Periodo"/> è il periodo unico (prove eseguite e
+/// link al fascicolo operatore); <paramref name="Prefisso"/> rende unici gli id quando nella pagina ci sono più fascicoli;
+/// <paramref name="Numero"/> e <paramref name="Totale"/> solo nella serie.
+/// </summary>
+public sealed record VistaFascicoloMetodo(FascicoloMetodo Fascicolo, InfoPpFascicolo? Pp, PeriodoFascicolo Periodo, PeriodoFascicolo PeriodoPt,
+    PeriodoFascicolo PeriodoDoppi, PeriodoFascicolo PeriodoDiluizioni, string Tipo, int? Operatore, string? NomeOperatore,
+    string Prefisso = "", int? Numero = null, int? Totale = null)
+{
+    /// <summary>true = solo esterni, false = solo interni, null = tutti.</summary>
+    public bool? Esterni => Tipo switch { "esterni" => true, "interni" => false, _ => null };
+    /// <summary>Descrizione del tipo di PT.</summary>
+    public string DescrizioneTipo => Tipo switch { "esterni" => "solo PT esterni", "interni" => "solo PT interni", _ => "PT esterni e interni" };
+}

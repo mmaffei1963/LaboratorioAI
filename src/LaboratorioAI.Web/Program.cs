@@ -195,6 +195,7 @@ builder.Services.AddScoped<LaboratorioAI.Dati.CicloAnalitico.ServizioRitardiCamp
 builder.Services.AddScoped<LaboratorioAI.Web.Servizi.ImportatoreCompensiSociExcel>();
 builder.Services.AddScoped<LaboratorioAI.Dati.Qualita.ServizioMatriceRischi>();
 builder.Services.AddScoped<LaboratorioAI.Dati.Qualita.ServizioProcedureProva>(); // 07/12/2026 procedure di prova
+builder.Services.AddScoped<LaboratorioAI.Dati.Qualita.ServizioFascicoliSerie>(); // 08/12/2026 fascicoli metodo in serie
 builder.Services.AddScoped<LaboratorioAI.Web.Servizi.LinkProcedureProva>();
 builder.Services.AddScoped<LaboratorioAI.Web.Servizi.ImportatoreMatriceRischiExcel>();
 builder.Services.AddScoped<LaboratorioAI.Dati.Clienti.ServizioClientiDaSeguire>();

@@ -14,6 +14,7 @@ Servono a Claude Code per sapere *perché* una funzione è fatta così. Regole:
 | definizione-qualita-matrice-rischi.md | Qualità: matrice dei rischi per metodo (Mod. Q03_A), fasi 1–3 |
 | definizione-qualita-fascicolo-operatore.md | Qualità: fascicolo operatore (PT, doppi, χ² per operatore e periodo) |
 | definizione-qualita-fascicolo-metodo.md | Qualità: fascicolo metodo (PT, doppi, χ², operatori e PP di un metodo accreditato) |
+| definizione-qualita-fascicoli-in-serie.md | Qualità: fascicoli metodo in serie (molti metodi, periodi per metodo, copertina, un unico PDF, impostazioni ricordate) |
 | definizione-qualita-procedure-prova.md | Qualità: procedure di prova (PP) consultabili, caricamento dai Word, collegamento ai metodi ArcLab |
 | definizione-presenze.md | Presenze |
 | definizione-compensi-soci.md | Direzione: compensi soci |

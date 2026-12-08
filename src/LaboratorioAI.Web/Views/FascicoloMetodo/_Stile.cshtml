@@ -1,0 +1,53 @@
+@* 08/12/2026: stile del fascicolo di un metodo, condiviso da Fascicolo metodo e Fascicoli metodo in serie. La regola
+   @@page (margini e piè di pagina) la mette ogni pagina. *@
+<style>
+    .fo-filtri { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: .5rem; align-items: end; }
+    .fo-stato { display: inline-block; min-width: 1.8rem; text-align: center; padding: 1px 7px; border-radius: 4px; font-weight: 700; font-size: .8rem; }
+    .fo-A { background: #22A447; color: #fff; }
+    .fo-B { background: #FFE600; color: #111; }
+    .fo-C { background: #E02424; color: #fff; }
+    .fo-nd { background: #E5E7EB; color: #374151; }
+    .fo-riep { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .6rem; margin: .8rem 0; }
+    .fo-card { border: 1px solid #D1D5DB; border-radius: 8px; padding: .5rem .7rem; }
+    .fo-card h3 { margin: 0 0 .2rem; font-size: .95rem; }
+    .fo-card .fo-per { font-size: .75rem; color: #6B7280; margin-bottom: .3rem; }
+    .fo-card dl { display: grid; grid-template-columns: 1fr auto; margin: 0; font-size: .85rem; row-gap: 1px; }
+    .fo-card dd { margin: 0; text-align: right; font-weight: 600; }
+    .fo-card.fo-vuoto { background: #FFF7CC; }
+    .fo-nc { background: #FDE2E2; }
+    .fo-vuoto { background: #FFF7CC; }
+    .fo-a-att { color: #92400E; font-weight: 700; }
+    .fo-a-fuori { color: #B91C1C; font-weight: 700; }
+    .fm-testa { display: grid; grid-template-columns: 2fr 1fr; gap: .8rem; margin-top: 1rem; }
+    .fm-testa > div { border: 1px solid #D1D5DB; border-radius: 8px; padding: .5rem .8rem; }
+    .fm-testa dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px .8rem; margin: 0; font-size: .9rem; }
+    .fm-testa dt { color: #6B7280; }
+    .fm-testa dd { margin: 0; }
+    .fm-pp { border-left: 4px solid #0F766E !important; }
+    .fm-sezione h2 { margin-top: 1.4rem; padding-top: .4rem; border-top: 2px solid #0F766E; }
+    .fm-periodi { margin-top: .5rem; }
+    .fm-periodi > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .5rem; margin-top: .4rem; }
+    .tabella th.fo-gruppo { text-align: center; border-bottom: 2px solid #0F766E; }
+    .fo-firma { display: grid; grid-template-columns: 2fr 1fr; gap: 1rem; margin-top: 1.2rem; break-inside: avoid; }
+    .fo-firma div { border: 1px solid #6B7280; border-radius: 4px; padding: .4rem .6rem; min-height: 6rem; }
+    .fo-solostampa { display: none; }
+    @@media print {
+        .fo-nostampa { display: none !important; }
+        .fo-solostampa { display: block; }
+        .fo-firma.fo-solostampa { display: grid; }
+        .tabella-scorrevole { overflow: visible !important; max-height: none !important; }
+        .fm-sezione { break-before: page; }
+        .fm-sezione h2 { margin-top: 0; }
+        .fm-pt tbody tr { display: table-row !important; }
+        .fo-stato, .fo-nc, .fo-vuoto, .fo-card { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+</style>
+<script>
+    // 08/12/2026: dai numeri di dubbi e insoddisfacenti ai soli PT con quell'esito, nel fascicolo del link (in stampa si vedono tutti).
+    document.addEventListener('click', e => {
+        const a = e.target.closest('a[data-esito-pt]');
+        if (!a) return;
+        const esito = a.dataset.esitoPt;
+        a.closest('.fm-fascicolo')?.querySelectorAll('.fm-pt tbody tr').forEach(tr => tr.hidden = !!esito && tr.dataset.esito !== esito);
+    });
+</script>

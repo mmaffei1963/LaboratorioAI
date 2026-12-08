@@ -56,6 +56,29 @@ public class RepositoryProveOperatore : IRepositoryProveOperatore
             new { Metodi = idMetodi.ToList(), Dal = dal.Date, AlFine = al.Date.AddDays(1) }, cancellationToken: ct, commandTimeout: 120))).ToList();
     }
 
+    // 08/12/2026 (fascicoli in serie): prove eseguite per revisione, operatore e giorno. SOLA LETTURA.
+    public async Task<IReadOnlyList<ProveEseguiteGiorno>> ProveEseguitePerGiornoAsync(IReadOnlyList<int> idMetodi, DateTime dal, DateTime al, CancellationToken ct = default)
+    {
+        if (idMetodi.Count == 0) return Array.Empty<ProveEseguiteGiorno>();
+        const string sql = """
+            SELECT x.IdMetodo, o.IdOrganico AS IdOperatore, LTRIM(RTRIM(ISNULL(o.CognomeOrg, '') + ' ' + ISNULL(o.NomeOrg, ''))) AS Operatore,
+                   o.FineProf AS FineServizioOperatore, x.Giorno, x.N
+            FROM (
+                SELECT rm.IdMetodo, ms.IdOrganico, CAST(d.D AS date) AS Giorno, COUNT(*) AS N
+                FROM prove pr
+                    JOIN rigametodo rm ON rm.IdRigametodo = pr.IdRigaMetodo
+                    JOIN mansione ms ON ms.IdMansione = pr.OperatoreFine
+                    CROSS APPLY (SELECT ISNULL(pr.DataFineProva, pr.DataInizioProva) AS D) d
+                WHERE rm.IdMetodo IN @Metodi AND d.D >= @Dal AND d.D < @AlFine
+                GROUP BY rm.IdMetodo, ms.IdOrganico, CAST(d.D AS date)
+            ) x
+                JOIN Organico o ON o.IdOrganico = x.IdOrganico
+            """;
+        using var cn = await _fabbrica.ApriAsync(ct);
+        return (await cn.QueryAsync<ProveEseguiteGiorno>(new CommandDefinition(sql,
+            new { Metodi = idMetodi.ToList(), Dal = dal.Date, AlFine = al.Date.AddDays(1) }, cancellationToken: ct, commandTimeout: 180))).ToList();
+    }
+
     public async Task<IReadOnlyList<OperatoreArcLab>> OperatoriAsync(DateTime dal, DateTime al, CancellationToken ct = default)
     {
         const string sql = """

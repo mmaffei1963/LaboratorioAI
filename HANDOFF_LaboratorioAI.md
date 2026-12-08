@@ -216,14 +216,22 @@ Gli script di avvio (`Avvia_*.ps1`) impostano `ASPNETCORE_ENVIRONMENT=Developmen
 - **Il codice vive su GitHub** (repository privato), che è la fonte di verità. Mirko lavora da due postazioni: ufficio `PCMAREA01` e portatile (vedi `LAVORARE_DA_DUE_POSTAZIONI.md`; `scripts\PostazioneComune.ps1` riconosce la postazione).
 - **Inizio lavoro**: `INIZIO-LAVORO.bat` scarica le novità con dei controlli e, se sono arrivate migrazioni, propone di aggiornare il database locale.
 - **Sviluppo**: Claude Code lavora **direttamente in `C:\Sviluppo\LaboratorioAI`** e segue `CLAUDE.md`. Per una funzione nuova prima propone e fa le domande, poi sviluppa; alla fine compila (`dotnet build`), lancia i test dei motori (`dotnet test tests\LaboratorioAI.Core.Tests`) e scrive la voce in `CHANGELOG.md` (data, cosa cambia per gli utenti, file toccati, eventuale migrazione). Commit, push e pubblicazioni **non li fa di sua iniziativa**.
-- **Migrazioni**: se cambiano le entità, Claude dà a Mirko i comandi e Mirko li lancia (con LaboratorioAI chiuso):
+- **Migrazioni** (regola di Mirko dell'08/12/2026): se cambiano le entità, **Claude crea e applica la migrazione da solo,
+  solo sul database di sviluppo `LaboratorioAI_Test`**.
+  - Prima dice a Mirko cosa cambia nelle tabelle (tabelle, colonne e indici nuovi o modificati).
+  - Poi lancia i comandi con LaboratorioAI chiuso e `ASPNETCORE_ENVIRONMENT=Development`: la stringa «LaboratorioAI» di
+    `appsettings.Development.json` punta a `LaboratorioAI_Test`.
+  - Dopo la migrazione controlla il contenuto del file generato e che la tabella esista in `LaboratorioAI_Test`.
+  - **Mai comandi verso il database di produzione**: niente `--connection` verso altri database, niente ambiente Production.
 ```powershell
 cd C:\Sviluppo\LaboratorioAI
+$env:ASPNETCORE_ENVIRONMENT = 'Development'
 dotnet ef migrations add <Nome> --context ContestoLaboratorioAI --project src\LaboratorioAI.Dati --startup-project src\LaboratorioAI.Web
 dotnet ef database update --context ContestoLaboratorioAI --project src\LaboratorioAI.Dati --startup-project src\LaboratorioAI.Web
 dotnet build
 ```
-  (`--context` è obbligatorio: nella soluzione ci sono più DbContext.) In produzione la migrazione si applica da sola all'avvio.
+  (`--context` è obbligatorio: nella soluzione ci sono più DbContext.) In produzione la migrazione si applica da sola all'avvio
+  dopo la pubblicazione, che decide Mirko. Sull'altra postazione la applica `INIZIO-LAVORO.bat` dopo il pull.
 - **Fine lavoro**: `FINE-LAVORO.bat` fa commit e push; si blocca se trova password in chiaro, configurazioni locali, database o file oltre 50 MB.
 - **Pubblicazione**: solo dal PC dell'ufficio e solo quando Mirko lo decide (§10).
 - I motori di calcolo stanno in Core come funzioni pure, con test in `tests\LaboratorioAI.Core.Tests`.

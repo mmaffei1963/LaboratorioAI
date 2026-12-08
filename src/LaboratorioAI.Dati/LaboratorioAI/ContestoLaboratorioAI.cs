@@ -219,6 +219,7 @@ public class ContestoLaboratorioAI : DbContext
     public DbSet<SezioneProceduraProva> SezioniProcedureProva => Set<SezioneProceduraProva>();
     public DbSet<ImmagineProceduraProva> ImmaginiProcedureProva => Set<ImmagineProceduraProva>();
     public DbSet<ProceduraProvaMetodoArcLab> ProcedureProvaMetodiArcLab => Set<ProceduraProvaMetodoArcLab>();
+    public DbSet<ImpostazioneFascicoloMetodo> ImpostazioniFascicoloMetodo => Set<ImpostazioneFascicoloMetodo>(); // 08/12/2026 fascicoli metodo in serie
 
     // Compensi soci (21/10/2026, schema soci)
     public DbSet<Socio> Soci => Set<Socio>();

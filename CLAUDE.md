@@ -15,8 +15,10 @@ Istruzioni per Claude Code in questo repository. Leggile a ogni sessione; per il
 1. **Mai scrivere su ArcLab** (database `LabAnalisiDati`) né su AZW: **sola lettura**, nessuna eccezione. In produzione
    l'account di servizio ha solo `db_datareader`. Le query ArcLab sono solo `SELECT` (Dapper, `IFabbricaConnessioniArcLab`).
 2. **Nessuna cancellazione fisica**: si disattiva (`Attivo`/`Attiva = false`), si annulla (stato «Annullata»), si marca.
-3. **Schema del database solo con migrazioni EF Core**, che **crea e applica Mirko**: tu modifichi entità e configurazioni,
-   poi gli dai i comandi (sotto). Mai SQL a mano sul database, mai creare tu la migrazione senza che lui lo chieda.
+3. **Schema del database solo con migrazioni EF Core**. Dall'08/12/2026 **le crei e le applichi tu, solo sul database di
+   sviluppo `LaboratorioAI_Test`**, dopo aver detto a Mirko cosa cambia nelle tabelle (tabelle, colonne, indici).
+   **Mai comandi verso il database di produzione** (niente `--connection` verso altri database, niente ambiente Production).
+   Mai SQL a mano per cambiare lo schema. In produzione la migrazione si applica da sola alla pubblicazione, che decide Mirko.
 4. **Segreti** (chiave Anthropic, password SMTP Brevo, `AgenteSegreto`, credenziali `svc_labai`, `sa`, password del portale):
    mai nel codice, nel repository, nei log o in chat. Non leggere né riportare `appsettings.Production.json`. Se Mirko sta per
    incollare una password, fermalo. In sviluppo i segreti stanno negli user-secrets.
@@ -56,9 +58,12 @@ dotnet test tests\LaboratorioAI.Core.Tests     # test dei motori
 .\Avvia_LaboratorioAI.bat                      # app per i colleghi su http://localhost:5080 (db LaboratorioAI_Test)
 .\Avvia_Portale.bat                            # portale clienti su http://localhost:5081
 ```
-Migrazione (con LaboratorioAI chiuso; `--context` obbligatorio, nella soluzione ci sono più DbContext):
+Migrazione, solo su `LaboratorioAI_Test`: la lanci tu con LaboratorioAI chiuso e l'ambiente Development, che in
+`appsettings.Development.json` punta a `LaboratorioAI_Test`. `--context` è obbligatorio, perché nella soluzione ci sono
+più DbContext. Dopo, controlla il file generato e che la modifica sia arrivata in `LaboratorioAI_Test`.
 ```powershell
 cd C:\Sviluppo\LaboratorioAI
+$env:ASPNETCORE_ENVIRONMENT = 'Development'
 dotnet ef migrations add <Nome> --context ContestoLaboratorioAI --project src\LaboratorioAI.Dati --startup-project src\LaboratorioAI.Web
 dotnet ef database update --context ContestoLaboratorioAI --project src\LaboratorioAI.Dati --startup-project src\LaboratorioAI.Web
 ```

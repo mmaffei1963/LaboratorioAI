@@ -1,0 +1,110 @@
+@using LaboratorioAI.Core.Qualita
+@using LaboratorioAI.Web.Controllers
+@model ModelloSerie
+@{
+    string Cl(ContiFascicolo c) => c.Totale == 0 ? "fo-nd" : c.Classe switch { "A" => "fo-A", "B" => "fo-B", "C" => "fo-C", _ => "fo-nd" };
+    string ClasseTesto(ContiFascicolo c) => c.Totale == 0 ? "—" : c.Classe;
+    // Testo dentro <style>: le entità HTML non si decodificano, quindi si scrive così com'è (Html.Raw) togliendo i caratteri
+    // che chiuderebbero la stringa CSS o il tag (barra rovesciata, virgolette, < > e a capo).
+    string Css(string s) => new string(s.Select(c => c < ' ' || c == (char)92 || c is '"' or '<' or '>' ? ' ' : c).ToArray());
+    var n = Model.Fascicoli.Count;
+}
+@* Fascicoli metodo in serie (08/12/2026, docs/definizioni/definizione-qualita-fascicoli-in-serie.md): copertina e fascicoli
+   in sequenza, da stampare in un unico PDF. Ogni fascicolo ha la sua «pagina con nome» (CSS page: fsN), così il piè di pagina
+   porta il suo metodo e il fascicolo parte sempre su una pagina nuova; «Pagina X di Y» conta tutto il documento. *@
+<partial name="~/Views/FascicoloMetodo/_Stile.cshtml" />
+<style>
+    .fs-cop th, .fs-cop td { font-size: .82rem; vertical-align: top; }
+    .fs-cop tr.fo-nc td { background: #FDE2E2; }
+    .fs-cop tr.fo-vuoto td { background: #FFF7CC; }
+    .fs-cop th.fo-gruppo { text-align: center; border-bottom: 2px solid #0F766E; }
+    .fs-cop .fs-per { white-space: nowrap; font-size: .75rem; color: #374151; }
+    .fs-fascicolo { margin-top: 2rem; padding-top: 1rem; border-top: 4px solid #0F766E; }
+    @@media print {
+        .fs-fascicolo { margin-top: 0; padding-top: 0; border-top: none; }
+        .fs-cop tr td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        @@page {
+            size: A4 landscape; margin: 10mm 10mm 12mm;
+            @@bottom-left { content: "Fascicoli metodo in serie – riepilogo"; font-size: 7pt; color: #374151; }
+            @@bottom-right { content: "Pagina " counter(page) " di " counter(pages); font-size: 8pt; }
+        }
+        @foreach (var v in Model.Fascicoli)
+        {
+            var piede = Css($"Fascicolo {v.Numero} di {n} – {v.Fascicolo.Parametro} – {v.Fascicolo.Riferimento}");
+            @Html.Raw($".fs-f{v.Numero} {{ page: fs{v.Numero}; }}\n")
+            @Html.Raw($"@page fs{v.Numero} {{ size: A4 landscape; margin: 10mm 10mm 12mm; @bottom-left {{ content: \"{piede}\"; font-size: 7pt; color: #374151; }} @bottom-right {{ content: \"Pagina \" counter(page) \" di \" counter(pages); font-size: 8pt; }} }}\n")
+        }
+    }
+</style>
+
+<div class="barra-strumenti fo-nostampa">
+    <div>
+        <h1>Fascicoli metodo in serie</h1>
+        <p class="sottotitolo">@n fascicoli pronti. Premi «Stampa / PDF» e scegli «Salva come PDF» per avere un unico file; ogni fascicolo inizia su una pagina nuova.</p>
+    </div>
+    <div style="display:flex;gap:.4rem;align-items:flex-start">
+        <button type="button" class="pulsante" onclick="window.print()">Stampa / PDF</button>
+        <a class="pulsante pulsante-tenue" href="@Url.Content("~/Qualita/FascicoliSerie")">Torna alla scelta</a>
+    </div>
+</div>
+
+<section class="riquadro">
+    @* Copertina *@
+    <h1 style="margin:0 0 .3rem">Fascicoli metodo – riepilogo</h1>
+    <p style="margin:0 0 .6rem">
+        <strong>MARE.A srl – Laboratorio</strong> (ISO/IEC 17025, ACCREDIA n° 00729) · prodotto il @Model.Data.ToString("dd/MM/yyyy 'alle' HH:mm")
+        da <strong>@Model.Chi</strong> · @FascicoliSerieController.DescrizioneTipo(Model.Tipo) · @n metodi · dati ArcLab
+    </p>
+    <div class="tabella-scorrevole">
+        <table class="tabella fs-cop">
+            <thead>
+                <tr>
+                    <th rowspan="2">N.</th><th rowspan="2">Parametro / metodo</th><th rowspan="2">PP</th><th rowspan="2">Periodi</th>
+                    <th colspan="4" class="fo-gruppo">Proficiency test</th><th colspan="4" class="fo-gruppo">Prove in doppio</th><th colspan="3" class="fo-gruppo">χ² diluizioni</th>
+                    <th rowspan="2" class="numerico" title="Esiti fuori / insoddisfacenti in tutte le sezioni">NC</th>
+                </tr>
+                <tr>
+                    <th class="numerico">Prove</th><th class="numerico">Dubbi</th><th class="numerico">Insodd.</th><th>Classe</th>
+                    <th class="numerico">Prove</th><th class="numerico">Attenz.</th><th class="numerico">Fuori</th><th>Classe</th>
+                    <th class="numerico">Prove</th><th class="numerico">Oltre</th><th>Classe</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var v in Model.Fascicoli)
+                {
+                    var fa = v.Fascicolo;
+                    var nc = ModelloSerie.Nc(fa);
+                    <tr class="@(nc > 0 ? "fo-nc" : ModelloSerie.SenzaControlli(fa) ? "fo-vuoto" : "")">
+                        <td><a href="#@(v.Prefisso)fascicolo">@v.Numero</a></td>
+                        <td><strong>@fa.Parametro</strong><br /><span class="sottotesto">@fa.Riferimento</span>
+                            @if (ModelloSerie.Nota(fa) is string nota) { <br /><span class="sottotesto" style="color:#92400E">@nota</span> }</td>
+                        <td>@(v.Pp?.Descrizione ?? "—")</td>
+                        <td class="fs-per">PT @v.PeriodoPt.Descrizione<br />Doppi @v.PeriodoDoppi.Descrizione<br />χ² @v.PeriodoDiluizioni.Descrizione</td>
+                        <td class="numerico">@fa.Pt.Totale</td>
+                        <td class="numerico">@(fa.Pt.Attenzione > 0 ? fa.Pt.Attenzione.ToString() : "")</td>
+                        <td class="numerico">@(fa.Pt.Fuori > 0 ? fa.Pt.Fuori.ToString() : "")</td>
+                        <td><span class="fo-stato @Cl(fa.Pt)">@ClasseTesto(fa.Pt)</span></td>
+                        <td class="numerico">@fa.Doppi.Totale</td>
+                        <td class="numerico">@(fa.Doppi.Attenzione > 0 ? fa.Doppi.Attenzione.ToString() : "")</td>
+                        <td class="numerico">@(fa.Doppi.Fuori > 0 ? fa.Doppi.Fuori.ToString() : "")</td>
+                        <td><span class="fo-stato @Cl(fa.Doppi)">@ClasseTesto(fa.Doppi)</span></td>
+                        <td class="numerico">@fa.Diluizioni.Totale</td>
+                        <td class="numerico">@(fa.Diluizioni.Fuori > 0 ? fa.Diluizioni.Fuori.ToString() : "")</td>
+                        <td><span class="fo-stato @Cl(fa.Diluizioni)">@ClasseTesto(fa.Diluizioni)</span></td>
+                        <td class="numerico" style="font-weight:700">@(nc > 0 ? nc.ToString() : "")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <p class="sottotesto">Classe sulle prove del periodo, senza recupero: <strong>C</strong> se fuori/insoddisfacenti ≥ 5% o OK &lt; 85%, <strong>B</strong> se OK &lt; 95%, altrimenti <strong>A</strong>; dubbi e «attenzione» pesano come WARN.
+        Righe <span class="fo-nc" style="padding:0 4px">rosse</span>: almeno un esito fuori/insoddisfacente; <span class="fo-vuoto" style="padding:0 4px">gialle</span>: nessun controllo nel periodo.
+        Il dettaglio di ogni metodo è nel suo fascicolo, nelle pagine seguenti.</p>
+</section>
+
+@foreach (var v in Model.Fascicoli)
+{
+    <section class="riquadro fs-fascicolo fs-f@(v.Numero)">
+        <partial name="~/Views/FascicoloMetodo/_Contenuto.cshtml" model="v" />
+    </section>
+}

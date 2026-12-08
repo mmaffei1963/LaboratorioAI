@@ -1784,3 +1784,47 @@ Principio: nei documenti per il cliente nessun impegno non richiesto da legge, n
     Views/ProcedureProva/Scheda.cshtml, Navigazione/MenuApplicazione.cs;
   - test: tests/LaboratorioAI.Core.Tests/MotoreFascicoloMetodoTest.cs;
   - documenti: docs/definizioni/definizione-qualita-fascicolo-metodo.md, LEGGIMI.md.
+
+## 08/12/2026 – Qualità: grafico z-score, punti con la stessa data
+- **Grafico z-score** di PT › Grafico e del Fascicolo metodo (stessa vista condivisa):
+  - **Stessa data**: le prove con la stessa data non si sovrappongono più. I punti sono affiancati in orizzontale (9 px l'uno
+    dall'altro, nell'ordine della legenda) e il valore di z non cambia.
+    Esempio: m403 del 20/03/25, tre operatori con z 0,20 / 0,17 / 0,20.
+  - **Passaggio del mouse**: su un punto si leggono data, circuito, operatore e z.
+  - **Una sola data** (o date entro 60 giorni): l'asse del tempo si allarga di 6 mesi per parte attorno alle prove, invece
+    dell'intervallo di un mese di prima. Con al massimo 3 date, queste sono scritte sotto l'asse.
+- Il Fascicolo operatore non ha il grafico z-score: per lui non cambia nulla. Nessuna migrazione.
+- File: Web/Views/Shared/_GraficoZPt.cshtml.
+
+## 08/12/2026 – Qualità: fascicoli metodo in serie
+- Nuova pagina **Qualità › Fascicoli metodo in serie** (permesso `qualita.consulta`): prepara in una volta i fascicoli di più
+  metodi accreditati, per il riesame e le visite ACCREDIA.
+  - **Scelta**: elenco dei metodi accreditati (revisioni unite) con spunta, reparto, matrice, PP, ultimo PT di sempre secondo
+    il tipo scelto (E = esterno, I = interno), numero di PT / doppi / χ² nei periodi predefiniti. Filtri per reparto, matrice
+    e testo; «Spunta tutti» / «Nessuno» sui metodi visibili.
+  - **Periodi**: predefiniti in alto (PT, prove in doppio, χ²: ultimi 4 / 6 / 8 / 10 anni; tipo di PT tutti / esterni /
+    interni). Per ogni metodo e sezione: «predefinito», 4–10 anni o «date a mano». Le righe con periodi diversi sono evidenziate.
+  - **Ricorda queste impostazioni** (solo con `qualita.gestisci`): salva predefiniti, periodi di ogni metodo e spunte.
+  - **Prepara i fascicoli** (si apre in una nuova scheda): copertina con data, chi l'ha prodotta, tipo di PT e tabella
+    riassuntiva (PP, periodi, classi PT / doppi / χ², NC; righe rosse con NC, gialle senza controlli). Poi il fascicolo di ogni
+    metodo, identico al Fascicolo metodo.
+  - **Stampa / PDF**: un unico PDF dal browser. Ogni fascicolo parte su una pagina nuova, con il piè di pagina «Fascicolo n di
+    N – metodo»; «Pagina X di Y» conta tutto il documento. **Excel riassuntivo** con la tabella della copertina.
+  - Dati di ArcLab letti una volta sola per tutti i metodi (sola lettura), elaborazione immediata.
+    Audit: `qualita.fascicoliserie.genera`, `.esporta`, `.ricorda`, con metodi e periodi.
+- Il contenuto del Fascicolo metodo è ora in una vista condivisa (`_Contenuto` + `_Stile`): la pagina singola resta identica,
+  verificato confrontando l'HTML prima e dopo su 5 casi.
+- **Migrazione `FascicoliMetodoSerie`**: nuova tabella `qualita.ImpostazioniFascicoloMetodo` (un record per metodo: spunta e
+  periodi ricordati, indice unico su ChiaveMetodo). I predefiniti stanno in `Configurazioni`, chiave
+  `Qualita.FascicoliSerie.Predefiniti`. Già applicata a `LaboratorioAI_Test`; in produzione si applica da sola alla pubblicazione.
+- File:
+  - Core: Entita/ImpostazioneFascicoloMetodo.cs, Qualita/MotoreFascicoliSerie.cs, Repository/IRepositoryProveOperatore.cs;
+  - Dati: LaboratorioAI/Configurazioni/ConfigurazioneImpostazioneFascicoloMetodo.cs, LaboratorioAI/ContestoLaboratorioAI.cs,
+    Migrations/20261208172419_FascicoliMetodoSerie*, Qualita/ServizioFascicoliSerie.cs,
+    ArcLab/Repository/RepositoryProveOperatore.cs;
+  - Web: Controllers/FascicoliSerieController.cs, Controllers/FascicoloMetodoController.cs (VistaFascicoloMetodo),
+    Servizi/LinkProcedureProva.cs (PpPerChiaveAsync), Views/FascicoliSerie/Index.cshtml, Views/FascicoliSerie/Serie.cshtml,
+    Views/FascicoloMetodo/Index.cshtml, _Contenuto.cshtml, _Stile.cshtml, Navigazione/MenuApplicazione.cs, Program.cs;
+  - test: tests/LaboratorioAI.Core.Tests/MotoreFascicoliSerieTest.cs;
+  - documenti: CLAUDE.md e HANDOFF §11 (nuova regola sulle migrazioni), docs/definizioni/definizione-qualita-fascicoli-in-serie.md,
+    LEGGIMI.md.
