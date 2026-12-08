@@ -1739,3 +1739,48 @@ Principio: nei documenti per il cliente nessun impegno non richiesto da legge, n
   Web/Views/ProcedureProva/*.cshtml, Web/Views/MatriceRischi/Scheda.cshtml, Web/Views/Doppi/Index.cshtml,
   Web/Views/FascicoloOperatore/Index.cshtml, Web/Views/Pt/Copertura.cshtml, Web/Navigazione/MenuApplicazione.cs, Program.cs (2 righe DI),
   tests/LaboratorioAI.Core.Tests/MotoreProcedureProvaTest.cs, docs/definizioni/definizione-qualita-procedure-prova.md, LEGGIMI.md.
+
+## 08/12/2026 – Qualità: filtro «Tipo di piano» nell'Elenco strumenti
+- Nuova riga «Tipo di piano» sopra i filtri dell'Elenco strumenti, a scelta multipla: Taratura ordinaria (26), Taratura
+  primaria (25), Controllo funzionamento (7), Manutenzione (6), Pulizia (24). Nessuno spuntato = tutti i piani (come prima).
+- Con un tipo scelto: compaiono solo gli strumenti con almeno un piano attivo di quel tipo; colonna «Piani del tipo», stato
+  (scaduto / in scadenza / in regola / mai eseguito) e prossima scadenza calcolati solo su quei piani; «Ultima taratura» diventa
+  «Ultima esecuzione» (dei piani di quel tipo). Lo stato «Senza piano» mostra gli strumenti in uso senza un piano attivo di quel tipo.
+- Si combina con ricerca, gruppo, collocazione, stato e «anche non in uso». Stampa: sotto il titolo «Tipo di piano: …».
+  Excel: stessi filtri della pagina (anche gruppo, collocazione, stato e ricerca), tipo nel nome del file
+  (es. `Elenco_strumenti_Taratura-ordinaria_Taratura-primaria_20261208.xlsx`) e in una riga sotto la tabella.
+- Il contatore in home non cambia. Nessuna migrazione. ArcLab solo in lettura.
+- File: Core/Modelli/ModelliQualitaStrumenti.cs (AttivitaStrumenti, MotoreScadenzeStrumenti.PerAttivita/FiltraPerAttivita/Visibile),
+  Web/Controllers/QualitaController.cs, Web/Views/Qualita/Strumenti.cshtml, Web/wwwroot/js/moduli/qualita.js,
+  tests/LaboratorioAI.Core.Tests/FiltroTipoPianoStrumentiTest.cs, docs/definizioni/definizione-qualita-strumenti.md.
+
+## 08/12/2026 – Qualità: Fascicolo metodo
+- Nuova voce «Fascicolo metodo» in Qualità, dopo «Fascicolo operatore» (permesso qualita.consulta). È il gemello del fascicolo
+  operatore: scelto un metodo accreditato (revisioni unite), mostra tutta la sua storia di controllo qualità.
+- **Filtri**: metodo, operatore (anche chi non è più in servizio), PT tutti/esterni/interni. Periodo predefinito gli ultimi
+  4 anni, con la possibilità di dare un periodo diverso a PT, prove in doppio e χ² diluizioni.
+- **Contenuto**:
+  - intestazione con parametro, riferimento, revisioni ArcLab e PP vigente collegata (link alla scheda);
+  - riepilogo per sezione con classe A/B/C (regole del fascicolo operatore, senza recupero);
+  - grafico degli z-score e carte di controllo delle prove in doppio e del χ², una per revisione;
+  - tabella per operatore con le prove eseguite sul metodo (nuova query ArcLab in sola lettura) e il link al suo fascicolo
+    operatore;
+  - dettaglio dei PT.
+  - I numeri di NC portano al dettaglio PT nella pagina oppure a Prove in doppio, già filtrato con tutte le revisioni.
+- **Stampa/PDF** A4 orizzontale: ogni sezione su una pagina nuova, metodo e «Pagina X di Y» nel piè di pagina, riquadro note
+  e firma. **Excel** con i fogli Riepilogo, PT, Doppi, Diluizioni, Operatori; export in audit (`qualita.fascicolometodo.esporta`).
+- **Link al fascicolo metodo** dal nome del metodo in: fascicolo operatore, sintesi Prove in doppio, copertura PT, scheda
+  della matrice dei rischi, scheda PP.
+- Grafico z-score e carta di controllo spostati in due viste condivise. PT › Grafico e Prove in doppio restano identiche,
+  verificato confrontando le pagine prima e dopo.
+- Nessuna migrazione. ArcLab solo in lettura.
+- File:
+  - Core: Qualita/MotoreFascicoloMetodo.cs, Repository/IRepositoryProveOperatore.cs;
+  - Dati: ArcLab/Repository/RepositoryProveOperatore.cs;
+  - Web: Controllers/FascicoloMetodoController.cs, Controllers/FascicoloOperatoreController.cs (Foglio e colori riusabili),
+    Servizi/GraficiQualita.cs, Views/FascicoloMetodo/Index.cshtml, Views/Shared/_GraficoZPt.cshtml,
+    Views/Shared/_CartaControlloDoppi.cshtml, Views/Pt/Grafico.cshtml, Views/Doppi/Index.cshtml, Views/Doppi/Sintesi.cshtml,
+    Views/Pt/Copertura.cshtml, Views/FascicoloOperatore/Index.cshtml, Views/MatriceRischi/Scheda.cshtml,
+    Views/ProcedureProva/Scheda.cshtml, Navigazione/MenuApplicazione.cs;
+  - test: tests/LaboratorioAI.Core.Tests/MotoreFascicoloMetodoTest.cs;
+  - documenti: docs/definizioni/definizione-qualita-fascicolo-metodo.md, LEGGIMI.md.

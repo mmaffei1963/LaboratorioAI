@@ -1,0 +1,62 @@
+@using LaboratorioAI.Core.Qualita
+@using LaboratorioAI.Web.Servizi
+@model CartaControlloDoppi
+@{
+    // 08/12/2026: vista condivisa (Prove in doppio, Fascicolo metodo). Carta di controllo (05/12/2026) come nei report
+    // Access: punti in ordine di tempo, linee dei limiti della revisione. L'elemento <text> si scrive con Html.Raw perché in
+    // Razor <text> è riservato.
+    var tipo = Model.Tipo;
+    var punti = Model.Punti;
+    var linee = Model.Linee;
+    var it = System.Globalization.CultureInfo.GetCultureInfo("it-IT");
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    string Ni(double v) => v.ToString("0.##", inv);
+    string D(DateTime? d) => d?.ToString("dd/MM/yy") ?? "";
+    Microsoft.AspNetCore.Html.IHtmlContent Testo(double x, double y, string attributi, string contenuto) =>
+        Html.Raw($"<text x=\"{Ni(x)}\" y=\"{Ni(y)}\" {attributi}>{System.Net.WebUtility.HtmlEncode(contenuto)}</text>");
+    var titoloCarta = GraficiQualita.TitoloCarta(tipo);
+    var asseY = GraficiQualita.AsseY(tipo);
+    const double W = 900, Hc = 280, ml = 56, mr = 90, mt = 28, mb = 46;
+    var yMax = Math.Max(punti.Count == 0 ? 1 : punti.Max(p => p.ValoreCarta!.Value), linee.Count == 0 ? 0 : linee.Max(l => l.Valore)) * 1.15;
+    if (yMax <= 0) yMax = 1;
+    double Xc(int i) => ml + (punti.Count <= 1 ? (W - ml - mr) / 2 : i * (W - ml - mr) / (punti.Count - 1));
+    double Yc(double v) => mt + (1 - Math.Min(v, yMax) / yMax) * (Hc - mt - mb);
+    var passoEtichette = Math.Max(1, (int)Math.Ceiling(punti.Count / 30.0));
+}
+@if (punti.Count > 0)
+{
+    <div style="break-inside:avoid;margin-top:.6rem">
+        @if (Model.Sottotitolo is string sot) { <p class="sottotesto" style="margin:0 0 .2rem">@sot</p> }
+        <svg viewBox="0 0 @Ni(W) @Ni(Hc)" style="width:100%;max-width:@(Ni(W))px;height:auto;border:1px solid #E5E7EB;background:#fff" role="img" aria-label="Carta di controllo">
+            @Testo(W / 2, 16, "font-size=\"12\" font-weight=\"700\" text-anchor=\"middle\"", titoloCarta)
+            <line x1="@Ni(ml)" x2="@Ni(ml)" y1="@Ni(mt)" y2="@Ni(Hc - mb)" stroke="#6B7280" />
+            <line x1="@Ni(ml)" x2="@Ni(W - mr)" y1="@Ni(Hc - mb)" y2="@Ni(Hc - mb)" stroke="#6B7280" />
+            @for (var k = 0; k <= 4; k++)
+            {
+                var v = yMax * k / 4;
+                <line x1="@Ni(ml - 4)" x2="@Ni(ml)" y1="@Ni(Yc(v))" y2="@Ni(Yc(v))" stroke="#6B7280" />
+                <text>@Testo(ml - 7, Yc(v) + 4, "font-size=\"10\" text-anchor=\"end\" fill=\"#374151\"", tipo == TipoDoppio.Chimici ? v.ToString("0.###", it) : v.ToString(yMax < 10 ? "0.0" : "0", it))</text>
+            }
+            @Testo(14, (mt + Hc - mb) / 2, $"font-size=\"11\" font-weight=\"700\" text-anchor=\"middle\" transform=\"rotate(-90 14 {Ni((mt + Hc - mb) / 2)})\"", asseY)
+            @foreach (var l in linee)
+            {
+                <line x1="@Ni(ml)" x2="@Ni(W - mr)" y1="@Ni(Yc(l.Valore))" y2="@Ni(Yc(l.Valore))" stroke="@(l.Tratteggio ? "#D97706" : "#DC2626")" stroke-width="1.2" stroke-dasharray="@(l.Tratteggio ? "7 4" : "2 3")" />
+                <text>@Testo(W - mr + 4, Yc(l.Valore) + 4, $"font-size=\"10\" fill=\"{(l.Tratteggio ? "#B45309" : "#B91C1C")}\"", l.Nome)</text>
+            }
+            @for (var i = 0; i < punti.Count; i++)
+            {
+                var p = punti[i];
+                var col = p.Esito == EsitoDoppio.Fuori ? "#DC2626" : p.Esito == EsitoDoppio.Attenzione ? "#D97706" : "#1E3A8A";
+                var x = Xc(i); var y = Yc(p.ValoreCarta!.Value);
+                <path d="M @Ni(x) @Ni(y - 5) L @Ni(x + 5) @Ni(y) L @Ni(x) @Ni(y + 5) L @Ni(x - 5) @Ni(y) Z" fill="@col">
+                    <title>@(p.Campione) · @(D(p.Data)) · @(p.Operatore) · @(asseY) = @(p.ValoreCarta!.Value.ToString("0.###", it))</title>
+                </path>
+                if (i % passoEtichette == 0)
+                {
+                    <text>@Testo(x, Hc - mb + 8, $"font-size=\"8\" text-anchor=\"end\" transform=\"rotate(-60 {Ni(x)} {Ni(Hc - mb + 8)})\" fill=\"#374151\"", p.CodLotto?.Trim() ?? p.IdProva.ToString())</text>
+                }
+            }
+            @Testo((ml + W - mr) / 2, Hc - 4, "font-size=\"10\" font-weight=\"700\" text-anchor=\"middle\"", "N° (lotto)")
+        </svg>
+    </div>
+}

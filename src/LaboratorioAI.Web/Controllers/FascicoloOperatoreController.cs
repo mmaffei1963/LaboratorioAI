@@ -153,11 +153,11 @@ public class FascicoloOperatoreController : Controller
         EsitoControllo.Ok => "OK", EsitoControllo.Attenzione => "dubbio", EsitoControllo.Fuori => "insoddisfacente", _ => "non valutabile"
     };
 
-    private static string? ColoreEsito(EsitoControllo e) => e switch { EsitoControllo.Fuori => "#F8CBAD", EsitoControllo.Attenzione => "#FFE699", _ => null };
+    internal static string? ColoreEsito(EsitoControllo e) => e switch { EsitoControllo.Fuori => "#F8CBAD", EsitoControllo.Attenzione => "#FFE699", _ => null };
 
-    private static string? Colore(ContiFascicolo c) => c.Totale == 0 ? null : c.Classe switch { "C" => "#F8CBAD", "B" => "#FFE699", "A" => "#C6EFCE", _ => null };
+    internal static string? Colore(ContiFascicolo c) => c.Totale == 0 ? null : c.Classe switch { "C" => "#F8CBAD", "B" => "#FFE699", "A" => "#C6EFCE", _ => null };
 
-    private static void Foglio(XLWorkbook wb, string nome, string titolo, string[] intest, List<object?[]> righe, List<string?> colori)
+    internal static void Foglio(XLWorkbook wb, string nome, string titolo, string[] intest, List<object?[]> righe, List<string?> colori)
     {
         var ws = wb.Worksheets.Add(nome);
         ws.Cell(1, 1).Value = titolo;

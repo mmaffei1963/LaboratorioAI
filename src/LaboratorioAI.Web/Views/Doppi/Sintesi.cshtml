@@ -96,7 +96,7 @@
                         {
                             <tr>
                                 <td>@DoppiController.NomeBreve(r.Tipo)</td>
-                                <td><strong>@r.Parametro</strong><br /><span class="sottotesto">@r.Metodo</span></td>
+                                <td><a href="@Url.Content($"~/Qualita/FascicoloMetodo?id={r.IdMetodo}")" title="Apri il fascicolo del metodo (08/12/2026)"><strong>@r.Parametro</strong></a><br /><span class="sottotesto">@r.Metodo</span></td>
                                 <td class="numerico">@r.Totale</td>
                                 <td class="numerico" style="color:#92400E">@(r.NonValutabili > 0 ? r.NonValutabili.ToString() : "")</td>
                                 <td class="numerico">@r.Conti.Ok</td>

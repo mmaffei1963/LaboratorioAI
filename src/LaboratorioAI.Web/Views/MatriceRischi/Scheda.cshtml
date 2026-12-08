@@ -40,10 +40,10 @@
         @{
             // 07/12/2026: link alla PP dei metodi ArcLab collegati alla scheda (procedure di prova, fase 1).
             var ppMappe = await LinkPp.MappeAsync(Context.RequestAborted);
-            var ppScheda = ((await ServizioMr.CollegamentiAsync(Context.RequestAborted)).GetValueOrDefault(s.IdSchedaRischioMetodo) ?? new List<int>())
-                .Select(id => ppMappe.PerMetodo.GetValueOrDefault(id)).OfType<string>().Distinct().Order().ToList();
+            var idMetodiScheda = (await ServizioMr.CollegamentiAsync(Context.RequestAborted)).GetValueOrDefault(s.IdSchedaRischioMetodo) ?? new List<int>();
+            var ppScheda = idMetodiScheda.Select(id => ppMappe.PerMetodo.GetValueOrDefault(id)).OfType<string>().Distinct().Order().ToList();
         }
-        <p class="sottotitolo">@foreach (var cpp in ppScheda) { <a class="pp-chip" style="display:inline-block;padding:0 7px;border-radius:4px;font-size:.78rem;font-weight:700;background:#E0F2F1;color:#0F766E;text-decoration:none" title="Procedura di prova" href="@Url.Content("~" + LaboratorioAI.Web.Servizi.LinkProcedureProva.Percorso(cpp))">@cpp</a> }<strong>@s.Metodo</strong> · @s.Matrice · @s.Reparto · @(s.Settore)@(s.Qualitativo ? " · metodo qualitativo" : "")</p>
+        <p class="sottotitolo">@foreach (var cpp in ppScheda) { <a class="pp-chip" style="display:inline-block;padding:0 7px;border-radius:4px;font-size:.78rem;font-weight:700;background:#E0F2F1;color:#0F766E;text-decoration:none" title="Procedura di prova" href="@Url.Content("~" + LaboratorioAI.Web.Servizi.LinkProcedureProva.Percorso(cpp))">@cpp</a> }@if (idMetodiScheda.Count > 0) { <a href="@Url.Content($"~/Qualita/FascicoloMetodo?id={idMetodiScheda[0]}")" title="Apri il fascicolo del metodo (08/12/2026)"><strong>@s.Metodo</strong></a> } else { <strong>@s.Metodo</strong> } · @s.Matrice · @s.Reparto · @(s.Settore)@(s.Qualitativo ? " · metodo qualitativo" : "")</p>
         <p class="sottotesto" style="margin:0">@r.Titolo · @MotoreMatriceRischi.NomeStato(r.Stato)@(mod ? " · le modifiche si salvano con il pulsante in fondo" : r.Stato == StatoRevisioneMatrice.Bozza ? " · serve il permesso «qualita.gestisci» per modificare" : " · revisione approvata: sola lettura")</p>
     </div>
     <div class="mr-nav">

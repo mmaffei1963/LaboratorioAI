@@ -15,6 +15,24 @@ public static class AttivitaStrumenti
     public static readonly int[] Tutte = { Manutenzione, ControlloFunzionamento, Pulizia, TaraturaPrimaria, TaraturaOrdinaria };
 
     public static bool EUnaTaratura(int? idAttivita) => idAttivita is TaraturaPrimaria or TaraturaOrdinaria;
+
+    /// <summary>(08/12/2026) Ordine delle attività nel filtro «Tipo di piano» dell'elenco strumenti.</summary>
+    public static readonly int[] OrdineFiltro = { TaraturaOrdinaria, TaraturaPrimaria, ControlloFunzionamento, Manutenzione, Pulizia };
+
+    /// <summary>(08/12/2026) Nome breve dell'attività, per il filtro, l'intestazione della stampa e il nome del file.</summary>
+    public static string Etichetta(int idAttivita) => idAttivita switch
+    {
+        TaraturaOrdinaria => "Taratura ordinaria",
+        TaraturaPrimaria => "Taratura primaria",
+        ControlloFunzionamento => "Controllo funzionamento",
+        Manutenzione => "Manutenzione",
+        Pulizia => "Pulizia",
+        _ => $"Attività {idAttivita}"
+    };
+
+    /// <summary>(08/12/2026) Attività valide scelte nel filtro, senza doppioni e nell'ordine del filtro.</summary>
+    public static List<int> Valide(IEnumerable<int>? scelte) =>
+        scelte is null ? new List<int>() : OrdineFiltro.Where(a => scelte.Contains(a)).ToList();
 }
 
 /// <summary>Stato di un piano o di uno strumento rispetto alle scadenze (dal peggiore al migliore, per ordinare).</summary>
@@ -208,6 +226,42 @@ public static class MotoreScadenzeStrumenti
         if (attivi.Count == 0) return StatoScadenza.SenzaPiano;
         return attivi.Select(p => StatoPiano(p, oggi, preavviso)).Min();
     }
+
+    /// <summary>
+    /// (08/12/2026, filtro «Tipo di piano» dell'elenco strumenti) Lo strumento visto solo con i piani attivi delle
+    /// attività scelte: piani, numero, stato e prossima scadenza si ricalcolano su quei piani. Nessuna attività = invariato.
+    /// Senza piani di quelle attività lo stato è «senza piano».
+    /// </summary>
+    public static StrumentoElenco PerAttivita(StrumentoElenco s, IReadOnlyCollection<int> attivita, DateTime oggi, int preavviso = GiorniPreavviso)
+    {
+        if (attivita.Count == 0) return s;
+        var piani = s.Piani.Where(p => p.IdAttivita is int a && attivita.Contains(a)).ToList();
+        var prossimo = piani.Where(p => p.Scadenza is not null).OrderBy(p => p.Scadenza).FirstOrDefault();
+        return s with
+        {
+            Piani = piani,
+            PianiAttivi = piani.Count,
+            Stato = StatoStrumento(piani, oggi, preavviso),
+            ProssimaScadenza = prossimo?.Scadenza,
+            PianoProssimaScadenza = prossimo is null ? null : (prossimo.NomePiano ?? prossimo.Attivita)
+        };
+    }
+
+    /// <summary>
+    /// (08/12/2026) Elenco per le attività scelte: ogni strumento ricalcolato con <see cref="PerAttivita"/>; restano
+    /// quelli con almeno un piano attivo di quelle attività e, come «senza piano», quelli in uso che non ne hanno.
+    /// Gli strumenti non in uso senza piani di quelle attività escono. Nessuna attività = elenco invariato.
+    /// </summary>
+    public static List<StrumentoElenco> FiltraPerAttivita(IEnumerable<StrumentoElenco> elenco, IReadOnlyCollection<int> attivita, DateTime oggi) =>
+        attivita.Count == 0 ? elenco.ToList()
+        : elenco.Select(s => PerAttivita(s, attivita, oggi)).Where(s => s.PianiAttivi > 0 || !s.NonInUso).ToList();
+
+    /// <summary>
+    /// (08/12/2026) Righe da mostrare per lo stato scelto. Con un tipo di piano scelto e nessuno stato, gli strumenti
+    /// «senza piano» di quel tipo non si mostrano: si vedono solo scegliendo lo stato «Senza piano».
+    /// </summary>
+    public static bool Visibile(StrumentoElenco s, bool tipoScelto, StatoScadenza? stato) =>
+        stato is StatoScadenza st ? s.Stato == st : !(tipoScelto && s.Stato == StatoScadenza.SenzaPiano);
 
     public static string Etichetta(StatoScadenza s) => s switch
     {

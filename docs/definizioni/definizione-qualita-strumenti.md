@@ -48,7 +48,26 @@ Le altre attività (tipi 1, 2, 4) riguardano persone e processi, non gli strumen
    - gruppo per tipo con il classificatore già usato dallo scadenziario (`ClassificatoreStrumento`): termometri, frigoriferi, termostati, bilance, pipette…;
    - filtri per gruppo, collocazione, costruttore, fornitore e stato dei piani (in regola / in scadenza / scaduto / senza piano);
    - colonne principali: codice, nome, modello, seriale, collocazione, prossima scadenza, stato;
+   - **filtro «Tipo di piano»** (aggiunto il 08/12/2026), vedi sotto;
    - Excel e stampa. Altri elenchi stampabili si aggiungono quando si decidono i moduli.
+
+### Filtro «Tipo di piano» nell'elenco strumenti (decisione di Mirko del 08/12/2026, realizzato)
+- **Scelte:** tutte (predefinito), Taratura ordinaria (26), Taratura primaria (25), Controllo funzionamento (7),
+  Manutenzione (6), Pulizia (24). La scelta è multipla, per esempio le due tarature insieme.
+- **Dove sta nella pagina:** una riga di caselle «Tipo di piano» sopra gli altri filtri, insieme ad «Anche non in uso».
+  La pagina si ricarica a ogni clic; «nessuno spuntato» vuol dire tutti.
+- **Righe mostrate:** con un tipo scelto compaiono solo gli strumenti con almeno un piano attivo di quel tipo.
+- **Colonne:** la prossima scadenza, lo stato (scaduto / in scadenza / in regola / mai eseguito) e i piani mostrati nella riga
+  si riferiscono solo ai piani di quel tipo. La colonna «Piani» diventa «Piani del tipo»; «Ultima taratura» diventa
+  «Ultima esecuzione», cioè l'ultima esecuzione dei piani di quel tipo.
+- **«Senza piano»** con un tipo scelto sono gli strumenti in uso senza un piano attivo di quel tipo. Si vedono solo scegliendo
+  quello stato.
+- **Altri filtri:** il tipo si combina con ricerca, gruppo, collocazione, stato e «anche non in uso».
+- **Excel:** usa gli stessi filtri della pagina e mette il tipo nel nome del file e in una riga sotto la tabella.
+- **Stampa:** riporta «Tipo di piano: …» sotto il titolo.
+- **Home:** il contatore non cambia, perché conta sempre tutti i piani.
+- **Regole nel codice:** stanno in `MotoreScadenzeStrumenti.PerAttivita`, `FiltraPerAttivita` e `Visibile`
+  (Core, con i test in `FiltroTipoPianoStrumentiTest`).
 2. **Scheda strumento** (vista e PDF):
    - **Identificazione:** nome, denominazione, codice ArcLab e codice strumento, costruttore, modello, seriale, collocazione, fornitore e assistenza, stato acquisto, date di ricevimento, collaudo e messa in servizio, in uso / non in uso.
    - **Uso:** istruzioni d'uso, utilizzo, metodi di prova collegati con revisione.

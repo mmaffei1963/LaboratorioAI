@@ -100,7 +100,7 @@
     <p class="sottotesto" style="margin-bottom:0">
         Metodi ArcLab collegati:
         @if (Model.MetodiCollegati.Count == 0) { <span class="pp-avviso">nessuno</span> }
-        @foreach (var m in Model.MetodiCollegati) { <span class="pp-tipo" title="@m.RifBiblio">@m.CodMetodo?.Trim() · @m.NomeParametro</span> }
+        @foreach (var m in Model.MetodiCollegati) { <a class="pp-tipo" style="text-decoration:none" title="Fascicolo metodo · @m.RifBiblio" href="@Url.Content($"~/Qualita/FascicoloMetodo?id={m.IdMetodo}")">@m.CodMetodo?.Trim() · @m.NomeParametro</a> }
         · <a href="@Url.Content("~/Qualita/ProcedureProva/Metodi")">modifica i collegamenti</a>
         · caricata il @r.DataCaricamentoUtc.ToLocalTime().ToString("dd/MM/yyyy") da @(r.CaricataDa ?? "—")@(string.IsNullOrEmpty(r.Note) ? "" : " · " + r.Note)
     </p>

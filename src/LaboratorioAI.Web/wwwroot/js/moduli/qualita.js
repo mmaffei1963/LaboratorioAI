@@ -10,17 +10,31 @@ function filtraElenco() {
     const testo = ($('qs-testo').value || '').trim().toLowerCase();
     const gruppo = $('qs-gruppo').value, stato = $('qs-stato').value, coll = $('qs-collocazione').value;
     const parole = testo.split(/\s+/).filter(Boolean);
-    let visibili = 0;
+    // (08/12/2026) Con un «Tipo di piano» scelto gli strumenti senza piani di quel tipo (stato 5 = senza piano)
+    // si vedono solo scegliendo lo stato «Senza piano».
+    const conTipo = !!tabella.dataset.contipo, senzaPiano = '5';
+    let visibili = 0, tot = 0;
     for (const tr of tabella.tBodies[0].rows) {
-        const ok = parole.every(p => tr.dataset.cerca.includes(p))
+        const diBase = !conTipo || stato || tr.dataset.stato !== senzaPiano;
+        if (diBase) tot++;
+        const ok = diBase && parole.every(p => tr.dataset.cerca.includes(p))
             && (!gruppo || tr.dataset.gruppo === gruppo)
             && (!stato || tr.dataset.stato === stato)
             && (!coll || tr.dataset.collocazione === coll);
         tr.hidden = !ok;
         if (ok) visibili++;
     }
-    const tot = tabella.tBodies[0].rows.length;
     $('qs-conteggio').textContent = visibili === tot ? `${tot} strumenti` : `${visibili} di ${tot} strumenti`;
+    // Excel con gli stessi filtri della pagina.
+    const excel = $('qs-excel');
+    if (excel) {
+        const u = new URL(excel.dataset.base, location.href);
+        if (gruppo) u.searchParams.set('gruppo', gruppo);
+        if (coll) u.searchParams.set('collocazione', coll);
+        if (stato) u.searchParams.set('stato', stato);
+        if (testo) u.searchParams.set('q', testo);
+        excel.href = u.pathname + u.search;
+    }
 }
 
 function avviaElenco() {

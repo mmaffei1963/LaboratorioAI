@@ -6,6 +6,13 @@
     var collocazioni = Model.Elenco.Select(s => s.Collocazione).Where(c => c is not null).Distinct().OrderBy(c => c).ToList();
     var conteggi = Model.Elenco.Where(s => !s.NonInUso).GroupBy(s => s.Stato).ToDictionary(g => g.Key, g => g.Count());
     int N(StatoScadenza s) => conteggi.GetValueOrDefault(s);
+    // (08/12/2026) Filtro «Tipo di piano»: con un tipo scelto gli strumenti senza piani di quel tipo stanno nella tabella
+    // nascosti e si vedono solo con lo stato «Senza piano».
+    var conTipo = Model.Attivita.Count > 0;
+    var tipoScelto = string.Join(", ", Model.Attivita.Select(AttivitaStrumenti.Etichetta));
+    var visibiliDiBase = Model.Elenco.Count(s => MotoreScadenzeStrumenti.Visibile(s, conTipo, null));
+    var excel = Url.Content("~/Qualita/Strumenti/Excel") + "?" + string.Join("&",
+        Model.Attivita.Select(a => $"attivita={a}").Append(Model.Tutti ? "tutti=true" : null).Where(x => x is not null));
 }
 @* Sezione Qualità – elenco strumenti (04/12/2026). Definizione: claude/definizione-qualita-strumenti.md *@
 <style>
@@ -20,6 +27,9 @@
     .qs-filtri { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .5rem; align-items: end; }
     .qs tr.non-in-uso td { color: #9CA3AF; }
     .qs td { vertical-align: top; }
+    .qs-tipi { display: flex; gap: .3rem 1rem; flex-wrap: wrap; align-items: center; margin-bottom: .6rem; }
+    .qs-tipi label { display: flex; align-items: center; gap: .3rem; font-weight: normal; }
+    .qs-tipo-scelto { margin: .2rem 0 0; font-weight: 600; }
     @@media print {
         .qs-nostampa { display: none !important; }
         @@page { size: A4 landscape; margin: 10mm; }
@@ -32,23 +42,42 @@
     <div>
         <h1>Elenco strumenti</h1>
         <p class="sottotitolo">Apparecchiature registrate in ArcLab (sola lettura) con caratteristiche, piani attivi (tarature, controlli di funzionamento, manutenzioni, pulizie) e stato delle scadenze al @Model.Oggi.ToString("dd/MM/yyyy"). Clic sul nome per la scheda. Le correzioni si fanno in ArcLab.</p>
+        @if (conTipo)
+        {
+            <p class="qs-tipo-scelto">Tipo di piano: @tipoScelto — piani, stato e scadenze si riferiscono solo ai piani di questo tipo.</p>
+        }
     </div>
     <div class="qs-nostampa" style="display:flex;gap:.4rem;flex-wrap:wrap;align-items:flex-start">
         <a class="pulsante pulsante-tenue" href="@Url.Content("~/Qualita/Elenchi")">Elenchi stampabili</a>
-        <a class="pulsante pulsante-tenue" href="@Url.Content("~/Qualita/Strumenti/Excel")@(Model.Tutti ? "?tutti=true" : "")">Excel</a>
+        <a class="pulsante pulsante-tenue" id="qs-excel" href="@excel" data-base="@excel">Excel</a>
         <button type="button" class="pulsante pulsante-tenue" onclick="window.print()">Stampa / PDF</button>
     </div>
 </div>
 
 <section class="riquadro">
     <div class="qs-riepilogo qs-nostampa" id="qs-riepilogo">
-        <button type="button" data-stato="">Tutti <strong>@Model.Elenco.Count</strong></button>
+        <button type="button" data-stato="">Tutti <strong>@visibiliDiBase</strong></button>
         <button type="button" data-stato="@((int)StatoScadenza.Scaduto)"><span class="qs-stato stato-rosso">Scaduti</span> <strong>@N(StatoScadenza.Scaduto)</strong></button>
         <button type="button" data-stato="@((int)StatoScadenza.MaiEseguito)"><span class="qs-stato stato-rosso">Mai eseguiti</span> <strong>@N(StatoScadenza.MaiEseguito)</strong></button>
         <button type="button" data-stato="@((int)StatoScadenza.InScadenza)"><span class="qs-stato stato-giallo">In scadenza 30 gg</span> <strong>@N(StatoScadenza.InScadenza)</strong></button>
         <button type="button" data-stato="@((int)StatoScadenza.InRegola)"><span class="qs-stato stato-verde">In regola</span> <strong>@N(StatoScadenza.InRegola)</strong></button>
         <button type="button" data-stato="@((int)StatoScadenza.SenzaPiano)"><span class="qs-stato stato-grigio">Senza piano</span> <strong>@N(StatoScadenza.SenzaPiano)</strong></button>
     </div>
+    <form method="get" action="@Url.Content("~/Qualita/Strumenti")" class="qs-tipi qs-nostampa" id="qs-form">
+        <strong>Tipo di piano</strong>
+        @foreach (var a in AttivitaStrumenti.OrdineFiltro)
+        {
+            <label><input type="checkbox" name="attivita" value="@a" checked="@Model.Attivita.Contains(a)" onchange="this.form.submit()" /> @AttivitaStrumenti.Etichetta(a)</label>
+        }
+        <span class="sottotesto">@(conTipo ? "" : "nessuno spuntato = tutti i piani")</span>
+        @if (conTipo)
+        {
+            <a href="@Url.Content("~/Qualita/Strumenti")@(Model.Tutti ? "?tutti=true" : "")">togli il filtro</a>
+        }
+        <label style="margin-left:auto">
+            <input type="checkbox" name="tutti" value="true" checked="@Model.Tutti" onchange="this.form.submit()" /> Anche non in uso
+        </label>
+    </form>
     <div class="qs-filtri qs-nostampa">
         <label>Cerca<input type="search" id="qs-testo" placeholder="nome, seriale, codice, modello…" autocomplete="off" /></label>
         <label>Gruppo
@@ -69,23 +98,17 @@
                 @foreach (var s in Enum.GetValues<StatoScadenza>()) { <option value="@((int)s)">@MotoreScadenzeStrumenti.Etichetta(s)</option> }
             </select>
         </label>
-        <form method="get" action="@Url.Content("~/Qualita/Strumenti")" style="display:flex;align-items:center;gap:.4rem">
-            <label style="display:flex;align-items:center;gap:.4rem;font-weight:normal">
-                <input type="checkbox" name="tutti" value="true" checked="@Model.Tutti" onchange="this.form.submit()" /> Anche non in uso
-            </label>
-        </form>
     </div>
     <p class="sottotesto" id="qs-conteggio" style="margin:.5rem 0"></p>
     <div class="tabella-scorrevole">
-        <table class="tabella qs" id="qs-tabella">
+        <table class="tabella qs" id="qs-tabella" data-contipo="@(conTipo ? "1" : "")">
             <thead>
-                <tr><th>Cod.</th><th>Strumento</th><th>Gruppo</th><th>Costruttore / modello</th><th>Seriale</th><th>Collocazione</th><th class="numerico">Piani</th><th>Stato</th><th>Prossima scadenza</th><th>Ultima taratura</th></tr>
+                <tr><th>Cod.</th><th>Strumento</th><th>Gruppo</th><th>Costruttore / modello</th><th>Seriale</th><th>Collocazione</th><th class="numerico">@(conTipo ? "Piani del tipo" : "Piani")</th><th>Stato</th><th>Prossima scadenza</th><th>@(conTipo ? "Ultima esecuzione" : "Ultima taratura")</th></tr>
             </thead>
             <tbody>
                 @foreach (var s in Model.Elenco)
                 {
-                    var cerca = string.Join(" ", new[] { s.IdApparecchio.ToString(), s.Nome, s.Denominazione, s.CodiceStrumento, s.Seriale, s.Modello, s.Costruttore, s.Fornitore }
-                        .Where(x => !string.IsNullOrWhiteSpace(x))).ToLowerInvariant();
+                    var cerca = LaboratorioAI.Web.Controllers.QualitaController.TestoRicerca(s);
                     <tr class="@(s.NonInUso ? "non-in-uso" : "")" data-cerca="@cerca" data-gruppo="@((int)s.Gruppo)" data-stato="@((int)s.Stato)" data-collocazione="@(s.Collocazione ?? "")">
                         <td>@s.IdApparecchio</td>
                         <td>
@@ -103,7 +126,7 @@
                         <td class="numerico">@s.PianiAttivi</td>
                         <td><span class="qs-stato @MotoreScadenzeStrumenti.Classe(s.Stato)">@MotoreScadenzeStrumenti.Etichetta(s.Stato)</span></td>
                         <td>@D(s.ProssimaScadenza)@if (s.PianoProssimaScadenza is not null) { <br /><span class="sottotesto">@s.PianoProssimaScadenza</span> }</td>
-                        <td>@D(s.UltimaTaratura)</td>
+                        <td>@D(conTipo ? s.Piani.Max(p => p.UltimaEsecuzione) : s.UltimaTaratura)</td>
                     </tr>
                 }
             </tbody>

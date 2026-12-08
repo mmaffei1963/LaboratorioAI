@@ -29,29 +29,51 @@ public class QualitaController : Controller
         _repo = repo; _ctx = ctx; _utente = utente; _audit = audit;
     }
 
+    // (08/12/2026) Filtro «Tipo di piano» (attività dei piani ArcLab, scelta multipla): con un tipo scelto piani, stato e
+    // prossima scadenza di ogni strumento si riferiscono solo ai piani di quel tipo (MotoreScadenzeStrumenti.PerAttivita).
+    // Il contatore in home non usa questo filtro.
     [HttpGet("Qualita/Strumenti")]
-    public async Task<IActionResult> Strumenti(bool tutti, CancellationToken ct)
+    public async Task<IActionResult> Strumenti(bool tutti, [FromQuery] int[]? attivita, CancellationToken ct)
     {
         ViewData["Titolo"] = "Elenco strumenti";
-        var elenco = await _repo.ElencoAsync(tutti, DateTime.Today, ct);
-        return View(new ModelloElencoStrumenti(elenco, tutti, DateTime.Today));
+        var scelte = AttivitaStrumenti.Valide(attivita);
+        var elenco = MotoreScadenzeStrumenti.FiltraPerAttivita(await _repo.ElencoAsync(tutti, DateTime.Today, ct), scelte, DateTime.Today);
+        return View(new ModelloElencoStrumenti(elenco, tutti, DateTime.Today) { Attivita = scelte });
     }
 
+    /// <summary>Testo di ricerca di una riga dell'elenco (lo stesso della pagina, per l'Excel filtrato).</summary>
+    public static string TestoRicerca(StrumentoElenco s) =>
+        string.Join(" ", new[] { s.IdApparecchio.ToString(), s.Nome, s.Denominazione, s.CodiceStrumento, s.Seriale, s.Modello, s.Costruttore, s.Fornitore }
+            .Where(x => !string.IsNullOrWhiteSpace(x))).ToLowerInvariant();
+
+    /// <summary>(08/12/2026) Excel con gli stessi filtri della pagina: tipo di piano, gruppo, collocazione, stato e ricerca.</summary>
     [HttpGet("Qualita/Strumenti/Excel")]
-    public async Task<IActionResult> StrumentiExcel(bool tutti, CancellationToken ct)
+    public async Task<IActionResult> StrumentiExcel(bool tutti, [FromQuery] int[]? attivita, int? gruppo, string? collocazione, int? stato, string? q,
+        CancellationToken ct)
     {
-        var elenco = await _repo.ElencoAsync(tutti, DateTime.Today, ct);
+        var scelte = AttivitaStrumenti.Valide(attivita);
+        StatoScadenza? statoScelto = stato is int st && Enum.IsDefined(typeof(StatoScadenza), st) ? (StatoScadenza)st : null;
+        var parole = (q ?? "").ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var elenco = MotoreScadenzeStrumenti.FiltraPerAttivita(await _repo.ElencoAsync(tutti, DateTime.Today, ct), scelte, DateTime.Today)
+            .Where(s => MotoreScadenzeStrumenti.Visibile(s, scelte.Count > 0, statoScelto))
+            .Where(s => gruppo is null || (int)s.Gruppo == gruppo)
+            .Where(s => string.IsNullOrEmpty(collocazione) || s.Collocazione == collocazione)
+            .Where(s => parole.Length == 0 || parole.All(TestoRicerca(s).Contains))
+            .ToList();
         using var wb = new XLWorkbook();
         var ws = wb.Worksheets.Add("Strumenti");
+        var conTipo = scelte.Count > 0;
         string[] intest = { "Cod. ArcLab", "Strumento", "Codice strumento", "Denominazione", "Gruppo", "Costruttore", "Modello", "Seriale",
-            "Fornitore", "Collocazione", "In servizio dal", "In uso", "Piani attivi", "Stato", "Prossima scadenza", "Piano", "Ultima taratura" };
+            "Fornitore", "Collocazione", "In servizio dal", "In uso", conTipo ? "Piani del tipo scelto" : "Piani attivi", "Stato", "Prossima scadenza", "Piano",
+            conTipo ? "Ultima esecuzione" : "Ultima taratura" };
         for (var c = 0; c < intest.Length; c++) ws.Cell(1, c + 1).Value = intest[c];
         var r = 2;
         foreach (var s in elenco)
         {
             object?[] v = { s.IdApparecchio, s.Nome, s.CodiceStrumento, s.Denominazione, ClassificatoreStrumento.Etichetta(s.Gruppo),
                 s.Costruttore, s.Modello, s.Seriale, s.Fornitore, s.Collocazione, s.DataEsercizio, s.NonInUso ? "no" : "sì",
-                s.PianiAttivi, MotoreScadenzeStrumenti.Etichetta(s.Stato), s.ProssimaScadenza, s.PianoProssimaScadenza, s.UltimaTaratura };
+                s.PianiAttivi, MotoreScadenzeStrumenti.Etichetta(s.Stato), s.ProssimaScadenza, s.PianoProssimaScadenza,
+                conTipo ? s.Piani.Max(p => p.UltimaEsecuzione) : s.UltimaTaratura };
             for (var c = 0; c < v.Length; c++)
             {
                 var cella = ws.Cell(r, c + 1);
@@ -80,13 +102,20 @@ public class QualitaController : Controller
         ws.RangeUsed()?.SetAutoFilter();
         ws.Columns().AdjustToContents(1, Math.Min(r, 300));
         foreach (var col in ws.ColumnsUsed()) if (col.Width > 45) col.Width = 45;
+        if (conTipo)
+        {
+            // Riga sotto la tabella con il tipo di piano scelto.
+            ws.Cell(r + 1, 1).Value = "Tipo di piano: " + string.Join(", ", scelte.Select(AttivitaStrumenti.Etichetta));
+            ws.Cell(r + 1, 1).Style.Font.Italic = true;
+        }
 
         await _audit.RegistraAsync(AreaFunzionale.Qualita, "qualita.strumenti.esporta", EsitoOperazione.Successo,
-            "Strumenti", null, new { Tutti = tutti, Righe = elenco.Count }, ct);
+            "Strumenti", null, new { Tutti = tutti, Attivita = scelte, Gruppo = gruppo, Collocazione = collocazione, Stato = stato, Righe = elenco.Count }, ct);
         using var ms = new MemoryStream();
         wb.SaveAs(ms);
+        var tipo = conTipo ? "_" + string.Join("_", scelte.Select(a => AttivitaStrumenti.Etichetta(a).Replace(' ', '-'))) : "";
         return File(ms.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            $"Elenco_strumenti_{DateTime.Today:yyyyMMdd}.xlsx");
+            $"Elenco_strumenti{tipo}_{DateTime.Today:yyyyMMdd}.xlsx");
     }
 
     // ── Elenchi stampabili (04/12/2026) ──────────────────────────────────────────────────
@@ -313,7 +342,11 @@ public sealed record ModelloElenchiStrumenti(string Tipo, IReadOnlyList<GruppoSt
     public string Modo { get; init; } = "tutte";
 }
 
-public sealed record ModelloElencoStrumenti(IReadOnlyList<StrumentoElenco> Elenco, bool Tutti, DateTime Oggi);
+public sealed record ModelloElencoStrumenti(IReadOnlyList<StrumentoElenco> Elenco, bool Tutti, DateTime Oggi)
+{
+    /// <summary>(08/12/2026) Tipi di piano (attività ArcLab) scelti nel filtro; vuoto = tutti.</summary>
+    public IReadOnlyList<int> Attivita { get; init; } = Array.Empty<int>();
+}
 
 /// <summary>Rapporto di taratura/mappatura fatto in LaboratorioAI (si scarica con una POST all'API del modulo).</summary>
 public sealed record RapportoLabAi(string Tipo, string? Numero, DateTime Data, DateTime? Scadenza, string UrlRapporto, bool PuoScaricare, string UrlModulo);

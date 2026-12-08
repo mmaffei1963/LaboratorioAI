@@ -11,6 +11,9 @@ public interface IRepositoryProveOperatore
     /// <summary>Prove eseguite dall'operatore per metodo nel periodo (estremi compresi).</summary>
     Task<IReadOnlyList<ProveEseguiteMetodo>> ProveEseguiteAsync(int idOperatore, DateTime dal, DateTime al, CancellationToken ct = default);
 
+    /// <summary>(08/12/2026, fascicolo metodo) Prove eseguite per operatore sulle revisioni del metodo nel periodo (estremi compresi).</summary>
+    Task<IReadOnlyList<ProveEseguiteOperatore>> ProveEseguitePerMetodoAsync(IReadOnlyList<int> idMetodi, DateTime dal, DateTime al, CancellationToken ct = default);
+
     /// <summary>Operatori che hanno eseguito prove nel periodo, con la fine servizio.</summary>
     Task<IReadOnlyList<OperatoreArcLab>> OperatoriAsync(DateTime dal, DateTime al, CancellationToken ct = default);
 }
