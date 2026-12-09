@@ -241,6 +241,8 @@ main { padding: 24px 28px; max-width: 1500px; margin: 0 auto; }
           border-radius: 10px; padding: 1px 8px; margin-left: 4px; }
 
 /* ── Password (17/11/2026) ───────────────────────────────── */
+/* 09/12/2026: frase al posto di «Password dimenticata?» */
+.nota-dimenticata { margin: .75rem 0 0; font-size: .85rem; color: var(--grigio-500); text-align: center; line-height: 1.4; }
 .link-accesso { background: none; border: none; color: var(--grigio-500); text-decoration: underline; cursor: pointer;
                 font: inherit; font-size: .8rem; margin-top: 10px; padding: 0; }
 .finestra { border: none; border-radius: var(--raggio); box-shadow: var(--ombra-md); padding: 24px; max-width: 460px; width: calc(100% - 32px); }

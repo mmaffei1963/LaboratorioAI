@@ -2,7 +2,7 @@
 
 # Password del portale clienti — definizione (17/11/2026)
 
-Progetto: permettere al cliente di scegliere una password personale per il Portale clienti al posto della partita IVA, con recupero via email e ripristino da parte di MARE.A. Decisioni di Mirko del 17/11/2026. Stato: **realizzata il 17/11/2026 (pacchetto password_portale.tgz), migrazione `PasswordPortaleClienti` da creare e da provare**.
+Progetto: permettere al cliente di scegliere una password personale per il Portale clienti al posto della partita IVA, con recupero via email e ripristino da parte di MARE.A. Decisioni di Mirko del 17/11/2026. Stato: **realizzata il 17/11/2026 (pacchetto password_portale.tgz), migrazione `PasswordPortaleClienti` da creare e da provare**. **Aggiornata il 09/12/2026**: recupero via email e verifica dei browser nuovi spenti di base (§6).
 
 ## 1. Situazione di partenza
 - Accesso cliente: **codice cliente** (codice contabilità ArcLab) + **partita IVA** come password, lette da ArcLab in sola lettura (`ServizioAccessoPortale` / `RepositoryPortale.CercaPerAccessoAsync`).
@@ -13,7 +13,7 @@ Progetto: permettere al cliente di scegliere una password personale per il Porta
 1. **Cambio password** (pulsante «Password» nell'intestazione, solo sessione cliente): password attuale + nuova password ripetuta due volte.
    - Regole minime (`RegolePasswordPortale`): almeno 8 caratteri, al massimo 128, niente spazi iniziali/finali, diversa dalla partita IVA e dal codice cliente.
    - **Nessun obbligo e nessun suggerimento insistente**: nella finestra si dice solo che c'è la possibilità di scegliere una password personale (decisione di Mirko).
-2. **«Password dimenticata?»** nella pagina di accesso:
+2. **«Password dimenticata?»** nella pagina di accesso (dal 09/12/2026 **spento di base**, vedi §6):
    - il cliente inserisce il codice cliente; il portale manda un **codice temporaneo all'email del cliente in ArcLab** (`Clienti.email`); se il campo ha più indirizzi (separati da ; , spazi o a capo), a tutti;
    - la risposta a video è **sempre la stessa** (senza indirizzo mascherato), anche se il codice cliente non esiste o non ha email, per non rivelare quali codici sono validi; l'indirizzo mascherato resta solo nel registro eventi;
    - codice di 6 cifre (`CodiceOtp`), valido 15 minuti, al massimo 5 tentativi; attesa di 60 secondi tra due invii, al massimo 5 invii l'ora per cliente e 10 per indirizzo IP;
@@ -38,3 +38,26 @@ Progetto: permettere al cliente di scegliere una password personale per il Porta
 - Dati: `ArcLab/Repository/RepositoryCredenzialiClienti.cs` (codice, P.IVA, email del cliente, sola lettura), `LaboratorioAI/Configurazioni/ConfigurazioniPasswordClienti.cs`.
 - Portale: `Servizi/ServizioPasswordPortale.cs`, `Servizi/ServizioAccessoPortale.cs` (verifica della password personale), `Controllers/PasswordController.cs` (`api/password/...`), `Views/Home/Index.cshtml`, `wwwroot/js/portale.js`, `wwwroot/css/portale.css`.
 - Test: `RegolePasswordPortaleTest`.
+
+## 6. Funzioni spente di base (decisione di Mirko del 09/12/2026)
+Per ora **niente codici via email all'accesso**. Il modello è:
+- si entra con **codice cliente + partita IVA**, come prima;
+- il cliente può scegliere una **password personale** (pulsante «Password»): da quel momento vale solo quella e la partita IVA no;
+- se la dimentica, **telefona o scrive a MARE.A**: l'operatore usa «Ripristina credenziali originali» e il cliente torna a entrare con la partita IVA.
+
+Due funzioni restano nel codice ma sono **spente**. Si riaccendono dal file `appsettings.json` del Portale, sezione `"Portale"`
+(oppure in `appsettings.Production.json` del server), mettendo `true` e riavviando il portale:
+
+| Impostazione | Cosa fa se accesa | Di base |
+|---|---|---|
+| `VerificaBrowserNuovi` | al primo accesso con la partita IVA da un browser nuovo manda un codice all'email del cliente (dal 18/11/2026) | `false` |
+| `RecuperoPasswordEmail` | mostra «Password dimenticata?» e il recupero con codice via email (§2.2) | `false` |
+
+Con `RecuperoPasswordEmail` spento:
+- nella pagina di accesso, al posto del pulsante, c'è la frase «Hai dimenticato la password? Contatta il laboratorio
+  (tel. 0541 830442, info@mare-a.com) e la riportiamo alla partita IVA.»;
+- la finestra «Password personale» dice di contattare MARE.A invece del recupero via email;
+- gli indirizzi `api/password/recupero/...` rispondono «non attivo».
+
+Restano invariati: l'OTP della firma delle Condizioni Generali, la protezione dai tentativi ripetuti, l'impronta della password,
+il registro degli eventi.

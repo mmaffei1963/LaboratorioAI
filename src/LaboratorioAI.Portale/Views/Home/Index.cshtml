@@ -1,5 +1,8 @@
+@inject Microsoft.Extensions.Options.IOptions<LaboratorioAI.Portale.Servizi.OpzioniPortale> OpzioniPortale
 @{
     Layout = "_Layout";
+    // 09/12/2026: «Password dimenticata?» via email solo se Portale:RecuperoPasswordEmail è acceso (spento di base).
+    var recuperoEmail = OpzioniPortale.Value.RecuperoPasswordEmail;
 }
 
 <!-- ═══════════ ACCESSO ═══════════ -->
@@ -33,8 +36,17 @@
 
         <p class="errore-accesso nascosto" id="errore-accesso"></p>
 
-        <!-- 17/11/2026: recupero della password con codice via email -->
-        <button type="button" class="link-accesso" id="btn-dimenticata">Password dimenticata?</button>
+        @if (recuperoEmail)
+        {
+            <!-- 17/11/2026: recupero della password con codice via email -->
+            <button type="button" class="link-accesso" id="btn-dimenticata">Password dimenticata?</button>
+        }
+        else
+        {
+            <!-- 09/12/2026: recupero via email spento: la password la riporta MARE.A alla partita IVA -->
+            <p class="nota-dimenticata">Hai dimenticato la password? Contatta il laboratorio
+                (tel. 0541 830442, <a href="mailto:info@@mare-a.com">info@@mare-a.com</a>) e la riportiamo alla partita IVA.</p>
+        }
 
         <!-- 19/11/2026: accesso del personale MARE.A con Microsoft 365 -->
         <div class="accesso-personale">
@@ -307,7 +319,9 @@
     <dialog id="dlg-password" class="finestra">
         <h2>Password personale</h2>
         <p>Se vuoi, puoi scegliere una password personale al posto della partita IVA. Da quel momento per entrare vale solo la
-            password nuova; se la dimentichi puoi recuperarla dalla pagina di accesso con un codice inviato per email.</p>
+            password nuova; @(recuperoEmail
+                ? "se la dimentichi puoi recuperarla dalla pagina di accesso con un codice inviato per email."
+                : "se la dimentichi, contatta MARE.A (tel. 0541 830442) e la riportiamo alla partita IVA.")</p>
         <div class="campo"><label for="pw-attuale">Password attuale (la partita IVA, se non l'hai mai cambiata)</label><input type="password" id="pw-attuale" autocomplete="current-password" /></div>
         <div class="campo"><label for="pw-nuova">Password nuova (almeno 8 caratteri)</label><input type="password" id="pw-nuova" autocomplete="new-password" /></div>
         <div class="campo"><label for="pw-ripetuta">Ripeti la password nuova</label><input type="password" id="pw-ripetuta" autocomplete="new-password" /></div>

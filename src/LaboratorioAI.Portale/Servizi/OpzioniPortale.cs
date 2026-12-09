@@ -31,4 +31,17 @@ public class OpzioniPortale
 
     /// <summary>Giorni di conservazione delle sessioni scadute prima della rimozione.</summary>
     public int GiorniConservazioneSessioni { get; set; } = 30;
+
+    // ── Funzioni attivabili (09/12/2026, definizione-password-portale.md §6) ──
+    /// <summary>
+    /// Verifica dei browser nuovi: con la partita IVA da un browser non riconosciuto serve un codice inviato per email.
+    /// Spenta di base (decisione di Mirko del 09/12/2026): si riaccende con <c>Portale:VerificaBrowserNuovi = true</c>.
+    /// </summary>
+    public bool VerificaBrowserNuovi { get; set; }
+
+    /// <summary>
+    /// «Password dimenticata?» con codice via email nella pagina di accesso. Spento di base (09/12/2026): al suo posto
+    /// la pagina invita a contattare il laboratorio. Si riaccende con <c>Portale:RecuperoPasswordEmail = true</c>.
+    /// </summary>
+    public bool RecuperoPasswordEmail { get; set; }
 }

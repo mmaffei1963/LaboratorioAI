@@ -870,7 +870,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         statoPasswordCliente();
     });
 
-    document.getElementById('btn-dimenticata').addEventListener('click', apriRecupero);
+    // 09/12/2026: il pulsante c'è solo se il recupero via email è acceso (Portale:RecuperoPasswordEmail).
+    document.getElementById('btn-dimenticata')?.addEventListener('click', apriRecupero);
     document.getElementById('btn-ver-conferma').addEventListener('click', confermaVerifica);
     document.getElementById('ver-codice').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); confermaVerifica(); } });
     document.getElementById('btn-rec-invia').addEventListener('click', inviaCodiceRecupero);

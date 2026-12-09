@@ -1868,3 +1868,17 @@ Principio: nei documenti per il cliente nessun impegno non richiesto da legge, n
     Controllers/FascicoloMetodoController.cs, Controllers/FascicoliSerieController.cs, Controllers/FascicoloOperatoreController.cs;
   - test: MotoreQualitativiTest.cs (nuovo), MotoreFascicoloOperatoreTest.cs;
   - documenti: definizioni pt, fascicolo-metodo, fascicolo-operatore, fascicoli-in-serie, matrice-rischi.
+
+## 09/12/2026 – Portale clienti: niente codici via email all'accesso
+- **Verifica dei browser nuovi spenta**: chi entra con codice cliente + partita IVA entra subito, senza codice via email.
+- **«Password dimenticata?» spento**: nella pagina di accesso c'è la frase «Hai dimenticato la password? Contatta il laboratorio
+  (tel. 0541 830442, info@mare-a.com) e la riportiamo alla partita IVA». L'operatore usa «Ripristina credenziali originali».
+- Le due funzioni restano nel codice: si riaccendono nel file `appsettings.json` del Portale, sezione `Portale`,
+  con `VerificaBrowserNuovi` e `RecuperoPasswordEmail` a `true` (di base `false`).
+- Invariati: password personale (pulsante «Password»), OTP della firma delle Condizioni, protezione dai tentativi ripetuti,
+  impronta della password, registro degli eventi.
+- Da pubblicare con il prossimo `Pubblica-Portale.bat` (in produzione il portale è fermo al 16/11).
+- Nessuna migrazione.
+- File: Portale/Servizi/OpzioniPortale.cs, Portale/Servizi/ServizioAccessoPortale.cs, Portale/Controllers/PasswordController.cs,
+  Portale/Views/Home/Index.cshtml, Portale/wwwroot/js/portale.js, Portale/wwwroot/css/portale.css, Portale/appsettings.json;
+  definizione-password-portale.md.

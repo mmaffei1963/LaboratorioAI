@@ -134,7 +134,8 @@ public class ServizioAccessoPortale : IServizioAccessoPortale
 
         // 18/11/2026: con la partita IVA (dato pubblico) da un browser non riconosciuto serve il codice via email.
         // Con una password personale non serve. Senza email registrata in ArcLab l'accesso resta come prima.
-        if (improntaPersonale is null && !await BrowserRiconosciutoAsync(cliente.IdCliente, tokenDispositivo, ct))
+        // 09/12/2026: solo se l'impostazione Portale:VerificaBrowserNuovi è accesa (spenta di base).
+        if (_opzioni.VerificaBrowserNuovi && improntaPersonale is null && !await BrowserRiconosciutoAsync(cliente.IdCliente, tokenDispositivo, ct))
         {
             string? tokenVerifica;
             try { tokenVerifica = await AvviaVerificaAsync(cliente, indirizzoIp, ct); }

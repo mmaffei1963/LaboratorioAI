@@ -14,12 +14,22 @@ public class PasswordController : ControllerBase
 {
     private readonly ServizioPasswordPortale _servizio;
     private readonly IContestoSessione _sessione;
+    private readonly OpzioniPortale _opzioni;
 
-    public PasswordController(ServizioPasswordPortale servizio, IContestoSessione sessione)
+    public PasswordController(ServizioPasswordPortale servizio, IContestoSessione sessione,
+        Microsoft.Extensions.Options.IOptions<OpzioniPortale> opzioni)
     {
         _servizio = servizio;
         _sessione = sessione;
+        _opzioni = opzioni.Value;
     }
+
+    // 09/12/2026: recupero via email spento di base (Portale:RecuperoPasswordEmail); la password la riporta MARE.A.
+    private IActionResult RecuperoSpento() => NotFound(new
+    {
+        messaggio = "Il recupero della password non è attivo: contatta MARE.A (0541 830442, info@mare-a.com) " +
+                    "e riportiamo l'accesso alla partita IVA."
+    });
 
     private string? Ip => HttpContext.Connection.RemoteIpAddress?.ToString();
     private string? Agente => Request.Headers.UserAgent.FirstOrDefault();
@@ -39,6 +49,7 @@ public class PasswordController : ControllerBase
     [HttpPost("recupero/richiedi")]
     public async Task<IActionResult> Richiedi([FromBody] RichiestaCodice r, CancellationToken ct)
     {
+        if (!_opzioni.RecuperoPasswordEmail) return RecuperoSpento();
         if (string.IsNullOrWhiteSpace(r.CodiceContabilita))
             return BadRequest(new { messaggio = "Indica il codice cliente." });
         await _servizio.RichiediCodiceAsync(r.CodiceContabilita, Ip, Agente, ct);
@@ -52,7 +63,7 @@ public class PasswordController : ControllerBase
 
     [HttpPost("recupero/conferma")]
     public async Task<IActionResult> Conferma([FromBody] RichiestaConferma r, CancellationToken ct) =>
-        Risposta(await _servizio.ConfermaRecuperoAsync(r.CodiceContabilita, r.TokenRecupero, r.PasswordNuova, r.PasswordRipetuta, Ip, Agente, ct));
+        !_opzioni.RecuperoPasswordEmail ? RecuperoSpento() : Risposta(await _servizio.ConfermaRecuperoAsync(r.CodiceContabilita, r.TokenRecupero, r.PasswordNuova, r.PasswordRipetuta, Ip, Agente, ct));
 
     [HttpGet("stato")]
     [RichiedeSessione(SoloOperatore = true)]
