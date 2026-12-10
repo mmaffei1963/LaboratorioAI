@@ -27,5 +27,15 @@ public class OpzioniAnthropic
     public decimal CostoInputPerMilione { get; set; } = 3.00m;
     public decimal CostoOutputPerMilione { get; set; } = 15.00m;
 
+    /// <summary>
+    /// 10/12/2026: modello e prezzi per i titoli dei controlli per il cliente e il loro glossario, inviati «a lotti»
+    /// (decisione di Mirko: Claude Opus 5.5). Prezzi in dollari per milione di token, prima dello sconto dei lotti.
+    /// </summary>
+    public string ModelloTitoli { get; set; } = "claude-opus-5-5";
+    public decimal CostoInputTitoliPerMilione { get; set; } = 4.00m;
+    public decimal CostoOutputTitoliPerMilione { get; set; } = 20.00m;
+    /// <summary>Fattore di prezzo dell'invio a lotti (0,5 = metà prezzo).</summary>
+    public decimal FattoreLotti { get; set; } = 0.5m;
+
     public bool Configurato => !string.IsNullOrWhiteSpace(ChiaveApi);
 }

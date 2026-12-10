@@ -2080,3 +2080,47 @@ Decisione di Mirko prima della pubblicazione.
   GeneratoreOffertaCliente, OrdineAccettazioneDocx, GeneratoreOrdineAccettazione, OrdinePrivatoDocx, ContrattoConsulenzaDocx;
   Portale/Controllers/OfferteController.cs; tests LaboratoriEsterniPerClienteTest e DocumentiSenzaNomeLaboratorioTest;
   definizione laboratori esterni; Excel.
+
+
+## 10/12/2026 – Titoli dei controlli per il cliente: glossario, proposte con l'AI e conferme (prima parte)
+
+Definizione: `docs/definizioni/analisi-titoli-cliente-controlli.md` (ok di Mirko del 10/12/2026).
+- **Nuova pagina** Commerciale › «Titoli per il cliente» (`/TitoliCliente`), con il permesso nuovo
+  `controlli.titolicliente`. Non è in nessun ruolo predefinito: lo assegna Mirko (l'Amministratore lo ha comunque, come
+  tutti i permessi). Numero «da confermare» sulla voce della home. Guida nuova.
+- **Ordine di lavoro**: prima il glossario, poi i titoli.
+  - «Proponi glossario con l'AI»: nome per il cliente, categoria e priorità dei parametri e nome breve delle matrici, per
+    i controlli più usati (si sceglie quanti; 0 = tutti). Il programma aggiunge 9 famiglie di matrici da confermare.
+  - Schede «Glossario parametri» e «Glossario matrici»: rivedere e confermare, anche più voci insieme.
+  - «Proponi titoli con l'AI»: solo per i controlli con il glossario tutto confermato; gli altri vanno in «Manca
+    glossario». Il titolo lo compone sempre il programma con le regole; l'AI sceglie solo tipo di analisi e parametri da
+    citare. Con un solo parametro il titolo lo fa il programma senza AI.
+  - Scheda «Titoli»: Da confermare / Confermati / Manca glossario, filtri per matrice e motivo, conferma singola e per
+    gruppi, «Modifica e conferma» con i controlli che si aggiornano mentre si scrive, «Riporta all'automatico».
+- **Prima di ogni invio all'AI** la pagina mostra il costo stimato e aspetta la conferma. Invio «a lotti» con
+  Claude Opus 5.5 (metà prezzo, risposta entro 24 ore); il sito controlla da solo ogni minuto e salva le proposte, mai
+  confermate. Ogni invio resta nella scheda «Invii all'AI» con costo stimato e costo reale.
+- **Controlli automatici** su ogni titolo: massimo 80 caratteri; niente nomi di laboratori, «accredit…», norme o
+  «conforme», sigle interne, codici di offerta, parole vaghe («completo», «routine», «di legge», «standard»); parametri
+  presenti nel controllo e scritti come nel glossario (maiuscole); «e altri N» giusto; controllo misto → «Microbiologica e
+  chimica» con un parametro per tipo; «su N unità» per le unità campionarie. Profili ed enti: errore nella proposta, solo
+  avviso se rimessi a mano.
+- Titolo ArcLab cambiato dopo la conferma → il controllo torna «Da confermare» con il vecchio titolo come proposta.
+  Abbinamento di una Proposta controlli ad ArcLab → il nome della proposta, ripulito, diventa la proposta di titolo.
+- **Non ancora fatto (seconda parte, prima della pubblicazione)**: l'uso dei titoli confermati nei documenti per il
+  cliente (offerta Word/PDF, portale, ordine, ordine privati, contratto) e il codice «Cod. 3532» a parte. Fino ad allora i
+  documenti restano come oggi.
+- **Prova**: in LaboratorioAI_Test solo la prova su circa 50 controlli; giro completo e conferme in produzione dopo la
+  pubblicazione. Le conferme fatte in test non vanno in produzione (database separati). Nessuna email.
+- **Migrazione `TitoliControlliPerCliente`** (applicata solo a LaboratorioAI_Test): quattro tabelle nuove nello schema
+  `controlli`, vuote: `TitoliPerCliente`, `GlossarioParametri`, `GlossarioMatrici`, `GenerazioniTitoli`. Nessuna tabella
+  esistente cambia.
+- Test: 859 Laboratorio AI (25 nuovi in RegoleTitoliClienteTest, compresi gli esempi approvati: 3747, 3458 in stile A,
+  4000, 2851 «su 5 unità», 4102).
+- File: Core: Entita/TitoliCliente.cs, TitoliCliente/RegoleTitoliCliente.cs, TitoliCliente/IstruzioniAiTitoli.cs,
+  Repository/IRepositoryTitoliControlli.cs, Costanti/Permessi.cs; Dati: ArcLab/Repository/RepositoryTitoliControlli.cs
+  (solo SELECT), Configurazioni/ConfigurazioniTitoliCliente.cs, ContestoLaboratorioAI.cs, DatiIniziali.cs, migrazione;
+  IA: ClientLottiAnthropic.cs, OpzioniAnthropic.cs (ModelloTitoli e prezzi); Web: Servizi/ServizioTitoliCliente.cs,
+  Servizi/ServizioLottiTitoli.cs, Controllers/TitoliClienteController.cs, ControlliController.cs (abbinamento),
+  Views/TitoliCliente/Index.cshtml, js/moduli/titoli-cliente.js, Views/Guide/_TitoliCliente.cshtml, Navigazione
+  (menu, guide, contatori), Program.cs; test RegoleTitoliClienteTest.cs.

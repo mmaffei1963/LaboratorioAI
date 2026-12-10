@@ -1,0 +1,138 @@
+@{
+    ViewData["Titolo"] = "Titoli per il cliente";
+    var prova = ViewData["Prova"] is true;
+}
+@* 10/12/2026: titoli dei controlli per il cliente (docs/definizioni/analisi-titoli-cliente-controlli.md). *@
+
+<div class="barra-strumenti">
+    <div>
+        <h1>Titoli dei controlli per il cliente</h1>
+        <p class="sottotitolo">Il titolo che leggono i clienti in offerte, portale, ordini e contratti. In ArcLab il titolo non cambia. Finché un titolo non è <strong>confermato</strong> al cliente va il titolo ArcLab ripulito (senza nomi di laboratori né «accredit…»). Le proposte non vanno mai al cliente.</p>
+        <p class="sottotitolo">Ordine di lavoro: <strong>1.</strong> glossario (nome per il cliente di parametri e matrici) → <strong>2.</strong> proposte di titolo → <strong>3.</strong> conferme. I titoli si propongono solo per i controlli con il glossario tutto confermato.</p>
+    </div>
+</div>
+
+@if (prova)
+{
+    <p class="avviso-sola-lettura">Ambiente di prova (LaboratorioAI_Test): qui si fa solo la prova su circa 50 controlli. Le conferme fatte qui non vanno in produzione; il giro completo si fa in produzione dopo la pubblicazione.</p>
+}
+
+<section class="riquadro">
+    <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:end">
+        <label>Controlli più usati da considerare
+            <input type="number" id="piu-usati" value="50" min="0" step="10" style="width:6rem" />
+            <span class="sottotesto">(0 = tutti i controlli attivi)</span>
+        </label>
+        <button type="button" class="pulsante" id="btn-proponi-glossario">Proponi glossario con l'AI</button>
+        <button type="button" class="pulsante" id="btn-proponi-titoli">Proponi titoli con l'AI</button>
+        <button type="button" class="pulsante pulsante-tenue" id="btn-rileggi">Rileggi ArcLab</button>
+    </div>
+    <div id="stima" class="riquadro" style="display:none;margin-top:.8rem;background:#fffbe6">
+        <p id="stima-testo"></p>
+        <ul id="stima-note" class="sottotesto"></ul>
+        <button type="button" class="pulsante" id="btn-invia">Invia all'AI</button>
+        <button type="button" class="pulsante pulsante-tenue" id="btn-annulla-stima">Annulla</button>
+    </div>
+    <p class="sottotesto" id="msg-generale"></p>
+</section>
+
+<nav class="schede" style="display:flex;gap:.5rem;margin:1rem 0">
+    <button type="button" class="pulsante pulsante-tenue scheda" data-scheda="titoli">Titoli</button>
+    <button type="button" class="pulsante pulsante-tenue scheda" data-scheda="parametri">Glossario parametri</button>
+    <button type="button" class="pulsante pulsante-tenue scheda" data-scheda="matrici">Glossario matrici</button>
+    <button type="button" class="pulsante pulsante-tenue scheda" data-scheda="invii">Invii all'AI</button>
+</nav>
+
+<section class="riquadro pannello" id="pannello-titoli">
+    <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:end;margin-bottom:.6rem">
+        <label>Elenco
+            <select id="f-stato">
+                <option value="daconfermare">Da confermare</option>
+                <option value="confermato">Confermati</option>
+                <option value="mancaglossario">Manca glossario</option>
+            </select>
+        </label>
+        <label>Matrice <select id="f-matrice"><option value="">tutte</option></select></label>
+        <label>Motivo <select id="f-motivo"><option value="">tutti</option></select></label>
+        <label><input type="checkbox" id="f-proposta" checked /> solo con una proposta</label>
+        <label>Cerca <input type="search" id="f-cerca" placeholder="codice o parola" /></label>
+        <button type="button" class="pulsante" id="btn-conferma-sel">Conferma i selezionati</button>
+    </div>
+    <p class="sottotesto" id="msg-titoli"></p>
+    <div class="tabella-scorrevole">
+        <table class="tabella">
+            <thead><tr>
+                <th style="width:2rem"><input type="checkbox" id="sel-tutti" title="seleziona quelli confermabili" /></th>
+                <th class="numerico" style="width:5rem">Cod.</th><th>Titolo ArcLab</th><th class="numerico" style="width:5rem">Campioni 2 anni</th>
+                <th>Titolo per il cliente</th><th style="width:14rem">Controlli</th><th style="width:11rem"></th>
+            </tr></thead>
+            <tbody id="corpo-titoli"></tbody>
+        </table>
+    </div>
+    <button type="button" class="pulsante pulsante-tenue" id="btn-altri" style="display:none">Mostra altri</button>
+</section>
+
+<section class="riquadro pannello" id="pannello-parametri" style="display:none">
+    <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:end;margin-bottom:.6rem">
+        <label>Elenco
+            <select id="p-stato">
+                <option value="proposti">Proposti, da confermare</option>
+                <option value="senza">Senza voce</option>
+                <option value="confermati">Confermati</option>
+                <option value="">Tutti</option>
+            </select>
+        </label>
+        <label><input type="checkbox" id="p-giro" checked /> solo i parametri dei controlli più usati</label>
+        <label>Cerca <input type="search" id="p-cerca" /></label>
+        <button type="button" class="pulsante" id="btn-conferma-par">Conferma i selezionati</button>
+    </div>
+    <p class="sottotesto">Nome come va nel titolo: <strong>minuscolo</strong> per i nomi comuni (enterococchi, carica batterica a 30 °C), <strong>maiuscola</strong> solo per i nomi scientifici (E. coli, Salmonella). Categoria 0 = il parametro non compare nel titolo. Priorità: più bassa = citato prima.</p>
+    <p class="sottotesto" id="msg-parametri"></p>
+    <div class="tabella-scorrevole">
+        <table class="tabella">
+            <thead><tr>
+                <th style="width:2rem"><input type="checkbox" id="sel-par" /></th>
+                <th class="numerico" style="width:4rem">Id</th><th>Parametro in ArcLab (esempi di prova)</th><th class="numerico" style="width:4rem">Controlli</th>
+                <th style="width:16rem">Nome per il cliente</th><th style="width:13rem">Categoria</th><th style="width:5rem">Priorità</th><th style="width:7rem">Stato</th>
+            </tr></thead>
+            <tbody id="corpo-parametri"></tbody>
+        </table>
+    </div>
+</section>
+
+<section class="riquadro pannello" id="pannello-matrici" style="display:none">
+    <p class="sottotesto">Nomi <strong>brevi</strong> (es. «Acqua di piscina»), così il titolo sta in 80 caratteri. Le <strong>famiglie</strong> servono quando il controllo non ha una matrice prevalente netta (almeno 80% dei campioni su almeno 10): si riconoscono dalle parole nel titolo ArcLab (separate da «;»), vince la parola più lunga trovata.</p>
+    <div style="display:flex;gap:1rem;align-items:end;margin-bottom:.6rem">
+        <button type="button" class="pulsante" id="btn-conferma-mat">Conferma i selezionati</button>
+        <button type="button" class="pulsante pulsante-tenue" id="btn-nuova-famiglia">Aggiungi famiglia</button>
+        <label><input type="checkbox" id="m-giro" checked /> solo le matrici dei controlli più usati</label>
+    </div>
+    <p class="sottotesto" id="msg-matrici"></p>
+    <div class="tabella-scorrevole">
+        <table class="tabella">
+            <thead><tr>
+                <th style="width:2rem"><input type="checkbox" id="sel-mat" /></th>
+                <th class="numerico" style="width:4rem">Id</th><th>Matrice in ArcLab</th><th class="numerico" style="width:5rem">Controlli</th>
+                <th style="width:14rem">Nome per il cliente</th><th>Parole nel titolo (solo famiglie)</th><th style="width:7rem">Stato</th><th style="width:6rem"></th>
+            </tr></thead>
+            <tbody id="corpo-matrici"></tbody>
+        </table>
+    </div>
+</section>
+
+<section class="riquadro pannello" id="pannello-invii" style="display:none">
+    <p class="sottotesto">Anthropic risponde entro 24 ore (di solito molto prima); il sito controlla da solo ogni minuto. Le proposte arrivano «da confermare».</p>
+    <div class="tabella-scorrevole">
+        <table class="tabella">
+            <thead><tr>
+                <th class="numerico">N.</th><th>Tipo</th><th>Stato</th><th>Inviato</th><th class="numerico">Richieste</th>
+                <th class="numerico">Costo stimato</th><th class="numerico">Costo</th><th>Esito</th><th></th>
+            </tr></thead>
+            <tbody id="corpo-invii"></tbody>
+        </table>
+    </div>
+</section>
+
+@section Script {
+    <script type="module" src="~/js/moduli/titoli-cliente.js" asp-append-version="true"></script>
+}

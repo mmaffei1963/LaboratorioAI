@@ -59,6 +59,10 @@ public sealed class ServizioContatoriHome
             (sp, _, ct) => sp.GetRequiredService<ContestoLaboratorioAI>().ProposteControllo
                 .CountAsync(p => p.Attivo && p.DataCancellazione == null && p.Stato == StatoProposta.DaApprovare, ct)),
 
+        // 10/12/2026: controlli ArcLab attivi senza titolo per il cliente confermato (o con titolo ArcLab cambiato dopo la conferma).
+        new("/TitoliCliente", "da confermare", "controlli ArcLab attivi senza titolo per il cliente confermato", false,
+            (sp, _, ct) => sp.GetRequiredService<LaboratorioAI.Web.Servizi.ServizioTitoliCliente>().ContaDaConfermareAsync(ct)),
+
         // 04/12/2026: preventivi con prezzi sotto il minimo in attesa di approvazione (solo per chi può approvare).
         new("/Preventivi", "da approvare", "preventivi analisi con prezzi sotto il minimo in attesa della tua approvazione", false,
             (sp, _, ct) => sp.GetRequiredService<ContestoLaboratorioAI>().Preventivi

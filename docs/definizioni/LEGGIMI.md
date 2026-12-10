@@ -27,6 +27,7 @@ Servono a Claude Code per sapere *perché* una funzione è fatta così. Regole:
 | definizione-richieste-lab-esterni.md | Richieste a laboratori esterni |
 | definizione-proposta-controlli-preventivi.md | Proposta controlli: ricerca metodi, accorpamento, metodi nuovi, uso nel preventivo |
 | definizione-laboratori-esterni-documenti-cliente.md | Laboratori esterni: mai il nome nei documenti per il cliente; usabili solo se Attivi e con Frase in ArcLab |
+| analisi-titoli-cliente-controlli.md | Titoli dei controlli per il cliente: analisi, decisioni e realizzazione (approvata il 10/12/2026) |
 | definizione-offerte-portale.md | Portale: offerte |
 | definizione-password-portale.md | Portale: password dei clienti |
 | definizione-operatori-365-portale.md | Portale: accesso operatori con Microsoft 365 e scheda Documenti |

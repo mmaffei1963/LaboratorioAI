@@ -110,6 +110,11 @@ public static class Permessi
     // ── Proposta controlli (consulenti/clienti → import supervisionato) ──
     public const string ControlliProponi = "controlli.proponi";
     public const string ControlliApprova = "controlli.approva";
+    /// <summary>
+    /// 10/12/2026: titoli dei controlli per il cliente e glossario (docs/definizioni/analisi-titoli-cliente-controlli.md).
+    /// Non è in nessun ruolo predefinito: lo assegna Mirko (l'Amministratore lo ha comunque, come tutti i permessi).
+    /// </summary>
+    public const string TitoliClienteControlli = "controlli.titolicliente";
 
     // ── Preventivi / offerte commerciali ───────────────────────────
     public const string PreventiviGestione = "preventivi.gestione";
@@ -243,7 +248,7 @@ public static class Permessi
         SoloEsterniVisualizza,
         CertificatiEsterniGestione,
         CertificatiControlloPubblicazione,
-        ControlliProponi, ControlliApprova,
+        ControlliProponi, ControlliApprova, TitoliClienteControlli,
         PreventiviGestione, PreventiviApprova, RichiestePrivatiGestione,
         PreventiviConsulenza,
         RicercaErroriVisualizza,

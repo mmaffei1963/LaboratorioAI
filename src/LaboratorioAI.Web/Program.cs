@@ -330,6 +330,12 @@ builder.Services.AddHttpClient<IClientAnthropic, ClientAnthropic>((servizi, http
     http.Timeout = TimeSpan.FromSeconds(Math.Max(opzioni.TimeoutSecondi, 900));
 });
 
+// 10/12/2026: titoli dei controlli per il cliente: invio «a lotti» all'AI, servizio della pagina e controllo degli invii.
+builder.Services.AddHttpClient<IClientLottiAnthropic, ClientLottiAnthropic>(http => http.Timeout = TimeSpan.FromSeconds(300));
+builder.Services.AddScoped<IRepositoryTitoliControlli, LaboratorioAI.Dati.ArcLab.Repository.RepositoryTitoliControlli>();
+builder.Services.AddScoped<LaboratorioAI.Web.Servizi.ServizioTitoliCliente>();
+builder.Services.AddHostedService<LaboratorioAI.Web.Servizi.ServizioLottiTitoli>();
+
 builder.Services.AddScoped<IServizioAnalisi, ServizioAnalisi>();
 builder.Services.AddScoped<IEstrattoreSchedaNutrizionale, EstrattoreSchedaNutrizionale>();
 builder.Services.AddScoped<IEstrattoreCertificatoEsterno, EstrattoreCertificatoEsterno>();

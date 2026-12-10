@@ -1,0 +1,79 @@
+@model LaboratorioAI.Web.Navigazione.Guida
+@* Guida «Titoli per il cliente» (10/12/2026, docs/definizioni/analisi-titoli-cliente-controlli.md). *@
+
+<div class="guida-intro">
+    <p><strong>A cosa serve.</strong> I titoli dei controlli in ArcLab servono a noi (contengono sigle, nomi di laboratori, codici).
+        Qui si dà a ogni controllo un <strong>titolo per il cliente</strong>, chiaro e breve, che va in offerte, portale, ordini e contratti.
+        <strong>In ArcLab non cambia nulla.</strong> Finché un titolo non è confermato, al cliente va il titolo ArcLab ripulito
+        (senza nomi di laboratori né «accredit…»). Le proposte non vanno mai al cliente.</p>
+    <p>Il titolo ha la forma <em>Matrice – Tipo di analisi (parametri principali)</em>, al massimo 80 caratteri, per esempio
+        «Acqua potabile – Microbiologica e chimica (E. coli, enterococchi, pH e altri 8)». Il codice del controllo si legge a parte.</p>
+</div>
+
+<h2>Cosa devo fare?</h2>
+<p class="sottotesto">Si lavora in quest'ordine: prima il glossario, poi i titoli.</p>
+
+<details class="situazione">
+    <summary>1. Preparare il glossario dei parametri</summary>
+    <ol class="passi">
+        <li>In alto scegli quanti controlli considerare (i più usati negli ultimi 2 anni; 0 = tutti) e premi <span class="tasto">Proponi glossario con l'AI</span>.</li>
+        <li>Leggi il <strong>costo stimato</strong> e premi <span class="tasto">Invia all'AI</span> solo se va bene. Le proposte arrivano di solito in pochi minuti (al massimo 24 ore) nella scheda <em>Invii all'AI</em>.</li>
+        <li>Apri <em>Glossario parametri</em>, elenco «Proposti, da confermare». Per ogni parametro controlla:
+            il <strong>nome per il cliente</strong> (minuscolo per i nomi comuni come «enterococchi», maiuscola solo per i nomi scientifici come «E. coli», «Salmonella»),
+            la <strong>categoria</strong> (decide l'ordine nel titolo; «0» = non compare) e la <strong>priorità</strong> (più bassa = citato prima).</li>
+        <li>Spunta le righe giuste (anche tutte insieme) e premi <span class="tasto">Conferma i selezionati</span>. Cambiare un campo spunta la riga da sola.</li>
+    </ol>
+    <p class="dopo"><strong>Cosa succede dopo:</strong> solo le voci confermate si usano per i titoli.</p>
+</details>
+
+<details class="situazione">
+    <summary>2. Preparare il glossario delle matrici</summary>
+    <ol class="passi">
+        <li>Apri <em>Glossario matrici</em>: in cima ci sono le <strong>famiglie</strong> (Acqua potabile, Superfici, Alimenti…), sotto le matrici di ArcLab.</li>
+        <li>Usa nomi <strong>brevi</strong> («Acqua di piscina», non «Acqua di piscina in vasca»), così il titolo sta in 80 caratteri.</li>
+        <li>Le famiglie si usano quando un controllo non ha una matrice netta: si riconoscono dalle <em>parole nel titolo</em> ArcLab, separate da «;».
+            Se un controllo resta in «Manca glossario» con «matrice non riconosciuta», aggiungi una parola o una famiglia con <span class="tasto">Aggiungi famiglia</span>.</li>
+        <li>Spunta e premi <span class="tasto">Conferma i selezionati</span>.</li>
+    </ol>
+</details>
+
+<details class="situazione">
+    <summary>3. Far proporre i titoli</summary>
+    <ol class="passi">
+        <li>Premi <span class="tasto">Proponi titoli con l'AI</span>, leggi il costo stimato e conferma con <span class="tasto">Invia all'AI</span>.</li>
+        <li>Si propongono solo i controlli con il glossario tutto confermato e senza un titolo già confermato. Quelli con un solo parametro
+            («Aria ambiente – Legionella») li compone il programma, senza AI.</li>
+        <li>Il titolo lo compone sempre il programma con le regole; l'AI sceglie solo il tipo di analisi e quali parametri citare.
+            Se la sua scelta non passa i controlli, resta la proposta del programma, con un avviso.</li>
+    </ol>
+</details>
+
+<details class="situazione">
+    <summary>4. Confermare i titoli</summary>
+    <ol class="passi">
+        <li>Scheda <em>Titoli</em>, elenco «Da confermare». Puoi filtrare per matrice e per motivo (nome laboratorio, accredit, nuovo, titolo ArcLab cambiato…).</li>
+        <li>La colonna <em>Controlli</em> dice se il titolo va bene (verde) o cosa non va (✖ errore, ⚠ avviso). Con un errore non si può confermare.</li>
+        <li>Se il titolo va bene premi <span class="tasto">Conferma</span>, oppure spunta più righe e premi <span class="tasto">Conferma i selezionati</span>.</li>
+        <li>Per correggerlo scrivi nella casella (i controlli si aggiornano mentre scrivi) e premi <span class="tasto">Modifica e conferma</span>.
+            Un nome di profilo o di ente rimesso a mano (es. «Comune di …») è solo un avviso.</li>
+    </ol>
+    <p class="dopo"><strong>Cosa succede dopo:</strong> dal giorno della conferma il titolo va al cliente. Se in ArcLab qualcuno cambia il titolo del
+        controllo, il controllo torna «Da confermare» con il vecchio titolo come proposta.</p>
+</details>
+
+<details class="situazione">
+    <summary>Cosa controlla il programma su ogni titolo</summary>
+    <ul>
+        <li>al massimo 80 caratteri (il numero diventa arancione sopra 60, rosso sopra 80);</li>
+        <li>nessun nome di laboratorio, niente «accredit…», nessuna norma o «conforme a…», nessuna sigla interna o codice di offerta;</li>
+        <li>niente parole vaghe o che sembrano promesse: «completo», «routine», «di legge», «conforme», «standard»;</li>
+        <li>ogni parametro citato c'è nel controllo ed è scritto come nel glossario; «e altri N» è giusto;</li>
+        <li>se il controllo è microbiologico e chimico: tipo «Microbiologica e chimica» e almeno un parametro per tipo;</li>
+        <li>se il controllo è su unità campionarie: «su 5 unità» in fondo.</li>
+    </ul>
+</details>
+
+<details class="situazione">
+    <summary>Riportare un titolo all'automatico</summary>
+    <p>Premi <span class="tasto">Riporta all'automatico</span>: la riga si disattiva (non si cancella) e al cliente torna il titolo ArcLab ripulito.</p>
+</details>

@@ -74,6 +74,11 @@ public class ContestoLaboratorioAI : DbContext
     public DbSet<ContatoreAccettazione> ContatoriAccettazione => Set<ContatoreAccettazione>();
     public DbSet<PropostaControllo> ProposteControllo => Set<PropostaControllo>();
     public DbSet<PropostaRigaMetodo> ProposteRigheMetodo => Set<PropostaRigaMetodo>();
+    // 10/12/2026: titoli dei controlli per il cliente, glossario e invii all'AI (schema controlli).
+    public DbSet<TitoloPerCliente> TitoliPerCliente => Set<TitoloPerCliente>();
+    public DbSet<GlossarioParametro> GlossarioParametri => Set<GlossarioParametro>();
+    public DbSet<GlossarioMatrice> GlossarioMatrici => Set<GlossarioMatrice>();
+    public DbSet<GenerazioneTitoli> GenerazioniTitoli => Set<GenerazioneTitoli>();
 
     // ── Ordini di Accettazione emessi (registro anti-doppione, schema accettazione) ──
     public DbSet<OrdineAccettazioneEmesso> OrdiniAccettazioneEmessi => Set<OrdineAccettazioneEmesso>();

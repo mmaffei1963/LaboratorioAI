@@ -236,6 +236,8 @@ public static class Popolamento
 
         (Permessi.ControlliProponi, "Proporre nuovi controlli (bozze)",                    AreaFunzionale.Controlli),
         (Permessi.ControlliApprova, "Approvare e generare il tracciato dei controlli",     AreaFunzionale.Controlli),
+        // 10/12/2026: non assegnato a nessun ruolo predefinito (lo assegna Mirko).
+        (Permessi.TitoliClienteControlli, "Titoli dei controlli per il cliente: glossario, proposte con l'AI e conferme", AreaFunzionale.Controlli),
 
         (Permessi.PreventiviGestione, "Comporre e gestire i preventivi/offerte",           AreaFunzionale.Preventivi),
         (Permessi.PreventiviApprova,  "Approvare i preventivi che applicano uno sconto",   AreaFunzionale.Preventivi),

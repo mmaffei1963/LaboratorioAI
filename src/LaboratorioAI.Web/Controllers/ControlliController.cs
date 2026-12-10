@@ -546,7 +546,8 @@ public class ControlliController : Controller
     /// che la contengono propongono poi (con conferma) di trasformare la riga in «controllo esistente».
     /// </summary>
     [HttpPost("api/controlli/{id:int}/abbina")]
-    public async Task<IActionResult> Abbina(int id, [FromBody] RichiestaAbbinamento req, CancellationToken ct)
+    public async Task<IActionResult> Abbina(int id, [FromBody] RichiestaAbbinamento req,
+        [FromServices] LaboratorioAI.Web.Servizi.ServizioTitoliCliente titoliCliente, [FromServices] ILogger<ControlliController> log, CancellationToken ct)
     {
         var p = await _ctx.ProposteControllo.FirstOrDefaultAsync(x => x.IdPropostaControllo == id && x.Attivo, ct);
         if (p is null) return NotFound(new { messaggio = "Proposta non trovata." });
@@ -568,6 +569,10 @@ public class ControlliController : Controller
             AreaFunzionale.Controlli, "proposta.abbinata", EsitoOperazione.Successo,
             tipoEntita: "PropostaControllo", idEntita: id.ToString(),
             dettaglio: new { p.Controllo, IdControllo = req.IdControllo, NomeArcLab = nome.Trim(), Precedente = precedente }, ct: ct);
+        // 10/12/2026: il nome della proposta, ripulito, diventa il titolo per il cliente proposto (da confermare) se il controllo
+        // non ne ha già uno confermato (analisi-titoli-cliente-controlli.md §5.1). Un errore qui non blocca l'abbinamento.
+        try { await titoliCliente.ProponiDaPropostaAsync(req.IdControllo, id, p.Controllo, ct); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { log.LogWarning(ex, "Titolo per il cliente non proposto per il controllo {Id}.", req.IdControllo); }
         return Json(new { p.IdPropostaControllo, p.IdControlloArcLab, Controllo = nome.Trim(), Stato = p.Stato.ToString() });
     }
 
