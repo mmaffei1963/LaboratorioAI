@@ -1882,3 +1882,118 @@ Principio: nei documenti per il cliente nessun impegno non richiesto da legge, n
 - File: Portale/Servizi/OpzioniPortale.cs, Portale/Servizi/ServizioAccessoPortale.cs, Portale/Controllers/PasswordController.cs,
   Portale/Views/Home/Index.cshtml, Portale/wwwroot/js/portale.js, Portale/wwwroot/css/portale.css, Portale/appsettings.json;
   definizione-password-portale.md.
+
+## 09/12/2026 – Proposta controlli: ricerca dei metodi come in Metodi e controlli, accorpamento (fase 1)
+Richiesta di Ludovico Zatterin; definizione `docs/definizioni/definizione-proposta-controlli-preventivi.md` (fasi 1 → 3 → 2).
+- **Ricerca dei metodi**: in Proposta controlli la tendina diventa la ricerca a suggerimenti di Ricerche › Metodi e controlli
+  (ID, norma, parametro, denominazione, sigla, metodo, dettagli, unità; «A» = accreditato MARE.A; laboratorio esterno).
+  Il codice è condiviso: nuovo modulo `wwwroot/js/moduli/ricerca-metodi.js`, usato da entrambe le pagine. Basta il permesso
+  `controlli.proponi`.
+- **Accorpare**: «Parti da un controllo» come prima, più «Aggiungi i metodi di un altro controllo», ripetibile. Niente
+  doppioni; nelle note si scrive «Accorpa: ID nome»; i metodi di un secondo laboratorio esterno restano fuori e lo si dice.
+- **Controlli che contengono già tutti i metodi scelti** (più altri, o gli stessi): elencati sotto la tabella dei metodi.
+- Catalogo dei metodi: ora legge anche l'accreditamento MARE.A (prima risultava sempre «no»). Effetto anche in Preventivi:
+  un metodo accreditato scelto dal catalogo in un controllo libero ora risulta accreditato.
+- **Preventivi, controllo in subappalto (campo libero)**: i suoi metodi non risultano mai «accreditati MARE.A», nemmeno se
+  il metodo scelto dal catalogo è accreditato da noi e il laboratorio è stato tolto (in offerta «—»). Con il laboratorio
+  esterno resta il simbolo §. Verificato su un preventivo di prova con il metodo 520 (accreditato MARE.A, affidato a EPTA):
+  controllo esistente 3317 e controllo libero con EPTA → §; controllo libero senza laboratorio → «—».
+  I preventivi già salvati non cambiano: offerta e ristampa usano i dati salvati.
+- Guida di Proposta controlli aggiornata. Nessuna migrazione; ArcLab solo in lettura.
+- File: Core/Repository/IRepositoryControlli.cs (VoceMetodo: NomeParametro, RifMetodo, TestoRicerca),
+  Dati/ArcLab/Repository/RepositoryControlli.cs, Web/Controllers/ControlliController.cs (`api/controlli/contenuti-in`),
+  Web/Views/Controlli/Index.cshtml, Web/wwwroot/js/moduli/controlli.js, Web/wwwroot/js/moduli/metodi.js,
+  Web/wwwroot/js/moduli/ricerca-metodi.js (nuovo), Web/Views/Guide/_Controlli.cshtml,
+  Web/Controllers/PreventiviController.cs, Web/wwwroot/js/moduli/preventivi.js;
+  docs/definizioni/definizione-proposta-controlli-preventivi.md (nuova), LEGGIMI.md.
+
+## 09/12/2026 – Proposta controlli nel preventivo e abbinamento al controllo ArcLab (fase 3)
+Definizione `docs/definizioni/definizione-proposta-controlli-preventivi.md` §3.
+- **Preventivi analisi › «Aggiungi proposta controllo»**: si sceglie una proposta di Proposta controlli, anche in bozza. La
+  riga copia i metodi (accreditamento, denominazione, costo e frase del laboratorio esterno letti oggi da ArcLab), il prezzo
+  è la somma dei costi dei metodi. In offerta: «ANALISI DI LABORATORIO — Nome (proposta P0012)»; § per i metodi in subappalto.
+- **Proposta non approvata**: il preventivo non si segna inviato o accettato, non si manda con il link di firma delle
+  Condizioni, e l'offerta PDF/Word esce con «BOZZA – NON VALIDA COME OFFERTA: contiene controlli proposti non ancora approvati».
+- **Prezzo minimo** della riga proposta: somma dei costi dei metodi riletta dal server dalla proposta salvata (listino ArcLab
+  di oggi); sotto il minimo scatta l'approvazione di sempre.
+- **Avvisi sulla riga**: «non ancora approvata», «la proposta è cambiata dopo · aggiorna la riga», «ora è il controllo ArcLab
+  ID … · trasforma in controllo esistente» (solo in bozza / da approvare; con conferma che mostra le differenze dei metodi;
+  prezzo, sconto, quantità e nome restano). Le proposte non si raggruppano.
+- **Proposta controlli › «Abbina a ArcLab»** nel registro delle proposte approvate: propone i controlli con esattamente gli
+  stessi metodi, si conferma l'ID; la proposta diventa «Importato». Nel registro compare il codice P0012.
+- **Migrazione `ProposteControlliNeiPreventivi`** (applicata su LaboratorioAI_Test): `controlli.Proposte` + `IdControlloArcLab`,
+  `DataAbbinamento`, `IdUtenteAbbinamento` (indice su `IdControlloArcLab`); `preventivi.Righe` + `DataVersioneProposta`
+  (indice su `IdPropostaControllo`). Solo colonne nuove vuote; nessun dato esistente cambia.
+- File: Core/Entita/Controlli.cs, Core/Entita/Preventivi.cs; Dati/.../ConfigurazioniControlli.cs, ConfigurazioniPreventivi.cs,
+  Migrations/…_ProposteControlliNeiPreventivi; Documenti/GeneratoreOffertaPreventivo.cs, OffertaDocx.cs, TestiOfferta.cs;
+  Web/Controllers/PreventiviController.cs, ControlliController.cs; Web/Servizi/ProposteNeiPreventivi.cs (nuovo),
+  ApprovazionePrezziMinimi.cs, ServizioApprovazioni.cs; Web/Views/Preventivi/Index.cshtml; Web/wwwroot/js/moduli/preventivi.js,
+  controlli.js; guide _Preventivi e _Controlli; definizione aggiornata.
+
+## 09/12/2026 – Catalogo metodi: laboratorio esterno solo dalla tabella dei laboratori di ArcLab; stato delle proposte
+- **Catalogo dei metodi** di Proposta controlli, controllo in subappalto dei preventivi e Richieste a laboratori esterni: il
+  laboratorio esterno di un metodo non viene più dall'ultima riga di controllo in cui compare, ma solo dalla tabella
+  `labEstMetodo` di ArcLab, come in Ricerche › Metodi e controlli (decisione di Mirko). Prima m 421 (ID 520), M 703 (5009),
+  m403 (477) e M626 (4996), fatti in casa ma affidati fuori in un solo controllo (3317 Birra / EPTA, 3724 Acqua / White Lab),
+  arrivavano già «esterni». Verificato: ora arrivano interni; 651 metodi su 805 hanno un laboratorio in `labEstMetodo`.
+- **Proposta controlli**: il salvataggio accetta solo gli stati Bozza e Da approvare. Prima chiamando direttamente il
+  servizio si poteva salvare una proposta come «Approvato» senza l'approvazione di `controlli.approva`.
+- File: Dati/ArcLab/Repository/RepositoryControlli.cs; Web/Controllers/ControlliController.cs.
+
+## 09/12/2026 – Proposta controlli: metodi non ancora in ArcLab, versioni approvate, righe non cancellate (fase 2)
+Definizione `docs/definizioni/definizione-proposta-controlli-preventivi.md` §2 e decisioni di Mirko del 09/12/2026.
+- **Metodo non ancora in ArcLab** nella proposta: parametro, matrice, norma/metodo, laboratorio esterno o interno, unità
+  facoltativa, costo proposto, note. Interno = «metodo interno da validare, non accreditato», approvazione del responsabile
+  di laboratorio. Esterno: «accreditato presso il laboratorio» solo scegliendo una riga dell'elenco prove ACCREDIA del
+  laboratorio (revisione confermata), ricontrollata dal server; avvisi per laboratorio sospeso, prova sospesa, laboratorio
+  non monitorato, revisione nuova («da riverificare»). Mai accreditamento MARE.A per i metodi nuovi.
+- Registro con «n da creare»; e-mail di approvazione con la sezione «Metodi da creare prima del controllo».
+- **Crea richiesta al laboratorio esterno**: apre Richieste a laboratori esterni precompilata con laboratorio e parametri.
+- **Proposta approvata e modificata nei metodi** → «Da riapprovare»: non entra in preventivi nuovi; le note e il nome non
+  tolgono l'approvazione. I preventivi fatti sulla versione approvata restano inviabili; una riga presa da una versione non
+  approvata blocca invio e offerta definitiva («aggiorna la riga»). L'approvazione e l'abbinamento non cambiano più la
+  versione (prima facevano comparire a torto «la proposta è cambiata dopo» nei preventivi).
+- **Righe della proposta**: aggiornate al loro posto, nuove inserite, tolte disattivate (prima venivano cancellate e riscritte
+  a ogni salvataggio).
+- Preventivi: metodi nuovi nella riga proposta (§ e frase del laboratorio per quelli in subappalto); «Accreditato» MARE.A
+  solo per metodi ArcLab accreditati eseguiti da noi (anche nelle righe proposta, come per i controlli in subappalto).
+- Corretto: in Proposta controlli la funzione «Abbina a ArcLab» (fase 3) aveva un errore di scrittura che bloccava tutta la
+  pagina.
+- **Migrazione `MetodiNuoviNelleProposte`** (applicata su LaboratorioAI_Test): `controlli.RigheMetodo` `IdMetodoArcLab`
+  facoltativo, + `MetodoNuovo`, `Parametro`, `Matrice`, `AccreditatoLab`, `IdRevisioneAccredia`, `TestoRigaAccredia`,
+  `NoteMetodoNuovo`, `Attiva` (predefinito 1); `controlli.Proposte` + `DataVersioneApprovata`. Righe esistenti: attive, nessun
+  altro dato cambia.
+- Prove sul database di sviluppo: riga ACCREDIA inventata rifiutata; metodo interno mai accreditato; solo note → stessa
+  versione e stato; metodo tolto → riga disattivata, proposta «Da approvare», esclusa dai preventivi nuovi; preventivo sulla
+  versione approvata inviato; riga su versione vecchia bloccata con «BOZZA» in offerta; pagina e ricerca ACCREDIA nel browser.
+  780 test superati (10 nuovi).
+- File: Core/Entita/Controlli.cs; Core/Offerte/RegoleProposteControllo.cs (nuovo); Core/Accreditamenti/MotoreRigheAccredia.cs
+  (nuovo); Dati/.../ConfigurazioniControlli.cs, Accreditamenti/ServizioVerificaMetodiEsterni.cs, Migrations/…_MetodiNuoviNelleProposte;
+  Documenti/GeneratoreTracciatoControllo.cs; Web/Controllers/ControlliController.cs, PreventiviController.cs,
+  RichiesteEsterneController.cs; Web/Servizi/AccrediaPerProposte.cs (nuovo), ProposteNeiPreventivi.cs, ApprovazionePrezziMinimi.cs;
+  Web/Views/Controlli/Index.cshtml; wwwroot/js/moduli/controlli.js, preventivi.js; guide _Controlli e _Preventivi;
+  tests/RegoleProposteControlloTest.cs (nuovo); definizione aggiornata.
+
+
+## 10/12/2026 – Le prove non mandano più email vere
+
+- Fuori dalla produzione (Web app e Portale) **tutte le email** (approvazioni, offerte, richieste ai laboratori esterni,
+  ricevute, codici del portale…) vanno solo all'indirizzo di prova `EmailSviluppo:DeviaTutteA` di `appsettings.Development.json`.
+  Oggetto con «[PROVA]», riquadro rosso in cima con i destinatari veri (A e Cc), nessuna copia (Cc) inviata.
+- Se l'impostazione manca, l'email **non parte**: resta una riga nel log con destinatari e oggetto.
+- In produzione non cambia niente (invio SMTP diretto come prima).
+- Nota: `appsettings.Development.json` non è nel repository; sull'altra postazione, senza la riga, le email in prova
+  semplicemente non partono.
+- **Tracciato**: stessa protezione (`InvioEmailSviluppo`, impostazione `Posta:DeviaTutteA` nel suo
+  `appsettings.Development.json`). Senza l'impostazione l'ordine al fornitore non parte e la pagina dice perché.
+- Verifica della produzione: i `web.config` di Web, Portale e Tracciato (nel repository, nella cartella di pubblicazione e
+  sul server SRVMAREA) contengono `ASPNETCORE_ENVIRONMENT=Production`; la pubblicazione copia il `web.config` (esclude solo
+  gli appsettings*.json). Senza la variabile ASP.NET Core vale comunque «Production». In produzione le email partono come prima.
+- Nuova regola n. 6 in CLAUDE.md: «Le prove non devono mai mandare email vere».
+- Decisioni di Mirko sulla fase 2 delle proposte: cambiare il nome non toglie l'approvazione; le proposte «Trasmesso» non
+  si modificano (se serve se ne fa una nuova); i dati di prova restano nel database di sviluppo.
+- Test: 783 Laboratorio AI (3 nuovi), 162 Tracciato (3 nuovi). Nessuna migrazione.
+- File: Core/Servizi/DeviazioneEmail.cs (nuovo); Dati/Email/ServizioEmailSviluppo.cs (nuovo); Web/Program.cs;
+  Portale/Program.cs; Tracciabilita.Core/Motori/DeviazionePosta.cs (nuovo); Tracciabilita.Web/Servizi/InvioEmail.cs,
+  Program.cs; appsettings.Development.json di Web, Portale e Tracciato (locali); tests/DeviazioneEmailTest.cs e
+  tests/LaboratorioAI.Tracciabilita.Tests/DeviazionePostaTests.cs (nuovi); CLAUDE.md.

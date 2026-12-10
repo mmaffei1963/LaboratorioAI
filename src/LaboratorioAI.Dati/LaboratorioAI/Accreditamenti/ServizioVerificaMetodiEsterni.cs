@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+using LaboratorioAI.Core.Accreditamenti;
 using LaboratorioAI.Core.Entita;
 using LaboratorioAI.Core.Enumerazioni;
 using LaboratorioAI.Core.Repository;
@@ -113,71 +113,9 @@ public class ServizioVerificaMetodiEsterni : IServizioVerificaMetodiEsterni
         await _db.SaveChangesAsync(ct);
     }
 
-    /// <summary>
-    /// Righe ripulite (spazi collassati, righe vuote scartate), mantenendo il testo originale —
-    /// mai una fonte di verità: serve solo a mostrare la riga più simile come confronto.
-    /// </summary>
-    private static string[]? Normalizza(string? testo)
-    {
-        if (string.IsNullOrWhiteSpace(testo)) return null;
+    // 09/12/2026: pulizia del testo e suggerimento spostati in Core (MotoreRigheAccredia), riusati da Proposta controlli.
+    private static string[]? Normalizza(string? testo) => MotoreRigheAccredia.Normalizza(testo);
 
-        var righe = testo
-            .Split('\n')
-            .Select(r => Regex.Replace(r.Trim(), @"\s+", " "))
-            .Where(r => r.Length > 0)
-            .ToArray();
-
-        return righe.Length > 0 ? righe : null;
-    }
-
-    /// <summary>
-    /// Suggerimento per l'operatore: fra le righe del PDF, quella con più "parole" (lettere/cifre,
-    /// almeno 2 caratteri) del riferimento normativo in comune. Non decide nulla — mostra la riga
-    /// intera dell'elenco ACCREDIA per un confronto diretto, perché la formattazione dei riferimenti
-    /// nel PDF varia da laboratorio a laboratorio e un confronto esatto non è affidabile.
-    /// </summary>
-    private static (string? Estratto, double? Punteggio) Suggerisci(string? riferimentoNormativo, string? nomeParametro, string[]? righePdf)
-    {
-        if (string.IsNullOrWhiteSpace(riferimentoNormativo) || righePdf is null)
-            return (null, null);
-
-        var token = Token(riferimentoNormativo);
-        if (token.Count == 0)
-            return (null, null);
-
-        // Nome del parametro (Metodo.DettagliMetodo, come nel Rapporto di Prova): pesa meno del riferimento
-        // normativo ma aiuta a scegliere la riga giusta quando lo stesso metodo compare per più parametri.
-        var tokenParametro = Token(nomeParametro).Where(t => t.Length >= 3).ToList();
-
-        string? migliorRiga = null;
-        var migliorPunteggio = 0.0;
-
-        foreach (var riga in righePdf)
-        {
-            var rigaMaiuscola = riga.ToUpperInvariant();
-            var trovati = token.Count(t => rigaMaiuscola.Contains(t, StringComparison.Ordinal));
-            var punteggio = (double)trovati / token.Count;
-            if (tokenParametro.Count > 0 && trovati > 0)
-            {
-                var trovatiPar = tokenParametro.Count(t => rigaMaiuscola.Contains(t, StringComparison.Ordinal));
-                punteggio = 0.75 * punteggio + 0.25 * trovatiPar / tokenParametro.Count;
-            }
-
-            if (punteggio > migliorPunteggio)
-            {
-                migliorPunteggio = punteggio;
-                migliorRiga = riga;
-            }
-        }
-
-        return migliorPunteggio > 0 ? (migliorRiga, migliorPunteggio) : (null, 0);
-    }
-
-    private static List<string> Token(string? testo) =>
-        string.IsNullOrWhiteSpace(testo) ? new List<string>()
-        : Regex.Matches(testo.ToUpperInvariant(), "[A-Z0-9]+")
-            .Select(m => m.Value)
-            .Where(t => t.Length >= 2)
-            .Distinct()
-            .ToList();
+    private static (string? Estratto, double? Punteggio) Suggerisci(string? riferimentoNormativo, string? nomeParametro, string[]? righePdf) =>
+        MotoreRigheAccredia.Migliore(riferimentoNormativo, nomeParametro, righePdf);
 }

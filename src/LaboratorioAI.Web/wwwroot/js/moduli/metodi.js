@@ -2,64 +2,18 @@
    Metodi ↔ Controlli
    ═══════════════════════════════════════════════════════════ */
 import { chiamaApi, inviaJson, testo, avvisa, occupa, popolaSelect } from '../comune.js';
+// 09/12/2026: suggerimenti, dettagli e lettura dell'ID del controllo condivisi con Proposta controlli.
+import { collegaRicercaMetodi, idDaTestoControllo } from './ricerca-metodi.js';
 
 let metodiDisponibili = [];
 let metodiScelti = [];
 let controlliTrovati = [];
 
-// ── Suggerimenti ───────────────────────────────────────────
+// ── Scelta dei metodi (suggerimenti nel modulo condiviso ricerca-metodi.js) ──
 
-function suggerisci() {
-    const query = document.getElementById('ricerca-metodo').value.trim().toLowerCase();
-    const box = document.getElementById('suggerimenti');
-
-    if (query.length < 2) { box.classList.add('nascosto'); return; }
-
-    const scelti = new Set(metodiScelti.map(m => m.idMetodo));
-    const trovati = metodiDisponibili
-        .filter(m => !scelti.has(m.idMetodo) && m.testoRicerca.toLowerCase().includes(query))
-        .slice(0, 25);
-
-    if (trovati.length === 0) { box.classList.add('nascosto'); return; }
-
-    box.innerHTML = trovati.map(m => `
-        <div class="suggerimento" data-id="${m.idMetodo}">
-            <strong>${testo(m.riferimentoNormativo) || '(senza riferimento)'}</strong>
-            ${m.accreditato ? '<span class="accreditato" title="Accreditato MARE.A">A</span>' : ''}
-            ${m.laboratorioEsterno
-                ? `<span class="etichetta etichetta-outsourcing">${testo(m.laboratorioEsterno)}</span>` : ''}
-            <div class="sottotesto">${testo(m.nomeParametro) || testo(m.denominazioneRiga)}</div>
-            ${dettagliMetodo(m)}
-        </div>`).join('');
-
-    box.classList.remove('nascosto');
-
-    box.querySelectorAll('.suggerimento').forEach(nodo =>
-        nodo.addEventListener('mousedown', e => {
-            e.preventDefault();
-            scegli(Number(nodo.dataset.id));
-        }));
-}
-
-// 05/11/2026 (Zatterin): metodi con la stessa norma e lo stesso parametro (es. prove su superfici) sembravano uguali.
-// Sotto si mostrano ID del metodo, denominazione della riga (se diversa dal parametro), sigla, unità di misura e dettagli.
-function dettagliMetodo(m) {
-    const parti = [`ID ${m.idMetodo}`];
-    if (m.denominazioneRiga && m.denominazioneRiga !== m.nomeParametro) parti.push(testo(m.denominazioneRiga));
-    if (m.acronimo) parti.push(testo(m.acronimo));
-    if (m.rifMetodo && m.rifMetodo !== m.riferimentoNormativo) parti.push(testo(m.rifMetodo));
-    if (m.unitaMisura) parti.push(testo(m.unitaMisura));
-    if (m.dettagliMetodo) parti.push(testo(m.dettagliMetodo.length > 90 ? m.dettagliMetodo.slice(0, 90) + '…' : m.dettagliMetodo));
-    return `<div class="sottotesto" style="opacity:.85">${parti.join(' · ')}</div>`;
-}
-
-function scegli(idMetodo) {
-    const metodo = metodiDisponibili.find(m => m.idMetodo === idMetodo);
-    if (!metodo || metodiScelti.some(m => m.idMetodo === idMetodo)) return;
-
+function scegli(metodo) {
+    if (!metodo || metodiScelti.some(m => m.idMetodo === metodo.idMetodo)) return;
     metodiScelti.push(metodo);
-    document.getElementById('ricerca-metodo').value = '';
-    document.getElementById('suggerimenti').classList.add('nascosto');
     disegnaScelti();
 }
 
@@ -87,13 +41,6 @@ function disegnaScelti() {
 // ── Metodi presi da un controllo (03/11/2026) ──────────────
 // Si sceglie un controllo noto (es. con le prove A B C): i suoi metodi entrano tra quelli scelti, si aggiungono
 // le altre prove (D) e «Cerca controlli» con «tutti i metodi» trova i controlli che li contengono tutti.
-
-function idDaTestoControllo(testoScelto) {
-    const t = (testoScelto || '').trim();
-    const m = t.match(/\(ID\s*(\d+)\)\s*$/i);
-    if (m) return Number(m[1]);
-    return /^\d+$/.test(t) ? Number(t) : null;
-}
 
 async function aggiungiMetodiDelControllo(pulsante) {
     const id = idDaTestoControllo(document.getElementById('controllo-base').value);
@@ -373,10 +320,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         avvisa(`Caricamento non riuscito: ${errore.message}`, 'errore');
     }
 
-    const campo = document.getElementById('ricerca-metodo');
-    campo.addEventListener('input', suggerisci);
-    campo.addEventListener('blur', () =>
-        setTimeout(() => document.getElementById('suggerimenti').classList.add('nascosto'), 150));
+    collegaRicercaMetodi({
+        campo: document.getElementById('ricerca-metodo'),
+        box: document.getElementById('suggerimenti'),
+        metodi: () => metodiDisponibili,
+        esclusi: () => new Set(metodiScelti.map(m => m.idMetodo)),
+        scegli
+    });
 
     document.getElementById('btn-cerca-controlli')
         .addEventListener('click', e => cercaControlli(e.currentTarget));

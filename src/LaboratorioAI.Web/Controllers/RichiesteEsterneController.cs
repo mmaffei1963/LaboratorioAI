@@ -7,6 +7,7 @@ using LaboratorioAI.Core.Servizi;
 using LaboratorioAI.Dati.LaboratorioAI;
 using LaboratorioAI.Documenti;
 using LaboratorioAI.Web.Autorizzazione;
+using LaboratorioAI.Web.Servizi;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -99,7 +100,7 @@ public class RichiesteEsterneController : Controller
         return View(new ModelloElencoRichiesteEsterne(elenco));
     }
 
-    public async Task<IActionResult> Modifica(int? id, CancellationToken ct)
+    public async Task<IActionResult> Modifica(int? id, int? daProposta, CancellationToken ct)
     {
         RichiestaAnalisiEsterna r;
         if (id is int i)
@@ -121,6 +122,33 @@ public class RichiesteEsterneController : Controller
                 EmailRisultati = Refertazione,
                 MostraCliente = true
             };
+            // 09/12/2026: «Crea richiesta al laboratorio esterno» da Proposta controlli (definizione-proposta-controlli-preventivi.md
+            // §2, decisione 6): laboratorio e parametri dai metodi nuovi esterni della proposta; si controlla e si salva qui.
+            if (daProposta is int idp)
+            {
+                var prop = await _db.ProposteControllo.AsNoTracking().Include(x => x.Righe)
+                    .FirstOrDefaultAsync(x => x.IdPropostaControllo == idp && x.Attivo, ct);
+                var esterni = prop?.Righe.Where(x => x.MetodoNuovo && x.IdLabEsternoArcLab is not null).OrderBy(x => x.Progressivo).ToList() ?? [];
+                if (prop is not null && esterni.Count > 0)
+                {
+                    var lab = esterni[0].IdLabEsternoArcLab!.Value;
+                    r.IdLabEsternoArcLab = lab;
+                    r.IndirizzoLaboratorio = await _db.Set<RichiestaAnalisiEsterna>().AsNoTracking()
+                        .Where(x => x.IdLabEsternoArcLab == lab && x.IndirizzoLaboratorio != null)
+                        .OrderByDescending(x => x.IdRichiestaAnalisiEsterna).Select(x => x.IndirizzoLaboratorio).FirstOrDefaultAsync(ct);
+                    r.Note = $"Richiesta per la proposta di controllo {ProposteNeiPreventivi.Codice(idp)} «{prop.Controllo}»: metodi non ancora in uso da noi.";
+                    var ordine = 1;
+                    foreach (var x in esterni)
+                        r.Parametri.Add(new ParametroRichiestaAnalisiEsterna
+                        {
+                            Ordine = ordine++,
+                            Parametro = string.IsNullOrWhiteSpace(x.Matrice) ? x.Parametro ?? "" : $"{x.Parametro} ({x.Matrice})",
+                            Metodo = x.RifBiblio,
+                            Note = string.Join(" · ", new[] { x.AccreditatoLab ? "accreditato (elenco ACCREDIA)" : "non accreditato", x.NoteMetodoNuovo }
+                                .Where(t => !string.IsNullOrWhiteSpace(t)))
+                        });
+                }
+            }
         }
         ViewData["Titolo"] = id is null ? "Nuova richiesta a laboratorio esterno" : $"Richiesta {r.NumeroCompleto}";
         var laboratori = await _labEsterni.LaboratoriAsync(ct);

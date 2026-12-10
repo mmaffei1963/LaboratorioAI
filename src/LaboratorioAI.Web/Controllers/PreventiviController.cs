@@ -1,6 +1,7 @@
 using LaboratorioAI.Core.Costanti;
 using LaboratorioAI.Core.Entita;
 using LaboratorioAI.Core.Enumerazioni;
+using LaboratorioAI.Core.Offerte;
 using LaboratorioAI.Core.Repository;
 using LaboratorioAI.Core.Servizi;
 using LaboratorioAI.Dati.LaboratorioAI;
@@ -100,6 +101,114 @@ public class PreventiviController : Controller
     [HttpGet("api/preventivi/controlli")]
     public async Task<IActionResult> Controlli(CancellationToken ct) =>
         Json(await _catalogo.ControlliAttiviAsync(ct));
+
+    // ═══════════════════════════════════════════════════════════════
+    // 09/12/2026: proposte di controllo nel preventivo (definizione-proposta-controlli-preventivi.md §3)
+    // ═══════════════════════════════════════════════════════════════
+
+    /// <summary>Proposte di controllo che si possono mettere nel preventivo (anche in bozza), le più recenti prima.</summary>
+    [HttpGet("api/preventivi/proposte")]
+    public async Task<IActionResult> Proposte(CancellationToken ct)
+    {
+        var lista = await _ctx.ProposteControllo.AsNoTracking()
+            // 09/12/2026: le proposte da riapprovare (approvate e poi modificate nei metodi) non entrano in preventivi nuovi.
+            .Where(p => p.Attivo && p.DataCancellazione == null && p.Righe.Any()
+                        && !(p.Stato == StatoProposta.DaApprovare && p.DataVersioneApprovata != null))
+            .OrderByDescending(p => p.DataUltimaModifica).Take(300)
+            .Select(p => new
+            {
+                p.IdPropostaControllo, p.Controllo, p.Stato, p.IdControlloArcLab,
+                NumeroMetodi = p.Righe.Count, Totale = p.Righe.Sum(r => r.CostoMetodoEuro ?? 0m),
+                MetodiNuovi = p.Righe.Count(r => r.MetodoNuovo)
+            }).ToListAsync(ct);
+        return Json(lista.Select(p => new
+        {
+            p.IdPropostaControllo, Codice = ProposteNeiPreventivi.Codice(p.IdPropostaControllo), p.Controllo,
+            Stato = p.Stato.ToString(),
+            Approvata = p.Stato is StatoProposta.Approvato or StatoProposta.Trasmesso or StatoProposta.Importato,
+            p.IdControlloArcLab, p.NumeroMetodi, p.Totale, p.MetodiNuovi
+        }));
+    }
+
+    /// <summary>
+    /// Compone la riga «proposta controllo»: copia dei metodi della proposta, con accreditamento, denominazione, costo e frase
+    /// del laboratorio esterno letti oggi da ArcLab; prezzo = somma dei costi dei metodi (listino della proposta).
+    /// </summary>
+    [HttpPost("api/preventivi/riga-proposta")]
+    public async Task<IActionResult> RigaProposta([FromBody] RichiestaRigaProposta req, CancellationToken ct)
+    {
+        var p = await _ctx.ProposteControllo.AsNoTracking().Include(x => x.Righe)
+            .FirstOrDefaultAsync(x => x.IdPropostaControllo == req.IdPropostaControllo && x.Attivo && x.DataCancellazione == null, ct);
+        if (p is null) return NotFound(new { messaggio = "Proposta di controllo non trovata." });
+        if (p.Righe.Count == 0) return BadRequest(new { messaggio = "La proposta non ha metodi." });
+        // 09/12/2026: approvata e poi modificata nei metodi → si riapprova prima di usarla (decisione di Mirko del 09/12/2026).
+        if (!RegoleProposteControllo.UsabileNeiPreventivi(p))
+            return BadRequest(new { messaggio = $"La proposta {ProposteNeiPreventivi.Codice(p.IdPropostaControllo)} è stata modificata dopo l'approvazione ed è da riapprovare in Proposta controlli: finché non è riapprovata non si usa nei preventivi (le righe già fatte restano sulla versione approvata)." });
+
+        var catalogo = (await _catalogo.MetodiCatalogoAsync(null, ct)).GroupBy(m => m.Id).ToDictionary(g => g.Key, g => g.First());
+        var frasi = (await _labEsterni.LaboratoriConFraseAsync(ct)).GroupBy(l => l.Id).ToDictionary(g => g.Key, g => g.First().Frase);
+
+        var riga = new RigaPreventivo
+        {
+            Tipo = TipoRigaPreventivo.PropostaControllo,
+            IdPropostaControllo = p.IdPropostaControllo,
+            DataVersioneProposta = p.DataUltimaModifica,
+            Descrizione = p.Controllo,
+            OriginePrezzo = OriginePrezzoPreventivo.Listino,
+            ScontoPercentuale = req.ScontoPercentuale,
+            Quantita = 1
+        };
+        foreach (var r in p.Righe.OrderBy(x => x.Progressivo))
+        {
+            VoceMetodo? cat = null;
+            if (r.IdMetodoArcLab is int idm) catalogo.TryGetValue(idm, out cat);
+            riga.Metodi.Add(new RigaMetodoPreventivo
+            {
+                Progressivo = riga.Metodi.Count + 1,
+                IdMetodoArcLab = r.IdMetodoArcLab,
+                Libero = r.MetodoNuovo,   // 09/12/2026: metodo nuovo, non ancora in ArcLab (definizione §2)
+                Descrizione = r.Metodo,
+                DenominazioneRiga = r.DenominazioneRiga,
+                Denominazione = r.MetodoNuovo
+                    ? (string.IsNullOrWhiteSpace(r.Matrice) ? r.Parametro : $"{r.Parametro} ({r.Matrice})")
+                    : cat?.DettagliMetodo ?? r.DenominazioneRiga,
+                RiferimentoNormativo = r.RifBiblio,
+                UnitaMisura = r.UnitaMisura,
+                CostoMetodoEuro = cat?.Costo ?? r.CostoMetodoEuro,
+                // «Accreditato» in offerta è l'accreditamento MARE.A: solo metodi ArcLab accreditati eseguiti da noi. In subappalto
+                // vale solo il § del laboratorio; i metodi nuovi (esterni o interni da validare) non sono mai accreditati MARE.A.
+                Accreditato = !r.MetodoNuovo && r.IdLabEsternoArcLab is null && (cat?.Accreditato ?? false),
+                CifreSignificative = r.CifreSignificative,
+                MaxDecimali = r.MaxDecimali,
+                IdLabEsternoArcLab = r.IdLabEsternoArcLab,
+                LabEsterno = r.LabEsterno,
+                LabEsternoFrase = r.IdLabEsternoArcLab is int idl ? frasi.GetValueOrDefault(idl) : null
+            });
+        }
+        riga.PrezzoBase = Math.Round(riga.Metodi.Sum(m => m.CostoMetodoEuro ?? 0m), 2, MidpointRounding.AwayFromZero);
+        riga.PrezzoFinale = Math.Round(riga.PrezzoBase * (1 - riga.ScontoPercentuale / 100m), 2, MidpointRounding.AwayFromZero);
+        return Json(ProiettaRiga(riga));
+    }
+
+    /// <summary>
+    /// Stato delle proposte presenti nelle righe (per gli avvisi a video): approvata o no, ultima modifica (per «la proposta
+    /// è cambiata»), controllo ArcLab abbinato (per «trasforma in controllo esistente»).
+    /// </summary>
+    [HttpGet("api/preventivi/proposte/stato")]
+    public async Task<IActionResult> StatoProposte([FromQuery] string? ids, CancellationToken ct)
+    {
+        var elenco = (ids ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(x => int.TryParse(x, out var n) ? n : 0).Where(n => n > 0).Distinct().Take(200).ToList();
+        var lista = await _ctx.ProposteControllo.AsNoTracking()
+            .Where(p => elenco.Contains(p.IdPropostaControllo)).ToListAsync(ct);
+        return Json(lista.ToDictionary(p => p.IdPropostaControllo.ToString(), p => new
+        {
+            Codice = ProposteNeiPreventivi.Codice(p.IdPropostaControllo), p.Controllo, Stato = p.Stato.ToString(),
+            p.Approvata, p.Attivo, p.DataUltimaModifica, p.IdControlloArcLab,
+            // 09/12/2026: versione approvata (la riga si invia se è su questa) e «da riapprovare»
+            p.VersioneApprovata, p.DaRiapprovare
+        }));
+    }
 
     /// <summary>02/12/2026: approvazione dei prezzi sotto il minimo (non registrato nel contenitore).</summary>
     private ApprovazionePrezziMinimi Approvazioni => ActivatorUtilities.CreateInstance<ApprovazionePrezziMinimi>(HttpContext.RequestServices);
@@ -325,6 +434,19 @@ public class PreventiviController : Controller
         if (righe.Count == 0)
             return BadRequest(new { messaggio = "Aggiungi almeno una riga al preventivo." });
 
+        // 09/12/2026: righe «proposta controllo» (definizione-proposta-controlli-preventivi.md §3).
+        var idProposte = righe.Where(r => r.Tipo == (int)TipoRigaPreventivo.PropostaControllo)
+            .Select(r => (r.IdPropostaControllo, r.DataVersioneProposta)).ToList();
+        if (idProposte.Any(i => i.IdPropostaControllo is not > 0))
+            return BadRequest(new { messaggio = "Una riga «proposta controllo» non indica la proposta: toglila e aggiungila di nuovo." });
+        if (req.Stato is int sr && (StatoPreventivo)sr is StatoPreventivo.Inviato or StatoPreventivo.Accettato)
+        {
+            var nonApprovate = await ProposteNeiPreventivi.NonApprovateAsync(_ctx, idProposte, ct);
+            if (nonApprovate.Count > 0)
+                return BadRequest(new { messaggio = "Il preventivo contiene controlli proposti non ancora approvati: " + string.Join(", ", nonApprovate) +
+                    ". Salvalo senza segnarlo inviato o accettato: si potrà inviare quando la proposta sarà approvata in Proposta controlli." });
+        }
+
         var ora = DateTime.UtcNow;
         Preventivo p;
         var statoPrima = StatoPreventivo.Bozza;
@@ -389,6 +511,7 @@ public class PreventiviController : Controller
                 Tipo = (TipoRigaPreventivo)rd.Tipo,
                 IdControlloArcLab = rd.IdControlloArcLab,
                 IdPropostaControllo = rd.IdPropostaControllo,
+                DataVersioneProposta = rd.Tipo == (int)TipoRigaPreventivo.PropostaControllo ? rd.DataVersioneProposta : null,   // 09/12/2026
                 IdVoceAccessorio = rd.IdVoceAccessorio,
                 Descrizione = rd.Descrizione,
                 IdControlliOrigine = rd.IdControlliOrigine,
@@ -418,7 +541,10 @@ public class PreventiviController : Controller
                     RiferimentoNormativo = md.RiferimentoNormativo,
                     UnitaMisura = md.UnitaMisura,
                     CostoMetodoEuro = md.CostoMetodoEuro,
-                    Accreditato = md.Accreditato,
+                    // 09/12/2026: il «controllo in subappalto (campo libero)» non porta mai l'accreditamento MARE.A, nemmeno
+                    // se il metodo scelto dal catalogo è accreditato da noi e il laboratorio è stato tolto: in offerta
+                    // conta solo il laboratorio esterno (decisione di Mirko, definizione-proposta-controlli-preventivi.md §1).
+                    Accreditato = rd.Tipo != (int)TipoRigaPreventivo.ControlloLibero && md.Accreditato,
                     CifreSignificative = md.CifreSignificative,
                     MaxDecimali = md.MaxDecimali,
                     IdLabEsternoArcLab = md.IdLabEsternoArcLab,
@@ -485,13 +611,17 @@ public class PreventiviController : Controller
             return Content("L'offerta ha prezzi sotto il minimo praticato: si può scaricare dopo l'approvazione di Mirko Maffei o Davide Bertozzi. " +
                 "Salva il preventivo con «Richiedi approvazione».", "text/plain; charset=utf-8");
 
+        // 09/12/2026: con controlli proposti non ancora approvati l'offerta esce solo come bozza, con l'avviso in evidenza.
+        var nonApprovate = await ProposteNeiPreventivi.NonApprovateAsync(_ctx, ProposteNeiPreventivi.Di(p), ct);
+        var avvisoBozza = nonApprovate.Count > 0 ? ProposteNeiPreventivi.AvvisoBozza(nonApprovate) : null;
+
         var pdf = string.Equals(formato, "pdf", StringComparison.OrdinalIgnoreCase);
         byte[] contenuto;
         string estensione, mime;
         if (pdf)
         {
             var cartellaLoghi = Path.Combine(_ambiente.WebRootPath, CartellaImmaginiCartaIntestata);
-            contenuto = _offerta.GeneraPdf(p, cartellaLoghi);
+            contenuto = _offerta.GeneraPdf(p, cartellaLoghi, avvisoBozza);
             estensione = "pdf";
             mime = "application/pdf";
         }
@@ -500,14 +630,14 @@ public class PreventiviController : Controller
             var modello = Path.Combine(_ambiente.WebRootPath, ModelloCartaIntestata);
             if (!System.IO.File.Exists(modello))
                 return NotFound(new { messaggio = "Modello di carta intestata non trovato: " + ModelloCartaIntestata });
-            contenuto = _offerta.GeneraWord(p, modello);
+            contenuto = _offerta.GeneraWord(p, modello, avvisoBozza);
             estensione = "docx";
             mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
         }
         await _audit.RegistraAsync(
             AreaFunzionale.Preventivi, "preventivo.offerta", EsitoOperazione.Successo,
             tipoEntita: "Preventivo", idEntita: id.ToString(),
-            dettaglio: new { p.Numero, p.Anno, Formato = estensione }, ct: ct);
+            dettaglio: new { p.Numero, p.Anno, Formato = estensione, Bozza = avvisoBozza is not null }, ct: ct);
         return File(contenuto, mime, _offerta.NomeFile(p, estensione));
     }
 
@@ -552,7 +682,7 @@ public class PreventiviController : Controller
     private static object ProiettaRiga(RigaPreventivo r) => new
     {
         r.Progressivo, Tipo = (int)r.Tipo,
-        r.IdControlloArcLab, r.IdPropostaControllo, r.IdVoceAccessorio,
+        r.IdControlloArcLab, r.IdPropostaControllo, r.DataVersioneProposta, r.IdVoceAccessorio,
         r.Descrizione, r.IdControlliOrigine, r.RifLocale, r.IdInsediamentoArcLab, r.Insediamento, OriginePrezzo = (int)r.OriginePrezzo,
         r.PrezzoBase, r.ScontoPercentuale, r.Quantita, r.PrezzoFinale, r.Note,
         Metodi = r.Metodi.OrderBy(m => m.Progressivo).Select(m => new
@@ -567,6 +697,13 @@ public class PreventiviController : Controller
 // ═══════════════════════════════════════════════════════════════
 // DTO
 // ═══════════════════════════════════════════════════════════════
+
+/// <summary>09/12/2026: riga «proposta controllo».</summary>
+public record RichiestaRigaProposta
+{
+    public int IdPropostaControllo { get; init; }
+    public decimal ScontoPercentuale { get; init; }
+}
 
 public record RichiestaRigaControllo
 {
@@ -628,6 +765,8 @@ public record RigaPreventivoDto
     public int Tipo { get; init; }
     public int? IdControlloArcLab { get; init; }
     public int? IdPropostaControllo { get; init; }
+    /// <summary>09/12/2026: versione della proposta copiata nella riga (Tipo = PropostaControllo).</summary>
+    public DateTime? DataVersioneProposta { get; init; }
     public int? IdVoceAccessorio { get; init; }
     public string? Descrizione { get; init; }
     /// <summary>Solo per Tipo = GruppoControlli: Id ArcLab (o RifLocale) dei controlli raggruppati, separati da "-".</summary>

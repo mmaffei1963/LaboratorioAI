@@ -58,7 +58,15 @@ AccessoOperatore365.Configura(builder);
 // Approvazione delle Condizioni Generali (pagina /Firma, 10/10/2026): registro delle evidenze a impronte concatenate.
 builder.Services.AddScoped<IRegistroEvidenzeApprovazioni, RegistroEvidenzeApprovazioni>();
 // Invio del codice OTP delle Condizioni (15/10/2026): stessa configurazione Smtp della Web app.
-builder.Services.AddSingleton<IServizioEmail, LaboratorioAI.Dati.Email.ServizioEmailSmtp>();
+// Le prove non devono mai mandare email vere (10/12/2026): come nella Web app, fuori dalla produzione le email
+// vanno a EmailSviluppo:DeviaTutteA o, se manca, solo nel log.
+builder.Services.AddSingleton<LaboratorioAI.Dati.Email.ServizioEmailSmtp>();
+if (builder.Environment.IsProduction())
+    builder.Services.AddSingleton<IServizioEmail>(sp => sp.GetRequiredService<LaboratorioAI.Dati.Email.ServizioEmailSmtp>());
+else
+    builder.Services.AddSingleton<IServizioEmail>(sp => new LaboratorioAI.Dati.Email.ServizioEmailSviluppo(
+        sp.GetRequiredService<LaboratorioAI.Dati.Email.ServizioEmailSmtp>(), sp.GetRequiredService<IConfiguration>(),
+        sp.GetRequiredService<ILogger<LaboratorioAI.Dati.Email.ServizioEmailSviluppo>>()));
 
 // ═══════════════════════════════════════════════════════════════════
 // SESSIONI

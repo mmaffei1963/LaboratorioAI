@@ -20,6 +20,8 @@ const origineLabel = o => ({ 0: 'commessa', 1: 'listino', 2: 'manuale' }[o] ?? '
 // ── Stato in memoria ──
 let stato = nuovoStato();
 let listaControlli = [];        // [{id, nome, testo}] — testo = "Nome (ID 123)", per i suggerimenti
+let listaProposte = [];         // 09/12/2026: proposte di controllo (api/preventivi/proposte)
+let statoProposte = {};         // 09/12/2026: idProposta → stato (approvata, ultima modifica, controllo ArcLab abbinato)
 let mapClienti = new Map();     // nome → {id, nome}
 let accessori = [];             // [{idVoceAccessorio, descrizione, prezzo, unitaMisura}]
 let labEsterni = [];            // [{id, nome, frase}]
@@ -82,6 +84,11 @@ async function caricaRegistro() {
     }
     tb.querySelectorAll('[data-apri]').forEach(b => b.addEventListener('click', () => apri(+b.dataset.apri)));
     tb.querySelectorAll('[data-duplica]').forEach(b => b.addEventListener('click', () => duplica(+b.dataset.duplica).catch(e => alert(e.message))));
+}
+
+// 09/12/2026: proposte di Proposta controlli (definizione-proposta-controlli-preventivi.md §3).
+async function caricaProposte() {
+    try { listaProposte = await api('/api/preventivi/proposte'); } catch (e) { console.error('proposte', e); }
 }
 
 async function caricaControlli() {
@@ -281,6 +288,130 @@ async function aggiungiControllo(c) {
     } catch (e) { alert(e.message); }
 }
 
+// 09/12/2026: riga «proposta controllo»: metodi della proposta, prezzo = somma dei costi dei metodi.
+async function aggiungiProposta(p) {
+    if (!p) return;
+    if (p.idControlloArcLab && !confirm(`La proposta ${p.codice} è già diventata il controllo ArcLab ID ${p.idControlloArcLab}: conviene aggiungere quello.\n\nAggiungere comunque la proposta?`)) return;
+    try {
+        const riga = await postJson('/api/preventivi/riga-proposta', { idPropostaControllo: p.idPropostaControllo, scontoPercentuale: 0 });
+        stato.righe.push(riga);
+        renderRighe();
+        if (!p.approvata)
+            alert(`La proposta ${p.codice} non è ancora approvata: puoi preparare il preventivo, ma non inviarlo né stamparlo in definitivo finché non viene approvata in Proposta controlli.`);
+    } catch (e) { alert(e.message); }
+}
+
+// Stato delle proposte nelle righe: avvisi «non approvata», «cambiata dopo», «ora è il controllo ID …».
+async function caricaStatoProposte() {
+    const mancanti = [...new Set(stato.righe.filter(r => r.tipo === TIPO.PROPOSTA && r.idPropostaControllo).map(r => r.idPropostaControllo))]
+        .filter(id => !(id in statoProposte));
+    if (mancanti.length) {
+        try {
+            const s = await api('/api/preventivi/proposte/stato?ids=' + mancanti.join(','));
+            for (const id of mancanti) statoProposte[id] = s[id] ?? null;
+        } catch (e) { console.error(e); }
+    }
+    aggiornaAvvisiProposte();
+}
+
+function aggiornaAvvisiProposte() {
+    $('tabella-righe').querySelectorAll('tbody tr.riga').forEach(tr => {
+        const r = stato.righe[+tr.dataset.indice];
+        const box = tr.querySelector('.r-proposta');
+        if (!r || !box || !r.idPropostaControllo) return;
+        const s = statoProposte[r.idPropostaControllo];
+        const parti = [];
+        if (r.tipo === TIPO.PROPOSTA) {
+            if (!s || !s.attivo) parti.push('<span style="color:#B42318">⚠ proposta non più disponibile: togli la riga</span>');
+            else {
+                // 09/12/2026: la riga è a posto se è sulla versione approvata, anche se la proposta è cambiata dopo
+                // (decisione di Mirko del 09/12/2026; il server fa lo stesso controllo al salvataggio e in offerta).
+                const suApprovata = !!s.versioneApprovata && r.dataVersioneProposta === s.versioneApprovata;
+                const cambiata = r.dataVersioneProposta && s.dataUltimaModifica !== r.dataVersioneProposta;
+                if (!s.versioneApprovata)
+                    parti.push(`<span style="color:#B42318">⚠ proposta non ancora approvata (${esc(s.stato)}): il preventivo non si invia né si stampa in definitivo</span>`);
+                else if (!suApprovata)
+                    parti.push('<span style="color:#B42318">⚠ riga presa da una versione della proposta non approvata: il preventivo non si invia finché non aggiorni la riga'
+                        + (s.daRiapprovare ? ' a proposta riapprovata' : '') + '</span>');
+                if (s.daRiapprovare)
+                    parti.push('<span style="color:#B45309">la proposta è stata modificata dopo l\'approvazione ed è da riapprovare'
+                        + (suApprovata ? ': questa riga resta sulla versione approvata' : '') + '</span>');
+                else if (cambiata)
+                    parti.push('<span style="color:#B45309">la proposta è cambiata dopo</span> <button type="button" class="pulsante pulsante-tenue p-aggiorna" style="padding:0 .4rem">aggiorna la riga</button>');
+                if (s.idControlloArcLab) {
+                    const modificabile = !stato.id || stato.statoPrev === STATO.BOZZA || stato.statoPrev === STATO.DA_APPROVARE;
+                    parti.push(`ora è il controllo ArcLab ID ${s.idControlloArcLab}` + (modificabile
+                        ? ` <button type="button" class="pulsante pulsante-tenue p-trasforma" style="padding:0 .4rem">trasforma in controllo esistente</button>` : ''));
+                }
+            }
+        }
+        box.innerHTML = parti.join('<br>');
+        box.querySelector('.p-aggiorna')?.addEventListener('click', () => aggiornaRigaProposta(r));
+        box.querySelector('.p-trasforma')?.addEventListener('click', () => trasformaInControllo(r, s.idControlloArcLab));
+    });
+}
+
+// Ricompone la riga dalla proposta modificata: metodi nuovi; il prezzo si aggiorna solo se era quello di listino.
+async function aggiornaRigaProposta(r) {
+    try {
+        const nuova = await postJson('/api/preventivi/riga-proposta', { idPropostaControllo: r.idPropostaControllo, scontoPercentuale: r.scontoPercentuale || 0 });
+        r.metodi = nuova.metodi;
+        r.dataVersioneProposta = nuova.dataVersioneProposta;
+        if (r.originePrezzo === ORIGINE.LISTINO) r.prezzoBase = nuova.prezzoBase;
+        delete statoProposte[r.idPropostaControllo];
+        renderRighe();
+    } catch (e) { alert(e.message); }
+}
+
+// Dopo l'abbinamento al controllo ArcLab: la riga diventa «controllo esistente», solo con conferma e mostrando le
+// differenze (decisione di Mirko del 09/12/2026). Prezzo, sconto, quantità e nome della riga restano quelli attuali.
+async function trasformaInControllo(r, idControllo) {
+    let nuova;
+    try {
+        nuova = await postJson('/api/preventivi/riga-controllo', {
+            idControllo, nomeControllo: null, idClienteArcLab: stato.idClienteArcLab,
+            scontoPercentuale: r.scontoPercentuale || 0, idInsediamentoArcLab: r.idInsediamentoArcLab ?? null
+        });
+    } catch (e) { alert(e.message); return; }
+    const etichetta = m => `${m.denominazione || m.descrizione || m.denominazioneRiga || 'metodo'} (ID ${m.idMetodoArcLab ?? '—'})`;
+    // 09/12/2026: i metodi nuovi della proposta non hanno ID ArcLab: si elencano a parte (di solito sono tra quelli «in più»).
+    const nuoviProposta = (r.metodi || []).filter(m => m.idMetodoArcLab == null);
+    const prima = new Map((r.metodi || []).filter(m => m.idMetodoArcLab != null).map(m => [m.idMetodoArcLab, m]));
+    const dopo = new Map((nuova.metodi || []).map(m => [m.idMetodoArcLab, m]));
+    const aggiunti = [...dopo.values()].filter(m => !prima.has(m.idMetodoArcLab)).map(etichetta);
+    const tolti = [...prima.values()].filter(m => !dopo.has(m.idMetodoArcLab)).map(etichetta);
+    const cambiati = [...dopo.values()].filter(m => prima.has(m.idMetodoArcLab)).flatMap(m => {
+        const v = prima.get(m.idMetodoArcLab), d = [];
+        if ((v.riferimentoNormativo || '') !== (m.riferimentoNormativo || '')) d.push(`metodo «${v.riferimentoNormativo || '—'}» → «${m.riferimentoNormativo || '—'}»`);
+        if ((v.denominazioneRiga || '') !== (m.denominazioneRiga || '')) d.push(`denominazione «${v.denominazioneRiga || '—'}» → «${m.denominazioneRiga || '—'}»`);
+        if ((v.unitaMisura || '') !== (m.unitaMisura || '')) d.push(`unità «${v.unitaMisura || '—'}» → «${m.unitaMisura || '—'}»`);
+        if ((v.idLabEsternoArcLab ?? null) !== (m.idLabEsternoArcLab ?? null)) d.push(`laboratorio «${v.labEsterno || 'interno'}» → «${m.labEsterno || 'interno'}»`);
+        return d.length ? [`${etichetta(m)}: ${d.join('; ')}`] : [];
+    });
+    const righeTesto = [`Trasformare la riga «${r.descrizione}» nel controllo ArcLab ID ${idControllo} — ${nuova.descrizione}?`, ''];
+    if (!aggiunti.length && !tolti.length && !cambiati.length && !nuoviProposta.length) righeTesto.push('Metodi: nessuna differenza.');
+    if (nuoviProposta.length) righeTesto.push('Metodi nuovi della proposta (controlla che siano tra quelli in più):\n• '
+        + nuoviProposta.map(m => `${m.denominazione || m.denominazioneRiga || 'metodo'} – ${m.riferimentoNormativo || ''}`).join('\n• '));
+    if (aggiunti.length) righeTesto.push('Metodi in più nel controllo ArcLab:\n• ' + aggiunti.join('\n• '));
+    if (tolti.length) righeTesto.push('Metodi della proposta che nel controllo ArcLab non ci sono:\n• ' + tolti.join('\n• '));
+    if (cambiati.length) righeTesto.push('Metodi cambiati:\n• ' + cambiati.join('\n• '));
+    righeTesto.push('', `Prezzo della riga: resta ${eur(r.prezzoBase)} € (prezzo del controllo oggi: ${eur(nuova.prezzoBase)} €, ${origineLabel(nuova.originePrezzo)}).`);
+    if (!confirm(righeTesto.join('\n'))) return;
+    const indice = stato.righe.indexOf(r);
+    if (indice < 0) return;
+    stato.righe[indice] = {
+        ...nuova,
+        descrizione: r.descrizione,
+        idPropostaControllo: r.idPropostaControllo,   // resta come traccia della proposta d'origine
+        dataVersioneProposta: null,
+        idInsediamentoArcLab: r.idInsediamentoArcLab ?? null, insediamento: r.insediamento ?? null,
+        originePrezzo: r.originePrezzo, prezzoBase: r.prezzoBase,
+        scontoPercentuale: r.scontoPercentuale || 0, quantita: r.quantita || 1
+    };
+    renderRighe();
+    alert('Riga trasformata. Ricordati di salvare il preventivo.');
+}
+
 function aggiungiAccessorio(a) {
     if (!a) return;
     stato.righe.push({
@@ -331,9 +462,11 @@ function renderRighe() {
             const suffisso = r.tipo === TIPO.GRUPPO
                 ? (r.idControlliOrigine ? `(ID ${esc(r.idControlliOrigine)})` : '')
                 : r.idControlloArcLab != null ? `(ID ${r.idControlloArcLab})`
+                : r.tipo === TIPO.PROPOSTA && r.idPropostaControllo ? `(proposta P${String(r.idPropostaControllo).padStart(4, '0')})`   // 09/12/2026
                 : r.rifLocale ? `(rif. ${esc(r.rifLocale)})` : '';
             tdDescr.innerHTML = `<input type="text" class="r-descr-input" value="${esc(r.descrizione || '')}" style="width:100%" />`
-                + (suffisso ? `<div class="sottotesto">${suffisso}</div>` : '');
+                + (suffisso ? `<div class="sottotesto">${suffisso}</div>` : '')
+                + (r.tipo === TIPO.PROPOSTA ? '<div class="sottotesto r-proposta"></div>' : '');
             tdDescr.querySelector('.r-descr-input').addEventListener('input', e => { r.descrizione = e.target.value; });
             // 05/11/2026: insediamento facoltativo della riga (solo controlli, con un cliente ArcLab)
             const ins = stato.insediamenti || [];
@@ -406,6 +539,7 @@ function renderRighe() {
         tb.appendChild(tr);
     });
     caricaMinimi();
+    caricaStatoProposte();   // 09/12/2026
     ricalcola();
 }
 
@@ -422,6 +556,10 @@ function raggruppaSelezionate() {
     const selezionate = indici.map(i => stato.righe[i]);
     if (selezionate.some(r => r.tipo === TIPO.ACCESSORIO)) {
         alert('Le voci accessorie non si possono raggruppare con i controlli.'); return;
+    }
+    // 09/12/2026: una proposta resta riga a sé (approvazione, abbinamento al controllo ArcLab).
+    if (selezionate.some(r => r.tipo === TIPO.PROPOSTA)) {
+        alert('Le proposte di controllo non si raggruppano: quando la proposta è approvata e abbinata al controllo ArcLab, trasformala in controllo esistente e poi raggruppa.'); return;
     }
 
     const descrizione = selezionate.map(r => r.descrizione).filter(Boolean).join(' + ');
@@ -645,7 +783,8 @@ function aggiungiMetodoLibero() {
         denominazione: cat ? (cat.dettagliMetodo || null) : null,
         riferimentoNormativo: $('lib-m-rif').value.trim() || null,
         unitaMisura: $('lib-m-unita').value.trim() || null,
-        accreditato: cat ? cat.accreditato : false,
+        // 09/12/2026: in un controllo in subappalto mai «accreditato MARE.A» (vale solo il laboratorio esterno).
+        accreditato: false,
         idLabEsternoArcLab: lab ? lab.id : null,
         labEsterno: lab ? lab.nome : null,
         labEsternoFrase: lab ? lab.frase : null
@@ -720,6 +859,7 @@ function confermaLibero() {
 
 function nuovo() {
     stato = nuovoStato();
+    statoProposte = {};   // 09/12/2026
     $('form-titolo').textContent = 'Nuovo preventivo';
     $('form-stato').textContent = '';
     $('p-id').value = ''; $('p-id-cliente').value = '';
@@ -741,6 +881,7 @@ function nuovo() {
 
 async function apri(id) {
     const p = await api('/api/preventivi/' + id);
+    statoProposte = {};   // 09/12/2026: lo stato delle proposte si rilegge a ogni apertura
     stato = {
         id: p.idPreventivo, numero: p.numero, anno: p.anno, statoPrev: p.stato,
         idClienteArcLab: p.idClienteArcLab, righe: (p.righe || []).map(r => ({ ...r })),
@@ -865,6 +1006,7 @@ function corpo(statoRichiesto) {
             progressivo: i + 1, tipo: r.tipo,
             idControlloArcLab: r.idControlloArcLab ?? null,
             idPropostaControllo: r.idPropostaControllo ?? null,
+            dataVersioneProposta: r.dataVersioneProposta ?? null,   // 09/12/2026
             idVoceAccessorio: r.idVoceAccessorio ?? null,
             descrizione: r.descrizione, idControlliOrigine: r.idControlliOrigine ?? null,
             rifLocale: r.rifLocale ?? null,
@@ -934,6 +1076,15 @@ function avvia() {
         risolviEsatto: v => listaControlli.find(c => String(c.id) === v),
         onScegli: aggiungiControllo
     });
+    // 09/12/2026: proposte di controllo (si ricaricano a ogni ingresso nel campo: possono essere appena salvate).
+    creaComboRicerca({
+        input: $('prop-input'), box: $('prop-suggerimenti'),
+        elenco: () => listaProposte,
+        testoFn: p => `${p.codice} — ${p.controllo} · ${p.numeroMetodi} metodi${p.metodiNuovi ? ` (${p.metodiNuovi} nuovi)` : ''} · ${eur(p.totale)} € · `
+            + (p.approvata ? 'approvata' : `NON approvata (${p.stato})`) + (p.idControlloArcLab ? ` · ora controllo ID ${p.idControlloArcLab}` : ''),
+        onScegli: aggiungiProposta
+    });
+    $('prop-input').addEventListener('focus', () => caricaProposte());
     creaComboRicerca({
         input: $('acc-input'), box: $('acc-suggerimenti'),
         elenco: () => accessori,
@@ -996,7 +1147,7 @@ function avvia() {
 
     $('ctrl-per-id').addEventListener('change', () => { $('ctrl-input').focus(); $('ctrl-input').dispatchEvent(new Event('input')); });
     caricaPrezziCommesse().then(() => { if (stato.righe.length) renderRighe(); });
-    Promise.all([caricaRegistro(), caricaControlli(), caricaAccessori(), caricaLabEsterni(), caricaMetodiPagamento(), caricaImpostazioni()])
+    Promise.all([caricaRegistro(), caricaControlli(), caricaProposte(), caricaAccessori(), caricaLabEsterni(), caricaMetodiPagamento(), caricaImpostazioni()])
         .catch(e => console.error(e));
 }
 

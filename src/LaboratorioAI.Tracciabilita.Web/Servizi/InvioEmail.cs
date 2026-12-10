@@ -70,3 +70,36 @@ public sealed class InvioEmailSmtp : IInvioEmail
         }
     }
 }
+
+/// <summary>
+/// Regola delle prove (10/12/2026): «Le prove non devono mai mandare email vere». Si usa al posto di <see cref="InvioEmailSmtp"/>
+/// in ogni ambiente che non è Production (vedi Program.cs). Con <c>Posta:DeviaTutteA</c> impostato, ogni e-mail va solo a
+/// quell'indirizzo, con il destinatario vero in cima al testo. Se l'impostazione manca, l'e-mail non parte: resta una riga
+/// nel log e chi ha chiesto l'invio vede il motivo.
+/// </summary>
+public sealed class InvioEmailSviluppo : IInvioEmail
+{
+    public const string ChiaveIndirizzo = "Posta:DeviaTutteA";
+
+    private readonly InvioEmailSmtp _vero;
+    private readonly IConfiguration _cfg;
+    private readonly ILogger<InvioEmailSviluppo> _log;
+
+    public InvioEmailSviluppo(InvioEmailSmtp vero, IConfiguration cfg, ILogger<InvioEmailSviluppo> log)
+    {
+        _vero = vero; _cfg = cfg; _log = log;
+    }
+
+    public Task<EsitoInvio> InviaAsync(string destinatario, string oggetto, string corpoHtml, string? nomeMittente, string? rispondiA, CancellationToken ct)
+    {
+        var e = LaboratorioAI.Tracciabilita.Core.Motori.DeviazionePosta.Devia(destinatario, oggetto, corpoHtml, _cfg[ChiaveIndirizzo]);
+        if (e is null)
+        {
+            _log.LogWarning("E-mail NON inviata (ambiente di prova senza {Chiave}). Destinatario: {Destinatario}; oggetto: {Oggetto}",
+                ChiaveIndirizzo, destinatario, oggetto);
+            return Task.FromResult(new EsitoInvio(false, "Ambiente di prova: l'e-mail non è partita (manca l'indirizzo di prova Posta:DeviaTutteA)."));
+        }
+        _log.LogInformation("E-mail di prova deviata a {Prova} (destinatario originale: {Destinatario})", e.Destinatario, destinatario);
+        return _vero.InviaAsync(e.Destinatario, e.Oggetto, e.CorpoHtml, nomeMittente, rispondiA, ct);
+    }
+}

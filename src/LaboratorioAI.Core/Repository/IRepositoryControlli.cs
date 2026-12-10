@@ -53,4 +53,14 @@ public record VoceMetodo
     public int? MaxDecimali { get; init; }
     public bool Accreditato { get; init; }       // metodo.Accreditato
     public string? LabEsternoFrase { get; init; }// LabEsterno.Frase (per il subappalto)
+
+    // 09/12/2026: per la ricerca a suggerimenti condivisa con Metodi e controlli
+    // (definizione-proposta-controlli-preventivi.md §1).
+    public string? NomeParametro { get; init; }  // Parametro.NomeParametro
+    public string? RifMetodo { get; init; }      // metodo.RifMetodo
+
+    /// <summary>Testo su cui opera la ricerca a suggerimenti (stessi campi di <c>MetodoRicercabile.TestoRicerca</c>).</summary>
+    public string TestoRicerca =>
+        string.Join(' ', new[] { Id.ToString(), RifBiblio, NomeParametro, DenominazioneRiga, Acronimo, RifMetodo, DettagliMetodo, UnitaMisura }
+            .Where(s => !string.IsNullOrWhiteSpace(s)));
 }

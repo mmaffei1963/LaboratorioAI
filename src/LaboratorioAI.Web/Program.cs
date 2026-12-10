@@ -147,7 +147,15 @@ builder.Services.AddScoped<IServizioAudit, ServizioAudit>();
 // Condizioni Generali e firme: registro delle evidenze a impronte concatenate (09/10/2026).
 builder.Services.AddScoped<LaboratorioAI.Dati.LaboratorioAI.IRegistroEvidenzeApprovazioni, LaboratorioAI.Dati.LaboratorioAI.RegistroEvidenzeApprovazioni>();
 builder.Services.AddScoped<ServizioRegistroDocumenti>();
-builder.Services.AddSingleton<IServizioEmail, LaboratorioAI.Dati.Email.ServizioEmailSmtp>();
+// Le prove non devono mai mandare email vere (10/12/2026): fuori dalla produzione ogni email passa da ServizioEmailSviluppo,
+// che la devia a EmailSviluppo:DeviaTutteA o, se manca, la scrive solo nel log. In produzione resta l'invio SMTP diretto.
+builder.Services.AddSingleton<LaboratorioAI.Dati.Email.ServizioEmailSmtp>();
+if (builder.Environment.IsProduction())
+    builder.Services.AddSingleton<IServizioEmail>(sp => sp.GetRequiredService<LaboratorioAI.Dati.Email.ServizioEmailSmtp>());
+else
+    builder.Services.AddSingleton<IServizioEmail>(sp => new LaboratorioAI.Dati.Email.ServizioEmailSviluppo(
+        sp.GetRequiredService<LaboratorioAI.Dati.Email.ServizioEmailSmtp>(), sp.GetRequiredService<IConfiguration>(),
+        sp.GetRequiredService<ILogger<LaboratorioAI.Dati.Email.ServizioEmailSviluppo>>()));
 
 // â”€â”€ Accesso in sola lettura ad ArcLab â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 builder.Services.AddSingleton<IFabbricaConnessioniArcLab, FabbricaConnessioniArcLab>();

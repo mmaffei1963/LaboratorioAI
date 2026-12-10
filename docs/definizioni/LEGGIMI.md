@@ -25,6 +25,7 @@ Servono a Claude Code per sapere *perché* una funzione è fatta così. Regole:
 | definizione-richieste-analisi-privati.md | Richieste analisi privati (Mod. Com. 05B) |
 | definizione-invio-campioni-lab-esterni.md | Invio campioni ai laboratori esterni |
 | definizione-richieste-lab-esterni.md | Richieste a laboratori esterni |
+| definizione-proposta-controlli-preventivi.md | Proposta controlli: ricerca metodi, accorpamento, metodi nuovi, uso nel preventivo |
 | definizione-offerte-portale.md | Portale: offerte |
 | definizione-password-portale.md | Portale: password dei clienti |
 | definizione-operatori-365-portale.md | Portale: accesso operatori con Microsoft 365 e scheda Documenti |

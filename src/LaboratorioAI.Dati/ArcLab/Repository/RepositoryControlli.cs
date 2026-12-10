@@ -14,8 +14,10 @@ public class RepositoryControlli : IRepositoryControlli
     public async Task<IReadOnlyList<VoceMetodo>> MetodiCatalogoAsync(string? filtro, CancellationToken ct = default)
     {
         // Ricerca per METODO attivo (ProceduraMetodo.Attivo), descrizione = NomeParametro / RifMetodo.
-        // I campi di riga (denominazione, unità, lab esterno, arrotondamento) da un rigametodo
-        // rappresentativo del metodo (il più recente).
+        // I campi di riga (denominazione, unità, arrotondamento) da un rigametodo rappresentativo del metodo (il più recente).
+        // 09/12/2026: il laboratorio esterno NON viene più dall'ultima riga di controllo (un metodo fatto in casa usato una
+        // volta in subappalto arrivava già «esterno», es. m 421 con EPTA nel controllo 3317), ma solo dalla tabella
+        // labEstMetodo di ArcLab, come in Ricerche › Metodi e controlli (decisione di Mirko del 09/12/2026).
         const string sql = """
             SELECT TOP (2000)
                 m.IdMetodo AS Id,
@@ -27,17 +29,24 @@ public class RepositoryControlli : IRepositoryControlli
                 rm.DenominazioneRiga,
                 rm.IdUnita,
                 u.UnitaMisura,
-                rm.IdLabEsterno,
+                lem.IdLabEsterno,
                 le.LabEsterno,
                 rm.Arrotonda   AS CifreSignificative,
-                rm.MaxDecimali
+                rm.MaxDecimali,
+                -- 09/12/2026: accreditamento MARE.A, parametro e metodo per la ricerca a suggerimenti condivisa.
+                CAST(ISNULL(m.Accreditato, 0) AS bit) AS Accreditato,
+                p.NomeParametro,
+                m.RifMetodo
             FROM metodo m
                 INNER JOIN Parametro p ON p.IdParametro = m.IdParametro
-                OUTER APPLY (SELECT TOP 1 r.DenominazioneRiga, r.IdUnita, r.IdLabEsterno, r.Arrotonda, r.MaxDecimali
+                OUTER APPLY (SELECT TOP 1 r.DenominazioneRiga, r.IdUnita, r.Arrotonda, r.MaxDecimali
                              FROM rigametodo r WHERE r.IdMetodo = m.IdMetodo
                              ORDER BY r.IdRigametodo DESC) rm
+                OUTER APPLY (SELECT TOP 1 x.IdLabEsterno FROM labEstMetodo x
+                             WHERE x.IdMetodo = m.IdMetodo
+                             ORDER BY x.IdLabEstMetodo) lem   -- stesso laboratorio di Metodi e controlli se ce n'è più di uno
                 LEFT JOIN Unitadimisura u ON u.IdUnita = rm.IdUnita
-                LEFT JOIN LabEsterno le    ON le.IdLabEsterno = rm.IdLabEsterno
+                LEFT JOIN LabEsterno le    ON le.IdLabEsterno = lem.IdLabEsterno
             WHERE EXISTS (SELECT 1 FROM ProceduraMetodo pm WHERE pm.IdMetodi = m.IdMetodo AND pm.Attivo = 1)
               AND (@Filtro IS NULL
                    OR p.NomeParametro LIKE @Filtro

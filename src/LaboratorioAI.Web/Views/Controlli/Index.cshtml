@@ -2,12 +2,14 @@
 @{
     ViewData["Titolo"] = "Proposta controlli";
     var puoApprovare = Utente.HaPermesso(LaboratorioAI.Core.Costanti.Permessi.ControlliApprova);
+    // 09/12/2026: «Crea richiesta al laboratorio esterno» apre Richieste a laboratori esterni (permesso preventivi.gestione)
+    var puoRichiesta = Utente.HaPermesso(LaboratorioAI.Core.Costanti.Permessi.PreventiviGestione);
 }
 
 <div class="barra-strumenti">
     <div>
         <h1>Proposta controlli</h1>
-        <p class="sottotitolo">Proponi un nuovo controllo scegliendo i metodi dal catalogo. Alla tua approvazione viene inviata un'email con tutti i dati del controllo: l'inserimento in ArcLab resta manuale, LaboratorioAI non scrive mai direttamente sul gestionale.</p>
+        <p class="sottotitolo">Proponi un nuovo controllo scegliendo i metodi dal catalogo, anche partendo da uno o più controlli esistenti. Alla tua approvazione viene inviata un'email con tutti i dati del controllo: l'inserimento in ArcLab resta manuale, LaboratorioAI non scrive mai direttamente sul gestionale.</p>
     </div>
     <div class="azioni">
         <button class="pulsante" id="btn-nuova">Nuova proposta</button>
@@ -32,11 +34,18 @@
     <input type="hidden" id="p-codice" />
     <input type="hidden" id="p-id-esistente" />
     <details class="accessori" style="margin-bottom:0.4rem">
-        <summary style="cursor:pointer;font-weight:600">Modifica un controllo esistente (attivo)</summary>
+        <summary style="cursor:pointer;font-weight:600">Parti da un controllo esistente o accorpa più controlli</summary>
         <div class="griglia-filtri" style="margin-top:0.4rem">
-            <label style="grid-column:1/-1">Cerca per nome o codice e caricalo
+            <label style="grid-column:1/-1">Parti da un controllo (sostituisce i metodi in tabella)
                 <input type="text" id="c-esistente" list="lista-controlli-attivi" placeholder="es. 142  oppure  Legionella acque…" />
                 <datalist id="lista-controlli-attivi"></datalist>
+            </label>
+            @* 09/12/2026 (Zatterin): accorpare più controlli, definizione-proposta-controlli-preventivi.md §1 *@
+            <label style="grid-column:1/-1">Aggiungi i metodi di un altro controllo (si può ripetere)
+                <span style="display:flex;gap:0.3rem">
+                    <input type="text" id="c-accorpa" list="lista-controlli-attivi" style="flex:1" placeholder="nome o ID del controllo da accorpare" />
+                    <button type="button" class="pulsante pulsante-secondario" id="btn-accorpa">Aggiungi i suoi metodi</button>
+                </span>
             </label>
         </div>
         <p class="sottotesto" id="c-esistente-info"></p>
@@ -53,11 +62,39 @@
 
     <div class="barra-risultati" style="margin-top:0.6rem"><h3>Metodi del controllo</h3></div>
     <div class="griglia-filtri">
+        @* 09/12/2026: stessa ricerca di Ricerche › Metodi e controlli (modulo condiviso ricerca-metodi.js) *@
         <label style="grid-column:1/-1">Aggiungi metodo
-            <input type="text" id="m-input" list="lista-metodi" placeholder="scegli un metodo dalla tendina…" />
-            <datalist id="lista-metodi"></datalist>
+            <input type="text" id="m-input" autocomplete="off" placeholder="cerca per parametro, norma, ID, sigla… (es. Legionella, ISO 11731)" />
         </label>
     </div>
+    <div id="m-suggerimenti" class="suggerimenti nascosto"></div>
+
+    @* 09/12/2026: metodo non ancora in ArcLab (definizione-proposta-controlli-preventivi.md §2) *@
+    <details id="dett-nuovo" class="accessori" style="margin-top:0.4rem">
+        <summary style="cursor:pointer;font-weight:600">Metodo non ancora in ArcLab (metodo nuovo)</summary>
+        <div class="griglia-filtri" style="margin-top:0.4rem">
+            <label>Parametro *<input type="text" id="n-parametro" placeholder="es. Listeria monocytogenes" /></label>
+            <label>Matrice<input type="text" id="n-matrice" placeholder="es. alimenti, acque, superfici" /></label>
+            <label>Norma / metodo *<input type="text" id="n-norma" placeholder="es. UNI EN ISO 11290-1:2017" /></label>
+            <label>Chi lo esegue
+                <select id="n-lab"><option value="">Interno (MARE.A) – metodo da validare</option></select>
+            </label>
+            <label>Unità di misura<input type="text" id="n-unita" placeholder="facoltativa" /></label>
+            <label>Costo proposto € *<input type="number" id="n-costo" min="0" step="0.01" /></label>
+            <label style="grid-column:1/-1">Note sul metodo<input type="text" id="n-note" /></label>
+        </div>
+        <p id="n-interno" class="avviso-nuovo" style="color:#B42318;font-weight:600;margin:0.3rem 0">Metodo interno da validare, non accreditato: la proposta va approvata dal responsabile di laboratorio.</p>
+        <div id="n-accredia-box" class="nascosto" style="margin:0.3rem 0">
+            <button type="button" class="pulsante pulsante-tenue" id="n-cerca-accredia">Cerca nell'elenco prove ACCREDIA del laboratorio</button>
+            <span id="n-accr-scelta" class="sottotesto">Non accreditato presso il laboratorio (finché non scegli una riga dell'elenco ACCREDIA).</span>
+            <div id="n-accredia-esito" class="sottotesto" style="margin-top:0.3rem"></div>
+        </div>
+        <div class="azioni-filtri">
+            <div style="flex:1"></div>
+            <button type="button" class="pulsante pulsante-tenue" id="n-annulla">Svuota</button>
+            <button type="button" class="pulsante pulsante-secondario" id="n-aggiungi">Aggiungi metodo nuovo</button>
+        </div>
+    </details>
 
     <div class="tabella-scorrevole" style="margin-top:0.6rem">
         <table class="tabella" id="tabella-metodi">
@@ -66,9 +103,15 @@
             <tfoot><tr><th colspan="7" style="text-align:right">Totale prezzo</th><th class="numerico" id="totale-prezzo">0,00</th><th colspan="2"></th></tr></tfoot>
         </table>
     </div>
+    @* 09/12/2026: controlli ArcLab che contengono già tutti questi metodi (più altri) *@
+    <div id="contenuti-in" class="sottotesto nascosto" style="margin-top:0.5rem"></div>
 
     <div class="azioni-filtri" style="margin-top:0.8rem">
         <div style="flex:1"></div>
+        @if (puoRichiesta)
+        {
+            <button type="button" class="pulsante pulsante-tenue nascosto" id="btn-richiesta" title="Apre una richiesta precompilata con i metodi nuovi del laboratorio esterno">Crea richiesta al laboratorio esterno</button>
+        }
         <button type="button" class="pulsante pulsante-tenue" id="btn-annulla">Annulla</button>
         <button type="button" class="pulsante" id="btn-salva">Salva bozza</button>
         @if (puoApprovare)
@@ -89,7 +132,7 @@
         <td class="numerico m-maxdec"></td>
         <td class="numerico m-costo"></td>
         <td class="numerico m-sconto">0</td>
-        <td><button type="button" class="pulsante pulsante-tenue m-rimuovi">✕</button></td>
+        <td style="white-space:nowrap"><button type="button" class="pulsante pulsante-tenue m-modifica nascosto" title="Modifica il metodo nuovo">✎</button><button type="button" class="pulsante pulsante-tenue m-rimuovi">✕</button></td>
     </tr>
 </template>
 

@@ -15,11 +15,12 @@ namespace LaboratorioAI.Documenti;
 public interface IGeneratoreOffertaPreventivo
 {
     /// <summary>Offerta Word (.docx) scritta sul modello di carta intestata indicato.</summary>
-    byte[] GeneraWord(Preventivo p, string percorsoModello);
+    /// <param name="avvisoBozza">09/12/2026: se valorizzato, avviso in evidenza in cima («bozza, non valida come offerta»).</param>
+    byte[] GeneraWord(Preventivo p, string percorsoModello, string? avvisoBozza = null);
 
     /// <summary>Offerta PDF con logo e dati societari MARE.A in testata e piè di pagina.</summary>
     /// <param name="cartellaImmagini">Cartella contenente logo_header.png e logo_footer.png (carta intestata).</param>
-    byte[] GeneraPdf(Preventivo p, string cartellaImmagini);
+    byte[] GeneraPdf(Preventivo p, string cartellaImmagini, string? avvisoBozza = null);
     string NomeFile(Preventivo p, string estensione);
 }
 
@@ -45,13 +46,13 @@ public class GeneratoreOffertaPreventivo : IGeneratoreOffertaPreventivo
 
     // Testi fissi dell'offerta (presentazione, condizioni, firme): vedi TestiOfferta.cs (30/09/2026).
 
-    public byte[] GeneraWord(Preventivo p, string percorsoModello) =>
-        OffertaDocx.Genera(p, percorsoModello);
+    public byte[] GeneraWord(Preventivo p, string percorsoModello, string? avvisoBozza = null) =>
+        OffertaDocx.Genera(p, percorsoModello, avvisoBozza);
 
-    public byte[] GeneraPdf(Preventivo p, string cartellaImmagini)
+    public byte[] GeneraPdf(Preventivo p, string cartellaImmagini, string? avvisoBozza = null)
     {
         FontResolverLabAI.Registra();
-        var doc = Costruisci(p, cartellaImmagini);
+        var doc = Costruisci(p, cartellaImmagini, avvisoBozza);
         var renderer = new PdfDocumentRenderer { Document = doc };
         renderer.RenderDocument();
         using var ms = new MemoryStream();
@@ -67,7 +68,7 @@ public class GeneratoreOffertaPreventivo : IGeneratoreOffertaPreventivo
     }
 
     // ── Costruzione documento ──────────────────────────────────────
-    private static Document Costruisci(Preventivo p, string cartellaImmagini)
+    private static Document Costruisci(Preventivo p, string cartellaImmagini, string? avvisoBozza)
     {
         var doc = new Document();
         var normale = doc.Styles["Normal"]!;
@@ -120,6 +121,17 @@ public class GeneratoreOffertaPreventivo : IGeneratoreOffertaPreventivo
         tit.Format.Font.Size = 14;
         tit.Format.SpaceBefore = "0.5cm";
         tit.Format.SpaceAfter = "0.3cm";
+
+        // 09/12/2026: offerta con controlli proposti non ancora approvati → solo bozza, avviso in evidenza.
+        if (!string.IsNullOrWhiteSpace(avvisoBozza))
+        {
+            var bozza = sec.AddParagraph(avvisoBozza);
+            bozza.Format.Font.Bold = true;
+            bozza.Format.Font.Color = new Color(0xFFB42318);
+            bozza.Format.Shading.Color = new Color(0xFFFDE8E8);
+            bozza.Format.Alignment = ParagraphAlignment.Center;
+            bozza.Format.SpaceAfter = "0.3cm";
+        }
 
         // Testata (cliente + dati offerta)
         var testata = TabellaInfo(sec);
@@ -174,9 +186,7 @@ public class GeneratoreOffertaPreventivo : IGeneratoreOffertaPreventivo
 
         foreach (var r in controlli)
         {
-            var idPart = !string.IsNullOrWhiteSpace(r.IdControlliOrigine) ? $" (ID {r.IdControlliOrigine})"
-                : r.IdControlloArcLab is int idc ? $" (ID {idc})"
-                : !string.IsNullOrWhiteSpace(r.RifLocale) ? $" (ID {r.RifLocale})" : "";
+            var idPart = TestiOfferta.RiferimentoRiga(r);
             var h = sec.AddParagraph("ANALISI DI LABORATORIO — " + (r.Descrizione ?? "").ToUpperInvariant() + idPart);
             h.Format.Font.Bold = true;
             h.Format.SpaceBefore = "0.4cm";

@@ -33,7 +33,13 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IContestoAzienda, ContestoDaUtente>();
 builder.Services.AddScoped<ServizioAccesso>();
 builder.Services.AddScoped<ServizioInviti>();
-builder.Services.AddScoped<LaboratorioAI.Tracciabilita.Web.Servizi.IInvioEmail, LaboratorioAI.Tracciabilita.Web.Servizi.InvioEmailSmtp>();
+// Le prove non devono mai mandare email vere (10/12/2026): fuori dalla produzione le e-mail passano da InvioEmailSviluppo,
+// che le devia a Posta:DeviaTutteA o, se manca, non le manda. In produzione resta l'invio SMTP diretto.
+builder.Services.AddScoped<LaboratorioAI.Tracciabilita.Web.Servizi.InvioEmailSmtp>();
+if (builder.Environment.IsProduction())
+    builder.Services.AddScoped<LaboratorioAI.Tracciabilita.Web.Servizi.IInvioEmail>(sp => sp.GetRequiredService<LaboratorioAI.Tracciabilita.Web.Servizi.InvioEmailSmtp>());
+else
+    builder.Services.AddScoped<LaboratorioAI.Tracciabilita.Web.Servizi.IInvioEmail, LaboratorioAI.Tracciabilita.Web.Servizi.InvioEmailSviluppo>();
 
 // ═══════════════════════════════════════════════════════════════════
 // ACCESSO — e-mail e password, sessione in un cookie cifrato

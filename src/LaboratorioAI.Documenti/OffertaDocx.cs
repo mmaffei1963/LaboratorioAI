@@ -38,7 +38,7 @@ internal static class OffertaDocx
 
     // Testi fissi dell'offerta (presentazione, condizioni, firme): vedi TestiOfferta.cs (30/09/2026).
 
-    public static byte[] Genera(Preventivo p, string percorsoModello)
+    public static byte[] Genera(Preventivo p, string percorsoModello, string? avvisoBozza = null)
     {
         using var ms = new MemoryStream();
         using (var fs = File.OpenRead(percorsoModello)) fs.CopyTo(ms);
@@ -61,6 +61,9 @@ internal static class OffertaDocx
 
             var num = p.Numero is int n ? $"{p.Anno}/{n:000}" : "—";
             Aggiungi(Para($"OFFERTA N. {num}", bold: true, size: 28, align: JustificationValues.Center, spazioPrima: 120, spazioDopo: 120));
+            // 09/12/2026: offerta con controlli proposti non ancora approvati → solo bozza, avviso in evidenza.
+            if (!string.IsNullOrWhiteSpace(avvisoBozza))
+                Aggiungi(Para(avvisoBozza, bold: true, align: JustificationValues.Center, shadingFill: "FDE8E8", spazioDopo: 120));
 
             // Testata cliente / offerta
             var data = (p.DataOfferta ?? DateTime.Today).ToString("dd/MM/yyyy", It);
@@ -117,9 +120,7 @@ internal static class OffertaDocx
 
             foreach (var r in controlli)
             {
-                var idPart = !string.IsNullOrWhiteSpace(r.IdControlliOrigine) ? $" (ID {r.IdControlliOrigine})"
-                    : r.IdControlloArcLab is int idc ? $" (ID {idc})"
-                    : !string.IsNullOrWhiteSpace(r.RifLocale) ? $" (ID {r.RifLocale})" : "";
+                var idPart = TestiOfferta.RiferimentoRiga(r);
                 Aggiungi(Titolo("ANALISI DI LABORATORIO — " + (r.Descrizione ?? "").ToUpperInvariant() + idPart));
                 if (p.MostraInsediamenti && !string.IsNullOrWhiteSpace(r.Insediamento))   // 05/11/2026; solo se spuntato (06/11/2026)
                     Aggiungi(Para("Insediamento: " + r.Insediamento, size: 17, italic: true, spazioDopo: 40));

@@ -18,7 +18,8 @@
     <summary>Proporre un controllo nuovo</summary>
     <ol class="passi">
         <li>Premi <span class="tasto">Nuova proposta</span>.</li>
-        <li>In <em>Aggiungi metodo</em> scrivi il nome del parametro o del metodo e sceglilo dalla tendina. Ripeti per ogni metodo.</li>
+        <li>In <em>Aggiungi metodo</em> scrivi almeno due lettere (parametro, norma, ID, sigla…) e scegli il metodo tra i suggerimenti:
+            «A» vuol dire accreditato MARE.A, il riquadro colorato è il laboratorio esterno. Ripeti per ogni metodo.</li>
         <li>Controlla la tabella: denominazione, riferimento, unità, laboratorio esterno, cifre significative e prezzo vengono dal catalogo.</li>
         <li>Scrivi il <strong>Nome controllo</strong>, oppure premi <span class="tasto">Proponi nome</span> e il programma ne suggerisce uno in base ai metodi.</li>
         <li>Aggiungi una nota se serve (es. per quale cliente) e premi <span class="tasto">Salva bozza</span>.</li>
@@ -30,17 +31,61 @@
 
 <details class="situazione">
     <summary>Il programma dice che esiste già un controllo con gli stessi metodi</summary>
+    <p>Sotto la tabella dei metodi compaiono i controlli ArcLab che contengono già <strong>tutti</strong> i metodi scelti
+        (con «stessi metodi» o con il numero dei loro metodi): guardali prima di proporne uno nuovo.</p>
     <p>Prima di salvare, il programma controlla se in ArcLab c'è già un controllo con gli stessi metodi e te li elenca.
         <strong>Di solito conviene usare quello esistente</strong> (nel preventivo, con il suo ID). Salva comunque solo se serve davvero un controllo diverso.</p>
 </details>
 
 <details class="situazione">
-    <summary>Modificare un controllo che esiste già</summary>
+    <summary>Modificare un controllo che esiste già o accorparne più di uno</summary>
     <ol class="passi">
-        <li>Apri <em>Modifica un controllo esistente (attivo)</em> e cerca il controllo per nome o codice: si carica con i suoi metodi.</li>
+        <li>Apri <em>Parti da un controllo esistente o accorpa più controlli</em>.</li>
+        <li>In <em>Parti da un controllo</em> cerca il controllo per nome o ID: si carica con i suoi metodi.</li>
+        <li>Per unire altri controlli scrivi il loro nome o ID in <em>Aggiungi i metodi di un altro controllo</em> e premi
+            <span class="tasto">Aggiungi i suoi metodi</span>; puoi ripeterlo. I metodi già presenti non si ripetono e nelle note
+            si scrive da quali controlli vengono. I metodi di un secondo laboratorio esterno non entrano: il programma te lo dice.</li>
         <li>Aggiungi o togli i metodi.</li>
-        <li><strong>Cambia il nome</strong>: la proposta diventa un controllo nuovo (quello vecchio non si tocca).</li>
+        <li><strong>Cambia il nome</strong>: la proposta diventa un controllo nuovo (quelli vecchi non si toccano).</li>
         <li>Premi <span class="tasto">Salva bozza</span>.</li>
+    </ol>
+</details>
+
+<details class="situazione">
+    <summary>Serve un metodo che in ArcLab non c'è ancora</summary>
+    <ol class="passi">
+        <li>Apri <em>Metodo non ancora in ArcLab</em> sotto la ricerca dei metodi.</li>
+        <li>Scrivi parametro, matrice, norma e costo proposto; l'unità di misura è facoltativa.</li>
+        <li>In <em>Chi lo esegue</em> scegli il laboratorio esterno, oppure lascia <em>Interno</em>.</li>
+        <li>Laboratorio esterno: premi <span class="tasto">Cerca nell'elenco prove ACCREDIA del laboratorio</span> e
+            <span class="tasto">scegli</span> la riga giusta. Solo così il metodo risulta accreditato presso il laboratorio;
+            altrimenti resta «non accreditato». Gli avvisi dicono se il laboratorio o la prova sono sospesi.</li>
+        <li>Interno: compare «metodo interno da validare, non accreditato» e la proposta la approva il responsabile di laboratorio.</li>
+        <li>Premi <span class="tasto">Aggiungi metodo nuovo</span>. Per correggerlo usa ✎ sulla riga.</li>
+        <li>Per chiedere l'analisi al laboratorio usa <span class="tasto">Crea richiesta al laboratorio esterno</span>: si apre
+            una richiesta già compilata da controllare e salvare.</li>
+    </ol>
+    <p class="nota">Nel registro la proposta mostra «n da creare». L'e-mail di approvazione elenca i metodi da creare in
+        ArcLab prima del controllo.</p>
+</details>
+
+<details class="situazione">
+    <summary>Ho cambiato una proposta già approvata</summary>
+    <p>Se cambi i metodi (ne aggiungi o togli uno, cambi costo, laboratorio o accreditamento) la proposta torna
+        <strong>Da riapprovare</strong>. Finché non è riapprovata non si può mettere in preventivi nuovi. I preventivi già fatti
+        restano sulla versione approvata e si possono inviare. Se correggi solo le note o il nome, l'approvazione resta.</p>
+    <p class="nota">Dopo l'invio dell'e-mail di approvazione la proposta è «Trasmesso» e non si modifica più: per
+        cambiarla se ne fa una nuova.</p>
+</details>
+
+<details class="situazione">
+    <summary>Il controllo è stato creato in ArcLab: abbinare la proposta</summary>
+    <ol class="passi">
+        <li>Nel <strong>Registro proposte</strong> premi <span class="tasto">Abbina a ArcLab</span> sulla proposta approvata.</li>
+        <li>Il programma elenca i controlli ArcLab con esattamente gli stessi metodi (i più recenti prima) e propone il primo:
+            conferma l'ID o scrivi quello giusto. Se la proposta aveva metodi nuovi, elenca i controlli con tutti gli altri
+            metodi e lo stesso numero di metodi.</li>
+        <li>La proposta diventa «Importato». Nei preventivi in bozza che la contengono compare «trasforma in controllo esistente».</li>
     </ol>
 </details>
 
@@ -52,6 +97,8 @@
             <tr><td>«Un controllo può contenere metodi di un solo laboratorio esterno»</td><td>Separa in due controlli i metodi dei due laboratori.</td></tr>
             <tr><td>«Cifre significative / MaxDecimali mancanti»</td><td>Il metodo nel catalogo non ha l'arrotondamento: chiedi alla Qualità di completarlo.</td></tr>
             <tr><td>«Hai caricato il controllo …: devi cambiargli il nome»</td><td>Stai modificando un controllo esistente: dai un nome nuovo.</td></tr>
+            <tr><td>«La riga ACCREDIA non è nell'elenco prove confermato del laboratorio scelto»</td><td>Hai cambiato laboratorio o l'elenco è stato aggiornato: cerca e scegli di nuovo la riga.</td></tr>
+            <tr><td>«da riverificare: c'è una revisione nuova dell'elenco prove»</td><td>Cerca di nuovo la riga nell'elenco aggiornato e sceglila.</td></tr>
         </tbody>
     </table>
 </details>
@@ -70,7 +117,8 @@
         <summary>Approvare una proposta</summary>
         <ol class="passi">
             <li>Apri la proposta dal <strong>Registro proposte</strong>.</li>
-            <li>Controlla nome, metodi, laboratorio esterno e arrotondamenti.</li>
+            <li>Controlla nome, metodi, laboratorio esterno e arrotondamenti. Per i metodi interni nuovi («da validare, non
+                accreditato») l'approvazione è del responsabile di laboratorio.</li>
             <li>Premi <span class="tasto">Approva e invia email</span>.</li>
         </ol>
         <p class="dopo"><strong>Cosa succede dopo:</strong> parte un'e-mail con tutti i dati da inserire in ArcLab.

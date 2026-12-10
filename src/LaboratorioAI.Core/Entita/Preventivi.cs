@@ -161,6 +161,11 @@ public class RigaPreventivo
     public int? IdControlloArcLab { get; set; }
     /// <summary>Proposta di controllo locale (se Tipo = PropostaControllo).</summary>
     public int? IdPropostaControllo { get; set; }
+    /// <summary>
+    /// 09/12/2026: versione della proposta copiata nella riga (la sua DataUltimaModifica): se la proposta cambia dopo,
+    /// la pagina avvisa di aggiornare la riga (definizione-proposta-controlli-preventivi.md §3).
+    /// </summary>
+    public DateTime? DataVersioneProposta { get; set; }
     /// <summary>Voce di listino accessori (se Tipo = Accessorio).</summary>
     public int? IdVoceAccessorio { get; set; }
 

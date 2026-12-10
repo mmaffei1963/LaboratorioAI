@@ -82,6 +82,7 @@ public class ConfigurazioneRigaPreventivo : IEntityTypeConfiguration<RigaPrevent
         e.Property(x => x.RiferimentoMinimo).HasMaxLength(300);
 
         e.HasIndex(x => x.IdPreventivo);
+        e.HasIndex(x => x.IdPropostaControllo);   // 09/12/2026: preventivi che contengono una proposta di controllo
 
         e.HasMany(x => x.Metodi)
          .WithOne(m => m.Riga!)

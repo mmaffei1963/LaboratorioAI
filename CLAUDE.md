@@ -23,6 +23,11 @@ Istruzioni per Claude Code in questo repository. Leggile a ogni sessione; per il
    mai nel codice, nel repository, nei log o in chat. Non leggere né riportare `appsettings.Production.json`. Se Mirko sta per
    incollare una password, fermalo. In sviluppo i segreti stanno negli user-secrets.
 5. Non scrivere in memoria o nei documenti i compensi dei soci o altri dati economici personali.
+6. **Le prove non devono mai mandare email vere.** Fuori dalla produzione ogni email passa da `ServizioEmailSviluppo`:
+   va solo all'indirizzo `EmailSviluppo:DeviaTutteA` di `appsettings.Development.json` (Web e Portale), con i destinatari
+   veri in cima al testo; se l'impostazione manca, l'email non parte e resta nel log. Tracciato fa lo stesso con
+   `InvioEmailSviluppo` e `Posta:DeviaTutteA`. La produzione si riconosce da `ASPNETCORE_ENVIRONMENT=Production` nel
+   `web.config` dei tre siti. Non aggirarlo.
 
 ## Convenzioni di codice
 - Tabelle **in italiano al plurale**, chiavi **`Id<Entità>` INT IDENTITY**, date **UTC** nel database (`DateTime.UtcNow`);

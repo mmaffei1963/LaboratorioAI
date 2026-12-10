@@ -40,7 +40,9 @@ public class GeneratoreTracciatoControllo : IGeneratoreTracciatoControllo
                     p.Righe.OrderBy(r => r.Progressivo).Select(r =>
                         new XElement("RigaMetodo",
                             new XAttribute("progressivo", r.Progressivo),
-                            new XElement("Metodo", new XAttribute("id", r.IdMetodoArcLab), r.Metodo ?? ""),
+                            // 09/12/2026: un metodo nuovo non ha ancora l'ID ArcLab
+                            new XElement("Metodo", r.IdMetodoArcLab is int idm ? new XAttribute("id", idm) : new XAttribute("nuovo", "true"),
+                                r.Metodo ?? r.Parametro ?? ""),
                             Elem("DenominazioneRiga", r.DenominazioneRiga),
                             Elem("RifBiblio", r.RifBiblio),
                             Rif("Unita", r.IdUnitaArcLab, r.UnitaMisura),

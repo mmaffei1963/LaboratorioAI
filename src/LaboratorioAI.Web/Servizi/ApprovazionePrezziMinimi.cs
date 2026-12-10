@@ -22,6 +22,7 @@ public class ApprovazionePrezziMinimi
 
     private static readonly CultureInfo It = CultureInfo.GetCultureInfo("it-IT");
     private readonly ServizioPrezziMinimi _minimi;
+    private readonly IRepositoryControlli _controlli;
     private readonly ContestoLaboratorioAI _ctx;
     private readonly IServizioEmail _email;
     private readonly ILogger<ApprovazionePrezziMinimi> _log;
@@ -30,6 +31,7 @@ public class ApprovazionePrezziMinimi
         IServizioEmail email, ILogger<ApprovazionePrezziMinimi> log)
     {
         _minimi = new ServizioPrezziMinimi(commesse, controlli);
+        _controlli = controlli;
         _ctx = ctx;
         _email = email;
         _log = log;
@@ -46,16 +48,42 @@ public class ApprovazionePrezziMinimi
     {
         var daVerificare = p.Righe.Where(r => r.Tipo != TipoRigaPreventivo.Accessorio).ToList();
         var minimi = await _minimi.MinimiAsync(daVerificare.SelectMany(r => AnalisiConsulenza.IdControlli(r.IdControlloArcLab, r.IdControlliOrigine)), ct);
+        var costiProposte = await CostiProposteAsync(daVerificare, ct);
         foreach (var r in p.Righe)
         {
             if (r.Tipo == TipoRigaPreventivo.Accessorio) { r.PrezzoMinimo = null; r.SottoMinimo = false; r.RiferimentoMinimo = null; continue; }
+            // 09/12/2026: per la proposta di controllo i costi dei metodi si rileggono dalla proposta salvata (listino ArcLab
+            // di oggi per i metodi esistenti), non dalla copia arrivata dal browser.
+            var costi = r.Tipo == TipoRigaPreventivo.PropostaControllo && r.IdPropostaControllo is int idp && costiProposte.TryGetValue(idp, out var cp)
+                ? cp : r.Metodi.Select(m => m.CostoMetodoEuro).ToList();
             var v = ServizioPrezziMinimi.Verifica(AnalisiConsulenza.IdControlli(r.IdControlloArcLab, r.IdControlliOrigine),
-                r.Metodi.Select(m => m.CostoMetodoEuro), PrezzoUnitario(r), minimi);
+                costi, PrezzoUnitario(r), minimi);
+            if (r.Tipo == TipoRigaPreventivo.PropostaControllo && r.IdPropostaControllo is int idp2 && v.Minimo is not null)
+                v = v with { Riferimento = $"listino della proposta {ProposteNeiPreventivi.Codice(idp2)} (somma dei costi dei metodi)" };
             r.PrezzoMinimo = v.Minimo;
             r.SottoMinimo = v.SottoMinimo;
             r.RiferimentoMinimo = Tronca(v.Riferimento, 300);
         }
         p.RichiedeApprovazione = p.Righe.Any(r => r.SottoMinimo);
+    }
+
+    /// <summary>
+    /// 09/12/2026: costi dei metodi delle proposte di controllo usate nelle righe: per i metodi ArcLab il costo di oggi
+    /// (metodo.CostoMetodoEuro), altrimenti quello scritto nella proposta (definizione-proposta-controlli-preventivi.md §3).
+    /// </summary>
+    private async Task<Dictionary<int, List<decimal?>>> CostiProposteAsync(IEnumerable<RigaPreventivo> righe, CancellationToken ct)
+    {
+        var ids = righe.Where(r => r.Tipo == TipoRigaPreventivo.PropostaControllo && r.IdPropostaControllo is > 0)
+            .Select(r => r.IdPropostaControllo!.Value).Distinct().ToList();
+        if (ids.Count == 0) return new();
+        var righeProposte = await _ctx.ProposteRigheMetodo.AsNoTracking()
+            .Where(x => ids.Contains(x.IdPropostaControllo))
+            .Select(x => new { x.IdPropostaControllo, x.IdMetodoArcLab, x.CostoMetodoEuro })
+            .ToListAsync(ct);
+        var costiOggi = (await _controlli.MetodiCatalogoAsync(null, ct)).GroupBy(m => m.Id).ToDictionary(g => g.Key, g => g.First().Costo);
+        return righeProposte.GroupBy(x => x.IdPropostaControllo).ToDictionary(g => g.Key,
+            // 09/12/2026: i metodi nuovi (senza ID ArcLab) valgono il costo proposto; solo le righe attive (filtro del contesto)
+            g => g.Select(x => x.IdMetodoArcLab is int idm && costiOggi.TryGetValue(idm, out var c) && c is not null ? c : x.CostoMetodoEuro).ToList());
     }
 
     public static string Impronta(Preventivo p) => ServizioPrezziMinimi.Impronta(p.Righe.Where(r => r.SottoMinimo)

@@ -212,4 +212,18 @@ internal static class TestiOfferta
 
     /// <summary>Numero offerta per testata e piè di pagina.</summary>
     public static string NumeroOfferta(int? anno, int? numero) => numero is int n ? $"{anno}/{n:000}" : "—";
+
+    /// <summary>
+    /// Riferimento della riga nel titolo «ANALISI DI LABORATORIO — …»: controlli d'origine del gruppo, ID del controllo
+    /// ArcLab, proposta di controllo (09/12/2026: «proposta P0012», definizione-proposta-controlli-preventivi.md §3) oppure
+    /// riferimento locale del controllo libero.
+    /// </summary>
+    public static string RiferimentoRiga(Core.Entita.RigaPreventivo r) =>
+        !string.IsNullOrWhiteSpace(r.IdControlliOrigine) ? $" (ID {r.IdControlliOrigine})"
+        : r.IdControlloArcLab is int idc ? $" (ID {idc})"
+        : r.Tipo == Core.Entita.TipoRigaPreventivo.PropostaControllo && r.IdPropostaControllo is int idp ? $" (proposta {CodiceProposta(idp)})"
+        : !string.IsNullOrWhiteSpace(r.RifLocale) ? $" (ID {r.RifLocale})" : "";
+
+    /// <summary>09/12/2026: codice leggibile di una proposta di controllo (es. «P0012»).</summary>
+    public static string CodiceProposta(int idProposta) => $"P{idProposta:0000}";
 }

@@ -8194,6 +8194,9 @@ namespace LaboratorioAI.Dati.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
 
+                    b.Property<DateTime?>("DataAbbinamento")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime?>("DataCancellazione")
                         .HasColumnType("datetime2");
 
@@ -8210,10 +8213,19 @@ namespace LaboratorioAI.Dati.Migrations
                         .HasColumnType("datetime2")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
+                    b.Property<DateTime?>("DataVersioneApprovata")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("IdControlloArcLab")
+                        .HasColumnType("int");
+
                     b.Property<int?>("IdControlloEsistenteArcLab")
                         .HasColumnType("int");
 
                     b.Property<int?>("IdUtente")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("IdUtenteAbbinamento")
                         .HasColumnType("int");
 
                     b.Property<string>("NomeFileTracciato")
@@ -8236,6 +8248,8 @@ namespace LaboratorioAI.Dati.Migrations
                     b.HasIndex("CodiceLocale")
                         .IsUnique();
 
+                    b.HasIndex("IdControlloArcLab");
+
                     b.HasIndex("Stato", "Attivo");
 
                     b.ToTable("Proposte", "controlli");
@@ -8248,6 +8262,14 @@ namespace LaboratorioAI.Dati.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdPropostaRigaMetodo"));
+
+                    b.Property<bool>("AccreditatoLab")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("Attiva")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
 
                     b.Property<int?>("CifreSignificative")
                         .HasColumnType("int");
@@ -8262,10 +8284,13 @@ namespace LaboratorioAI.Dati.Migrations
                     b.Property<int?>("IdLabEsternoArcLab")
                         .HasColumnType("int");
 
-                    b.Property<int>("IdMetodoArcLab")
+                    b.Property<int?>("IdMetodoArcLab")
                         .HasColumnType("int");
 
                     b.Property<int>("IdPropostaControllo")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("IdRevisioneAccredia")
                         .HasColumnType("int");
 
                     b.Property<int?>("IdUnitaArcLab")
@@ -8275,10 +8300,25 @@ namespace LaboratorioAI.Dati.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("Matrice")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
                     b.Property<int?>("MaxDecimali")
                         .HasColumnType("int");
 
                     b.Property<string>("Metodo")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<bool>("MetodoNuovo")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("NoteMetodoNuovo")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Parametro")
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
 
@@ -8291,6 +8331,10 @@ namespace LaboratorioAI.Dati.Migrations
 
                     b.Property<double>("ScontoRiga")
                         .HasColumnType("float");
+
+                    b.Property<string>("TestoRigaAccredia")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
 
                     b.Property<string>("UnitaMisura")
                         .HasMaxLength(50)
@@ -9970,6 +10014,9 @@ namespace LaboratorioAI.Dati.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdRigaPreventivo"));
 
+                    b.Property<DateTime?>("DataVersioneProposta")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Descrizione")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -10039,6 +10086,8 @@ namespace LaboratorioAI.Dati.Migrations
                     b.HasKey("IdRigaPreventivo");
 
                     b.HasIndex("IdPreventivo");
+
+                    b.HasIndex("IdPropostaControllo");
 
                     b.ToTable("Righe", "preventivi");
                 });

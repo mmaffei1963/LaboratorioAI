@@ -206,6 +206,11 @@ public class ServizioApprovazioni
             var p = await _ctx.Preventivi.AsNoTracking().Include(x => x.Righe).ThenInclude(x => x.Metodi)
                 .FirstOrDefaultAsync(x => x.IdPreventivo == idp, ct);
             if (p is null) return EsitoApprovazioni.Errore("L'Offerta collegata non esiste più.");
+            // 09/12/2026: l'offerta con controlli proposti non ancora approvati non si manda al cliente.
+            var nonApprovate = await ProposteNeiPreventivi.NonApprovateAsync(_ctx, ProposteNeiPreventivi.Di(p), ct);
+            if (nonApprovate.Count > 0)
+                return EsitoApprovazioni.Errore("L'Offerta contiene controlli proposti non ancora approvati (" + string.Join(", ", nonApprovate) +
+                    "): si potrà inviare quando la proposta sarà approvata in Proposta controlli.");
             r.OffertaPdf = _offerta.GeneraPdf(p, Path.Combine(_ambiente.WebRootPath, "images/preventivo"));
             r.OffertaImpronta = CatenaEvidenze.Sha256(r.OffertaPdf);
             r.OffertaRiferimento = (p.Numero is int n ? $"{p.Anno}/{n:000}" : $"bozza {p.IdPreventivo}")
