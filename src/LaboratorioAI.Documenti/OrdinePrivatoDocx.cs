@@ -1,3 +1,4 @@
+using LaboratorioAI.Core.Offerte;
 using System.Globalization;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
@@ -236,7 +237,8 @@ public static class OrdinePrivatoDocx
     // ── Documento ────────────────────────────────────────────────────
 
     /// <summary>Word sul modello di carta intestata. <paramref name="perPdf"/>: caselle con glifi presenti nel font del PDF.</summary>
-    public static byte[] GeneraWord(DatiOrdine d, string percorsoModello, bool perPdf = false)
+    /// <param name="lab">10/12/2026: unico punto per i testi dei laboratori esterni (nota §, niente nomi di laboratorio).</param>
+    public static byte[] GeneraWord(DatiOrdine d, string percorsoModello, LaboratoriEsterniPerCliente lab, bool perPdf = false)
     {
         string Vuota = perPdf ? "□" : "☐", Piena = perPdf ? "■" : "☒";
         string C(bool? x) => x == true ? Piena : Vuota;
@@ -266,8 +268,12 @@ public static class OrdinePrivatoDocx
             Aggiungi(Titolo("RIEPILOGO"));
             var t = Tabella(2000, 5900, 1738);
             t.Append(RigaTab(true, "F3F3F3", ("Riferimento", 2000, false), ("Controllo", 5900, false), ("Prezzo IVA incl.", 1738, true)));
+            // 10/12/2026: voce in subappalto = il suo controllo ha prove di un laboratorio esterno.
+            var titoliSubappalto = d.Campioni.SelectMany(x => x.Controlli).Where(x => x.Prove.Any(pr => pr.Laboratorio is not null))
+                .Select(x => x.Titolo).Where(x => !string.IsNullOrWhiteSpace(x)).ToList();
             foreach (var (rif, voce, prezzo) in d.Riepilogo)
-                t.Append(RigaTab(false, null, (rif, 2000, false), (voce, 5900, false), (prezzo is decimal p ? $"€ {Fmt(p)}" : "—", 1738, true)));
+                t.Append(RigaTab(false, null, (rif, 2000, false),
+                    (lab.Pulisci(voce, titoliSubappalto.Any(x => voce.Contains(x, StringComparison.OrdinalIgnoreCase) || x.Contains(voce, StringComparison.OrdinalIgnoreCase))) ?? "—", 5900, false), (prezzo is decimal p ? $"€ {Fmt(p)}" : "—", 1738, true)));
             for (var i = 0; i < d.RigheVuoteRiepilogo; i++)
                 t.Append(RigaTab(false, null, (" ", 2000, false), (" ", 5900, false), (" ", 1738, true)));
             Aggiungi(t);
@@ -322,11 +328,11 @@ public static class OrdinePrivatoDocx
                     Aggiungi(Para(c.NotaProve, size: 18, italic: true, spazioPrima: 100, spazioDopo: 40));
                 foreach (var ctrl in c.Controlli)
                 {
-                    Aggiungi(Para(ctrl.Titolo, bold: true, size: 20, spazioPrima: 120, spazioDopo: 40, keepNext: true));
-                    Aggiungi(TabellaProve(ctrl.Prove, labs));
+                    Aggiungi(Para(lab.Pulisci(ctrl.Titolo, ctrl.Prove.Any(x => x.Laboratorio is not null)) ?? "Analisi", bold: true, size: 20, spazioPrima: 120, spazioDopo: 40, keepNext: true));
+                    Aggiungi(TabellaProve(ctrl.Prove, labs, lab));
                 }
             }
-            NoteLaboratori(labs, Aggiungi);
+            NoteLaboratori(labs, Aggiungi, lab);
 
             // ── Firme ──
             Aggiungi(Para("SOTTOSCRIZIONE", bold: true, size: 20, spazioPrima: 240, spazioDopo: 40, keepNext: true));
@@ -341,7 +347,7 @@ public static class OrdinePrivatoDocx
                 firma: "Luogo e data " + Linea + "        Firma del Cliente " + Linea, unito: true));
 
             if (d.Allegato1 is { Count: > 0 })
-                foreach (var e in Allegato1(d.Allegato1, Vuota)) Aggiungi(e);
+                foreach (var e in Allegato1(d.Allegato1, Vuota, lab)) Aggiungi(e);
 
             doc.MainDocumentPart.Document.Save();
 
@@ -360,8 +366,8 @@ public static class OrdinePrivatoDocx
     }
 
     /// <summary>PDF dello stesso documento (conversione del Word, come deleghe e contratti di consulenza).</summary>
-    public static byte[] GeneraPdf(DatiOrdine d, string percorsoModello, string? percorsoWwwRoot) =>
-        ConvertitoreWordPdf.Converti(GeneraWord(d, percorsoModello, perPdf: true), percorsoWwwRoot, PrefissoPiede(d));
+    public static byte[] GeneraPdf(DatiOrdine d, string percorsoModello, string? percorsoWwwRoot, LaboratoriEsterniPerCliente lab) =>
+        ConvertitoreWordPdf.Converti(GeneraWord(d, percorsoModello, lab, perPdf: true), percorsoWwwRoot, PrefissoPiede(d));
 
     private static string PrefissoPiede(DatiOrdine d) => $"{RegoleRichiestePrivati.ModuloOrdine} – {d.Numero} – Pagina ";
 
@@ -376,7 +382,7 @@ public static class OrdinePrivatoDocx
         return labs;
     }
 
-    private static Table TabellaProve(IReadOnlyList<Prova> prove, List<(string Nome, string? Frase)> labs)
+    private static Table TabellaProve(IReadOnlyList<Prova> prove, List<(string Nome, string? Frase)> labs, LaboratoriEsterniPerCliente lab)
     {
         var ta = Tabella(4650, 4140, 848);
         ta.Append(RigaTab(true, "F7F7F7", ("Denominazione", 4650, false), ("Metodo", 4140, false), ("Accr.", 848, false)));
@@ -385,16 +391,16 @@ public static class OrdinePrivatoDocx
             var accr = p.Laboratorio is string l
                 ? Simbolo(labs.Count, labs.FindIndex(x => x.Nome.Equals(l, StringComparison.OrdinalIgnoreCase)) + 1)
                 : (p.Accreditato ? "Sì" : "—");
-            ta.Append(RigaTab(false, null, (p.Denominazione, 4650, false), (p.Metodo ?? "—", 4140, false), (accr, 848, false)));
+            ta.Append(RigaTab(false, null, (lab.Pulisci(p.Denominazione, p.Laboratorio is not null) ?? "—", 4650, false), (lab.Pulisci(p.Metodo, p.Laboratorio is not null) ?? "—", 4140, false), (accr, 848, false)));
         }
         if (prove.Count == 0) ta.Append(RigaTab(false, null, ("Nessuna prova associata.", 4650, false), ("", 4140, false), ("", 848, false)));
         return ta;
     }
 
-    private static void NoteLaboratori(List<(string Nome, string? Frase)> labs, Action<OpenXmlElement> aggiungi)
+    private static void NoteLaboratori(List<(string Nome, string? Frase)> labs, Action<OpenXmlElement> aggiungi, LaboratoriEsterniPerCliente lab)
     {
         for (var i = 0; i < labs.Count; i++)
-            aggiungi(Para($"{Simbolo(labs.Count, i + 1)} {Privati(TestiOfferta.FraseSubappalto(labs[i].Frase, labs[i].Nome))}", size: 16, spazioPrima: i == 0 ? 80 : 0));
+            aggiungi(Para($"{Simbolo(labs.Count, i + 1)} {Privati(lab.Nota(null, labs[i].Frase))}", size: 16, spazioPrima: i == 0 ? 80 : 0));
         if (labs.Count > 0)
             aggiungi(Para(Privati(TestoVerificaAccredia(labs.Count)), bold: true, size: 17, shadingFill: "FFF3D6", spazioPrima: 120, spazioDopo: 120));
     }
@@ -405,7 +411,7 @@ public static class OrdinePrivatoDocx
     /// I controlli delle commesse in vigore di «Spettabile cliente» (MAF2), con la casella da spuntare, il prezzo IVA
     /// inclusa, i tempi e le prove nello stesso formato dell'allegato tecnico. Il totale si scrive a mano nel Riepilogo.
     /// </summary>
-    private static IEnumerable<OpenXmlElement> Allegato1(IReadOnlyList<ControlloAllegato> controlli, string casella)
+    private static IEnumerable<OpenXmlElement> Allegato1(IReadOnlyList<ControlloAllegato> controlli, string casella, LaboratoriEsterniPerCliente lab)
     {
         yield return OrdineAccettazioneDocx.Para("ALLEGATO 1", bold: true, size: 24, spazioDopo: 40, pageBreakBefore: true);
         yield return Para("CONTROLLI DISPONIBILI PER I CLIENTI PRIVATI", bold: true, size: 20, spazioDopo: 40);
@@ -419,12 +425,12 @@ public static class OrdinePrivatoDocx
         var labs = Laboratori(prove.Values.SelectMany(x => x));
         foreach (var c in controlli)
         {
-            yield return Para($"{casella}  {c.Controllo} (ID controllo {c.IdControllo})", bold: true, size: 19, spazioPrima: 160, spazioDopo: 0, keepNext: true);
+            yield return Para($"{casella}  {lab.Pulisci(c.Controllo, c.Metodi.Any(x => x.IdLabEsterno is not null))} (ID controllo {c.IdControllo})", bold: true, size: 19, spazioPrima: 160, spazioDopo: 0, keepNext: true);
             yield return Para($"€ {Fmt(c.PrezzoIvaInclusa)} IVA inclusa – {c.TempiGiorni} giorni lavorativi", size: 17, spazioDopo: 40, keepNext: true);
-            yield return TabellaProve(prove[c], labs);
+            yield return TabellaProve(prove[c], labs, lab);
         }
         var note = new List<OpenXmlElement>();
-        NoteLaboratori(labs, note.Add);
+        NoteLaboratori(labs, note.Add, lab);
         foreach (var n in note) yield return n;
     }
 

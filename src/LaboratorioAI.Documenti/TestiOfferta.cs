@@ -179,17 +179,8 @@ internal static class TestiOfferta
         return m.Success && int.TryParse(m.Groups[1].Value, out var n) && n >= 19;
     }
 
-    /// <summary>
-    /// Frase del laboratorio esterno in subappalto: la frase di ArcLab (LabEsterno.Frase) o, in mancanza, il nome;
-    /// mai l'id interno di ArcLab. Sempre con la dicitura "non accreditata dal Laboratorio" (Art. 8.2).
-    /// </summary>
-    public static string FraseSubappalto(string? fraseArcLab, string? nomeLaboratorio)
-    {
-        var base_ = !string.IsNullOrWhiteSpace(fraseArcLab) ? fraseArcLab!.Trim().TrimEnd('.', ';')
-            : !string.IsNullOrWhiteSpace(nomeLaboratorio) ? $"prova eseguita presso {nomeLaboratorio!.Trim()}"
-            : "prova eseguita presso laboratorio esterno";
-        return base_ + " – prova in subappalto, non accreditata dal nostro Laboratorio (Condizioni Generali di Fornitura).";
-    }
+    // 10/12/2026: tolta FraseSubappalto(frase, nome), che senza Frase scriveva il nome del laboratorio. La nota § per il
+    // cliente si compone solo con LaboratoriEsterniPerCliente.Nota (Core/Offerte), che il nome non lo riceve.
 
     /// <summary>
     /// Nota sotto le prove in subappalto (§), regola del 05/10/2026 (09/10/2026): in subappalto vanno solo le prove per

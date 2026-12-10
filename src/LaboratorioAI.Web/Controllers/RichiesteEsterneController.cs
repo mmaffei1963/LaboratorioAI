@@ -16,7 +16,11 @@ namespace LaboratorioAI.Web.Controllers;
 public sealed record ModelloElencoRichiesteEsterne(IReadOnlyList<RichiestaAnalisiEsterna> Richieste);
 
 public sealed record ModelloRichiestaEsterna(RichiestaAnalisiEsterna Richiesta, IReadOnlyList<Core.Modelli.VoceAnagrafica> Laboratori,
-    string? DestinatariLaboratorio, string DestinatariCommessa);
+    string? DestinatariLaboratorio, string DestinatariCommessa)
+{
+    /// <summary>10/12/2026: laboratori non usabili (regola Attivo + Frase in ArcLab) → motivo; non si possono scegliere.</summary>
+    public IReadOnlyDictionary<int, string> NonUsabili { get; init; } = new Dictionary<int, string>();
+}
 
 /// <summary>Dati del modulo (le righe arrivano come Parametri[i].… e Campioni[i].…).</summary>
 public sealed class ModuloRichiestaEsterna
@@ -100,7 +104,7 @@ public class RichiesteEsterneController : Controller
         return View(new ModelloElencoRichiesteEsterne(elenco));
     }
 
-    public async Task<IActionResult> Modifica(int? id, int? daProposta, CancellationToken ct)
+    public async Task<IActionResult> Modifica(int? id, int? daProposta, [FromServices] IFonteLaboratoriPerCliente fonteLab, CancellationToken ct)
     {
         RichiestaAnalisiEsterna r;
         if (id is int i)
@@ -152,12 +156,17 @@ public class RichiesteEsterneController : Controller
         }
         ViewData["Titolo"] = id is null ? "Nuova richiesta a laboratorio esterno" : $"Richiesta {r.NumeroCompleto}";
         var laboratori = await _labEsterni.LaboratoriAsync(ct);
+        var regola = await fonteLab.CaricaAsync(ct);
         return View(new ModelloRichiestaEsterna(r, laboratori, await DestinatariLaboratorioAsync(r.IdLabEsternoArcLab, ct),
-            string.Join("; ", await DestinatariCommessaAsync(ct))));
+            string.Join("; ", await DestinatariCommessaAsync(ct)))
+        {
+            NonUsabili = laboratori.Select(l => (l.Id, Motivo: regola.MotivoNonUsabile(l.Id))).Where(x => x.Motivo is not null)
+                .ToDictionary(x => x.Id, x => x.Motivo!)
+        });
     }
 
     [HttpPost]
-    public async Task<IActionResult> Salva(ModuloRichiestaEsterna m, string? azione, CancellationToken ct)
+    public async Task<IActionResult> Salva(ModuloRichiestaEsterna m, string? azione, [FromServices] IFonteLaboratoriPerCliente fonteLab, CancellationToken ct)
     {
         var adesso = DateTime.UtcNow;
         RichiestaAnalisiEsterna r;
@@ -180,6 +189,14 @@ public class RichiesteEsterneController : Controller
         }
 
         var laboratori = await _labEsterni.LaboratoriAsync(ct);
+        // 10/12/2026: un laboratorio non attivo o senza Frase in ArcLab non si sceglie; se era già sulla richiesta resta
+        // (la richiesta si modifica), ma non si invia.
+        var regola = await fonteLab.CaricaAsync(ct);
+        if (m.IdLabEsterno != r.IdLabEsternoArcLab && regola.MotivoNonUsabile(m.IdLabEsterno) is string motivoScelta)
+        {
+            TempData["Errore"] = $"Laboratorio non cambiato: {laboratori.FirstOrDefault(l => l.Id == m.IdLabEsterno)?.Nome?.Trim()} – {motivoScelta}.";
+            m.IdLabEsterno = r.IdLabEsternoArcLab;
+        }
         var lab = laboratori.FirstOrDefault(l => l.Id == m.IdLabEsterno);
         r.DataRichiesta = (m.DataRichiesta ?? DateTime.Today).Date;
         r.IdLabEsternoArcLab = m.IdLabEsterno;
@@ -219,6 +236,11 @@ public class RichiesteEsterneController : Controller
             "RichiestaAnalisiEsterna", r.IdRichiestaAnalisiEsterna.ToString(), new { r.Anno, r.Numero, r.NomeLaboratorio }, ct);
 
         var dest = Url.Action(nameof(Modifica), new { id = r.IdRichiestaAnalisiEsterna })!;
+        if (azione is "invia-laboratorio" or "invia-commessa" && regola.MotivoNonUsabile(r.IdLabEsternoArcLab) is string motivoInvio)
+        {
+            TempData["Errore"] = $"La richiesta non si può inviare: {r.NomeLaboratorio} – {motivoInvio}. Cambia laboratorio o sistemalo in ArcLab.";
+            return Redirect(dest);
+        }
         if (azione == "invia-laboratorio") return await InviaLaboratorioInternoAsync(r, ct);
         if (azione == "invia-commessa") return await InviaCommessaInternoAsync(r, ct);
         TempData["Messaggio"] ??= "Salvato.";

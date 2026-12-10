@@ -241,7 +241,7 @@ public class PreventiviController : Controller
     /// <summary>Laboratori esterni (dai nostri) con la frase da riportare in offerta per il subappalto.</summary>
     [HttpGet("api/preventivi/lab-esterni")]
     public async Task<IActionResult> LabEsterni(CancellationToken ct) =>
-        Json(await _labEsterni.LaboratoriConFraseAsync(ct));
+        Json((await _labEsterni.LaboratoriConFraseAsync(ct)).Select(l => new { l.Id, l.Nome, l.Frase, l.Attivo, NonUsabile = l.MotivoNonUsabile }));   // 10/12/2026
 
     /// <summary>Voci accessorie da listino (giudizio conformità, conservazione, ecc.).</summary>
     [HttpGet("api/preventivi/accessori")]
@@ -397,6 +397,34 @@ public class PreventiviController : Controller
         }));
     }
 
+    /// <summary>
+    /// 10/12/2026: avvisi per l'operatore sui laboratori esterni del preventivo salvato: nomi di laboratorio nei titoli
+    /// e nei metodi (nell'offerta vengono tolti in automatico) e laboratori non usabili (il preventivo non si invia).
+    /// </summary>
+    [HttpGet("api/preventivi/{id:int}/avvisi-laboratori")]
+    public async Task<IActionResult> AvvisiLaboratori(int id, [FromServices] IFonteLaboratoriPerCliente laboratori, CancellationToken ct)
+    {
+        var p = await _ctx.Preventivi.AsNoTracking().Include(x => x.Righe).ThenInclude(r => r.Metodi)
+            .FirstOrDefaultAsync(x => x.IdPreventivo == id, ct);
+        if (p is null) return NotFound();
+        var lab = await laboratori.CaricaAsync(ct);
+        var avvisi = new List<string>();
+        foreach (var r in p.Righe.OrderBy(x => x.Progressivo))
+        {
+            var testi = new[] { r.Descrizione, r.Note }
+                .Concat(r.Metodi.SelectMany(m => new[] { m.Denominazione, m.Descrizione, m.DenominazioneRiga, m.RiferimentoNormativo }));
+            var trovati = testi.SelectMany(lab.Trovati).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (trovati.Count > 0)
+                avvisi.Add($"Riga {r.Progressivo} «{r.Descrizione}»: contiene il nome di un laboratorio esterno ({string.Join(", ", trovati)}). " +
+                           "Nell'offerta per il cliente viene tolto in automatico; se puoi, correggi il testo.");
+        }
+        if (lab.Pulisci(p.Note) != p.Note)
+            avvisi.Add("Le note del preventivo contengono il nome di un laboratorio esterno: nell'offerta viene tolto.");
+        foreach (var n in LaboratoriNeiDocumenti.NonUsabili(lab, p.Righe.SelectMany(r => r.Metodi).Select(m => (m.IdLabEsternoArcLab, m.LabEsterno))))
+            avvisi.Add($"{n.Nome}: {n.Motivo}. Il preventivo non si può inviare finché non cambi laboratorio o lo sistemi in ArcLab.");
+        return Json(avvisi);
+    }
+
     [HttpGet("api/preventivi/{id:int}")]
     public async Task<IActionResult> Dettaglio(int id, CancellationToken ct)
     {
@@ -426,7 +454,7 @@ public class PreventiviController : Controller
     // ═══════════════════════════════════════════════════════════════
 
     [HttpPost("api/preventivi/salva")]
-    public async Task<IActionResult> Salva([FromBody] RichiestaSalvaPreventivo req, CancellationToken ct)
+    public async Task<IActionResult> Salva([FromBody] RichiestaSalvaPreventivo req, [FromServices] IFonteLaboratoriPerCliente laboratori, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(req.ClienteRagioneSociale))
             return BadRequest(new { messaggio = "Indicare il cliente (ragione sociale)." });
@@ -445,6 +473,23 @@ public class PreventiviController : Controller
             if (nonApprovate.Count > 0)
                 return BadRequest(new { messaggio = "Il preventivo contiene controlli proposti non ancora approvati: " + string.Join(", ", nonApprovate) +
                     ". Salvalo senza segnarlo inviato o accettato: si potrà inviare quando la proposta sarà approvata in Proposta controlli." });
+        }
+
+        // 10/12/2026: regola Attivo + Frase sui laboratori esterni. Un laboratorio già nel preventivo salvato resta
+        // (il preventivo si modifica), ma il preventivo non si segna inviato/accettato; uno scelto adesso è rifiutato.
+        var labPerCliente = await laboratori.CaricaAsync(ct);
+        var labRichiesti = righe.SelectMany(r => r.Metodi ?? new()).Select(m => m.IdLabEsternoArcLab).ToList();
+        var labPrima = req.IdPreventivo is int idPrima and > 0
+            ? await _ctx.RighePreventivo.Where(r => r.IdPreventivo == idPrima).SelectMany(r => r.Metodi).Select(m => m.IdLabEsternoArcLab).ToListAsync(ct)
+            : new List<int?>();
+        var labNuoviNonUsabili = LaboratoriNeiDocumenti.NuoviNonUsabili(labPerCliente, labRichiesti, labPrima);
+        if (labNuoviNonUsabili.Count > 0)
+            return BadRequest(new { messaggio = LaboratoriNeiDocumenti.MessaggioScelta(labNuoviNonUsabili) });
+        if (req.Stato is int sl && (StatoPreventivo)sl is StatoPreventivo.Inviato or StatoPreventivo.Accettato)
+        {
+            var labNonUsabili = LaboratoriNeiDocumenti.NonUsabili(labPerCliente, righe.SelectMany(r => r.Metodi ?? new()).Select(m => (m.IdLabEsternoArcLab, m.LabEsterno)));
+            if (labNonUsabili.Count > 0)
+                return BadRequest(new { messaggio = LaboratoriNeiDocumenti.Messaggio("Il preventivo", labNonUsabili) + " Salvalo senza segnarlo inviato o accettato." });
         }
 
         var ora = DateTime.UtcNow;
@@ -600,7 +645,7 @@ public class PreventiviController : Controller
 
     /// <summary>Genera l'offerta in Word (RTF) o PDF a partire dal preventivo salvato.</summary>
     [HttpGet("api/preventivi/{id:int}/offerta")]
-    public async Task<IActionResult> Offerta(int id, [FromQuery] string? formato, CancellationToken ct)
+    public async Task<IActionResult> Offerta(int id, [FromQuery] string? formato, [FromServices] IFonteLaboratoriPerCliente laboratori, CancellationToken ct)
     {
         var p = await _ctx.Preventivi.AsNoTracking()
             .Include(x => x.Righe).ThenInclude(r => r.Metodi)
@@ -614,6 +659,12 @@ public class PreventiviController : Controller
         // 09/12/2026: con controlli proposti non ancora approvati l'offerta esce solo come bozza, con l'avviso in evidenza.
         var nonApprovate = await ProposteNeiPreventivi.NonApprovateAsync(_ctx, ProposteNeiPreventivi.Di(p), ct);
         var avvisoBozza = nonApprovate.Count > 0 ? ProposteNeiPreventivi.AvvisoBozza(nonApprovate) : null;
+        // 10/12/2026: con un laboratorio esterno non usabile (non attivo o senza Frase in ArcLab) l'offerta è solo una bozza.
+        var labOfferta = await laboratori.CaricaAsync(ct);
+        var labNonUsabiliOfferta = LaboratoriNeiDocumenti.NonUsabili(labOfferta, p.Righe.SelectMany(r => r.Metodi).Select(m => (m.IdLabEsternoArcLab, m.LabEsterno)));
+        if (labNonUsabiliOfferta.Count > 0)
+            avvisoBozza = (avvisoBozza is null ? "" : avvisoBozza + " ") +
+                "BOZZA – NON VALIDA COME OFFERTA: un laboratorio esterno non si può usare in subappalto (cambia laboratorio o sistemalo in ArcLab).";
 
         var pdf = string.Equals(formato, "pdf", StringComparison.OrdinalIgnoreCase);
         byte[] contenuto;
@@ -621,7 +672,7 @@ public class PreventiviController : Controller
         if (pdf)
         {
             var cartellaLoghi = Path.Combine(_ambiente.WebRootPath, CartellaImmaginiCartaIntestata);
-            contenuto = _offerta.GeneraPdf(p, cartellaLoghi, avvisoBozza);
+            contenuto = _offerta.GeneraPdf(p, cartellaLoghi, labOfferta, avvisoBozza);
             estensione = "pdf";
             mime = "application/pdf";
         }
@@ -630,7 +681,7 @@ public class PreventiviController : Controller
             var modello = Path.Combine(_ambiente.WebRootPath, ModelloCartaIntestata);
             if (!System.IO.File.Exists(modello))
                 return NotFound(new { messaggio = "Modello di carta intestata non trovato: " + ModelloCartaIntestata });
-            contenuto = _offerta.GeneraWord(p, modello, avvisoBozza);
+            contenuto = _offerta.GeneraWord(p, modello, labOfferta, avvisoBozza);
             estensione = "docx";
             mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
         }

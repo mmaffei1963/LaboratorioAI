@@ -102,6 +102,7 @@ public class ControlliController : Controller
             return new
             {
                 l.Id, l.Nome, Monitorato = e is not null, Sospeso = e?.Sospeso ?? false,
+                l.Attivo, NonUsabile = l.MotivoNonUsabile,   // 10/12/2026: regola Attivo + Frase
                 Elenco = e?.Righe is not null, e?.NumeroRevisione
             };
         }));
@@ -258,7 +259,7 @@ public class ControlliController : Controller
     // - proposta approvata e modificata nei metodi → «Da approvare» (RegoleProposteControllo.StatoDopoSalvataggio);
     // - metodi nuovi: «accreditato presso il laboratorio» solo da una riga dell'elenco ACCREDIA di quel laboratorio.
     [HttpPost("api/controlli/salva")]
-    public async Task<IActionResult> Salva([FromBody] RichiestaSalvaProposta req, CancellationToken ct)
+    public async Task<IActionResult> Salva([FromBody] RichiestaSalvaProposta req, [FromServices] IFonteLaboratoriPerCliente laboratori, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(req.Controllo))
             return BadRequest(new { messaggio = "Indicare il nome del controllo." });
@@ -283,6 +284,18 @@ public class ControlliController : Controller
                               .Select(r => r.IdLabEsternoArcLab!.Value).Distinct().ToList();
         if (labEsterni.Count > 1)
             return BadRequest(new { messaggio = "Un controllo può contenere metodi di un solo laboratorio esterno." });
+        // 10/12/2026: un laboratorio non attivo o senza Frase in ArcLab non si può scegliere; se era già nella proposta
+        // salvata la si può ancora modificare, ma non approvare.
+        var labPerCliente = await laboratori.CaricaAsync(ct);
+        var labPrima = req.IdPropostaControllo is int idPrima and > 0
+            ? await _ctx.ProposteControllo.Where(x => x.IdPropostaControllo == idPrima).SelectMany(x => x.Righe).Select(r => r.IdLabEsternoArcLab).ToListAsync(ct)
+            : new List<int?>();
+        // Partendo da un controllo ArcLab esistente, i suoi laboratori non sono una scelta nuova.
+        if (req.IdControlloEsistenteArcLab is int idDiPartenza and > 0)
+            labPrima.AddRange((await _catalogo.RigheDiControlloAsync(idDiPartenza, ct)).Select(m => m.IdLabEsterno));
+        var nuoviNonUsabili = LaboratoriNeiDocumenti.NuoviNonUsabili(labPerCliente, labEsterni.Select(x => (int?)x), labPrima);
+        if (nuoviNonUsabili.Count > 0)
+            return BadRequest(new { messaggio = LaboratoriNeiDocumenti.MessaggioScelta(nuoviNonUsabili) });
         // Se si parte da un controllo esistente, il nuovo controllo non può riusarne il nome tale e quale.
         if (req.IdControlloEsistenteArcLab is int idEsist and > 0)
         {
@@ -437,7 +450,7 @@ public class ControlliController : Controller
     // l'inserimento manuale in ArcLab (nessun import automatico). ──
     [HttpPost("api/controlli/{id:int}/approva")]
     [RichiedePermesso(Permessi.ControlliApprova)]
-    public async Task<IActionResult> Approva(int id, CancellationToken ct)
+    public async Task<IActionResult> Approva(int id, [FromServices] IFonteLaboratoriPerCliente laboratori, CancellationToken ct)
     {
         var p = await _ctx.ProposteControllo.Include(x => x.Righe)
             .FirstOrDefaultAsync(x => x.IdPropostaControllo == id, ct);
@@ -445,6 +458,10 @@ public class ControlliController : Controller
         if (p.Righe.Count == 0) return BadRequest(new { messaggio = "Nessun metodo: aggiungine almeno uno." });
         if (p.Stato is StatoProposta.Trasmesso or StatoProposta.Importato)
             return BadRequest(new { messaggio = "Proposta già trasmessa: non è più possibile approvarla di nuovo." });
+        // 10/12/2026: regola Attivo + Frase sui laboratori esterni.
+        var nonUsabili = LaboratoriNeiDocumenti.NonUsabili(await laboratori.CaricaAsync(ct), p.Righe.Select(r => (r.IdLabEsternoArcLab, r.LabEsterno)));
+        if (nonUsabili.Count > 0)
+            return BadRequest(new { messaggio = LaboratoriNeiDocumenti.Messaggio("La proposta", nonUsabili).Replace("non si può inviare", "non si può approvare") });
 
         // 09/12/2026: si approva la versione attuale dei metodi; DataUltimaModifica (la versione) non cambia, così i
         // preventivi fatti su questa versione risultano sulla versione approvata (definizione §2-§3).

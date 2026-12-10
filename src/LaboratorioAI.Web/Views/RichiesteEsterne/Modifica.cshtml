@@ -55,9 +55,15 @@
                 <select name="IdLabEsterno" id="lab" required>
                     @foreach (var l in Model.Laboratori)
                     {
-                        <option value="@l.Id" selected="@(l.Id == r.IdLabEsternoArcLab)">@l.Nome</option>
+                        @* 10/12/2026: laboratori non attivi o senza Frase in ArcLab non si scelgono (quello già sulla richiesta resta) *@
+                        var motivo = Model.NonUsabili.TryGetValue(l.Id, out var mt) ? mt : null;
+                        <option value="@l.Id" selected="@(l.Id == r.IdLabEsternoArcLab)" disabled="@(motivo is not null && l.Id != r.IdLabEsternoArcLab)">@($"{l.Nome}{(motivo is null ? "" : " – " + motivo)}")</option>
                     }
                 </select>
+                @if (r.IdLabEsternoArcLab is int idLabAttuale && Model.NonUsabili.TryGetValue(idLabAttuale, out var motivoAttuale))
+                {
+                    <span class="sottotesto" style="color:#B45309">⚠ @motivoAttuale: la richiesta non si può inviare finché non cambi laboratorio o lo sistemi in ArcLab.</span>
+                }
             </label>
             <label>Data<input type="date" name="DataRichiesta" value="@r.DataRichiesta.ToString("yyyy-MM-dd")" required /></label>
             <label>Offerta del laboratorio (n. e data)<input type="text" name="OffertaLaboratorio" value="@r.OffertaLaboratorio" maxlength="200" placeholder="es. 2026/145 del 20/11/2026" /></label>

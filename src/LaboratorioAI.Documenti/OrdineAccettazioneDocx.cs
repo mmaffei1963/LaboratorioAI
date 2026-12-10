@@ -1,3 +1,4 @@
+using LaboratorioAI.Core.Offerte;
 using System.Globalization;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
@@ -29,7 +30,7 @@ internal static class OrdineAccettazioneDocx
 
     /// <summary>Simbolo del laboratorio esterno: "§" da solo se nel documento ce n'è uno solo, "§N" se ce ne sono più d'uno.</summary>
     internal static string Simbolo(int numeroLaboratoriTotali, int numero) =>
-        numeroLaboratoriTotali > 1 ? "§" + numero : "§";
+        RegolaLaboratorioSubappalto.Simbolo(numeroLaboratoriTotali, numero);
 
     /// <summary>
     /// Spiegazione dei recapiti insediamenti, riportata prima della tabella: sono gli indirizzi email
@@ -41,7 +42,7 @@ internal static class OrdineAccettazioneDocx
         "rapporti di prova, che sono comunque pubblicati nel Portale clienti. Si invita il Cliente a verificarne " +
         "l'aggiornamento e la correttezza e a segnalarci eventuali variazioni prima dell'emissione dei rapporti di prova.";
 
-    public static byte[] Genera(OrdineAccettazione o, string percorsoModello, IReadOnlyList<InsediamentoContatto> insediamenti)
+    public static byte[] Genera(OrdineAccettazione o, string percorsoModello, IReadOnlyList<InsediamentoContatto> insediamenti, LaboratoriEsterniPerCliente lab)
     {
         using var ms = new MemoryStream();
         using (var fs = File.OpenRead(percorsoModello)) fs.CopyTo(ms);
@@ -148,7 +149,7 @@ internal static class OrdineAccettazioneDocx
                     var nomeLab = an.LaboratorioEsterno!.Trim();
                     if (numeroLab.ContainsKey(nomeLab)) continue;
                     numeroLab[nomeLab] = numeroLab.Count + 1;
-                    fraseLab.Add(TestiOfferta.FraseSubappalto(an.FraseLabEsterno, nomeLab));
+                    fraseLab.Add(lab.Nota(null, an.FraseLabEsterno));   // 10/12/2026: Frase di ArcLab + testo fisso, mai il nome
                 }
 
             foreach (var c in o.Campioni)
@@ -172,8 +173,8 @@ internal static class OrdineAccettazioneDocx
                 if (c.AutocontrolloTesto is not null) DatoRiga(d, "Autocontrollo", c.AutocontrolloTesto);
                 if (c.ComunicazioneAnticipataTesto is not null) DatoRiga(d, "Comunicazione anticipata dei fuori limite", c.ComunicazioneAnticipataTesto);
                 if (o.GiudizioConformitaTesto is not null) DatoRiga(d, "Giudizio di conformità e pareri", o.GiudizioConformitaTesto);
-                var ctrl = c.Controllo is null ? null
-                    : c.Controllo + (c.IdControllo is int idc ? $" (ID controllo {idc})" : "");
+                var ctrl = lab.Pulisci(c.Controllo, c.Analisi.Any(x => !string.IsNullOrWhiteSpace(x.LaboratorioEsterno))) is not { } nomeCtrl ? null
+                    : nomeCtrl + (c.IdControllo is int idc ? $" (ID controllo {idc})" : "");
                 if (ctrl is not null) DatoRiga(d, "Controllo", ctrl);   // campi vuoti non stampati (15/10/2026)
                 Aggiungi(d);
 
@@ -189,7 +190,7 @@ internal static class OrdineAccettazioneDocx
                         var accr = !string.IsNullOrWhiteSpace(an.LaboratorioEsterno)
                             ? Simbolo(numeroLab.Count, numeroLab[an.LaboratorioEsterno!.Trim()])
                             : (an.Accreditato ? "Sì" : "—");
-                        ta.Append(RigaTab(false, null, (CampioneAccettazione.EtichettaRaggruppata(an, numero), 4650, false), (an.Metodo ?? "—", 4140, false), (accr, 850, false)));
+                        ta.Append(RigaTab(false, null, (lab.Pulisci(CampioneAccettazione.EtichettaRaggruppata(an, numero), !string.IsNullOrWhiteSpace(an.LaboratorioEsterno)) ?? "—", 4650, false), (lab.Pulisci(an.Metodo, !string.IsNullOrWhiteSpace(an.LaboratorioEsterno)) ?? "—", 4140, false), (accr, 850, false)));
                     }
                     Aggiungi(ta);
                 }

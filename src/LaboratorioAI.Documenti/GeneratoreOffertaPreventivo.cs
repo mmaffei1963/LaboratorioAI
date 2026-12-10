@@ -1,3 +1,4 @@
+using LaboratorioAI.Core.Offerte;
 using System.Globalization;
 using LaboratorioAI.Core.Entita;
 using MigraDoc.DocumentObjectModel;
@@ -16,11 +17,12 @@ public interface IGeneratoreOffertaPreventivo
 {
     /// <summary>Offerta Word (.docx) scritta sul modello di carta intestata indicato.</summary>
     /// <param name="avvisoBozza">09/12/2026: se valorizzato, avviso in evidenza in cima («bozza, non valida come offerta»).</param>
-    byte[] GeneraWord(Preventivo p, string percorsoModello, string? avvisoBozza = null);
+    /// <param name="lab">10/12/2026: unico punto per i testi dei laboratori esterni (nota §, niente nomi di laboratorio).</param>
+    byte[] GeneraWord(Preventivo p, string percorsoModello, LaboratoriEsterniPerCliente lab, string? avvisoBozza = null);
 
     /// <summary>Offerta PDF con logo e dati societari MARE.A in testata e piè di pagina.</summary>
     /// <param name="cartellaImmagini">Cartella contenente logo_header.png e logo_footer.png (carta intestata).</param>
-    byte[] GeneraPdf(Preventivo p, string cartellaImmagini, string? avvisoBozza = null);
+    byte[] GeneraPdf(Preventivo p, string cartellaImmagini, LaboratoriEsterniPerCliente lab, string? avvisoBozza = null);
     string NomeFile(Preventivo p, string estensione);
 }
 
@@ -42,17 +44,17 @@ public class GeneratoreOffertaPreventivo : IGeneratoreOffertaPreventivo
 
     /// <summary>Simbolo del laboratorio esterno: "§" da solo se in offerta ce n'è uno solo, "§N" se ce ne sono più d'uno.</summary>
     private static string Simbolo(int numeroLaboratoriTotali, int numero) =>
-        numeroLaboratoriTotali > 1 ? "§" + numero : "§";
+        RegolaLaboratorioSubappalto.Simbolo(numeroLaboratoriTotali, numero);
 
     // Testi fissi dell'offerta (presentazione, condizioni, firme): vedi TestiOfferta.cs (30/09/2026).
 
-    public byte[] GeneraWord(Preventivo p, string percorsoModello, string? avvisoBozza = null) =>
-        OffertaDocx.Genera(p, percorsoModello, avvisoBozza);
+    public byte[] GeneraWord(Preventivo p, string percorsoModello, LaboratoriEsterniPerCliente lab, string? avvisoBozza = null) =>
+        OffertaDocx.Genera(p, percorsoModello, lab, avvisoBozza);
 
-    public byte[] GeneraPdf(Preventivo p, string cartellaImmagini, string? avvisoBozza = null)
+    public byte[] GeneraPdf(Preventivo p, string cartellaImmagini, LaboratoriEsterniPerCliente lab, string? avvisoBozza = null)
     {
         FontResolverLabAI.Registra();
-        var doc = Costruisci(p, cartellaImmagini, avvisoBozza);
+        var doc = Costruisci(p, cartellaImmagini, lab, avvisoBozza);
         var renderer = new PdfDocumentRenderer { Document = doc };
         renderer.RenderDocument();
         using var ms = new MemoryStream();
@@ -68,7 +70,7 @@ public class GeneratoreOffertaPreventivo : IGeneratoreOffertaPreventivo
     }
 
     // ── Costruzione documento ──────────────────────────────────────
-    private static Document Costruisci(Preventivo p, string cartellaImmagini, string? avvisoBozza)
+    private static Document Costruisci(Preventivo p, string cartellaImmagini, LaboratoriEsterniPerCliente lab, string? avvisoBozza)
     {
         var doc = new Document();
         var normale = doc.Styles["Normal"]!;
@@ -181,13 +183,13 @@ public class GeneratoreOffertaPreventivo : IGeneratoreOffertaPreventivo
             {
                 if (m.IdLabEsternoArcLab is not int idLabNum || numeroLab.ContainsKey(idLabNum)) continue;
                 numeroLab[idLabNum] = numeroLab.Count + 1;
-                fraseLab.Add(TestiOfferta.FraseSubappalto(m.LabEsternoFrase, m.LabEsterno));
+                fraseLab.Add(lab.Nota(idLabNum, m.LabEsternoFrase));   // 10/12/2026: Frase di ArcLab + testo fisso, mai il nome
             }
 
         foreach (var r in controlli)
         {
             var idPart = TestiOfferta.RiferimentoRiga(r);
-            var h = sec.AddParagraph("ANALISI DI LABORATORIO — " + (r.Descrizione ?? "").ToUpperInvariant() + idPart);
+            var h = sec.AddParagraph("ANALISI DI LABORATORIO — " + (lab.Pulisci(r.Descrizione, r.Metodi.Any(x => x.IdLabEsternoArcLab is not null)) ?? "").ToUpperInvariant() + idPart);
             h.Format.Font.Bold = true;
             h.Format.SpaceBefore = "0.4cm";
             h.Format.SpaceAfter = "0.1cm";
@@ -222,8 +224,8 @@ public class GeneratoreOffertaPreventivo : IGeneratoreOffertaPreventivo
                 foreach (var m in r.Metodi.OrderBy(x => x.Progressivo))
                 {
                     var row = t.AddRow();
-                    row.Cells[0].AddParagraph(m.Denominazione ?? m.Descrizione ?? m.DenominazioneRiga ?? "—");
-                    var celMetodo = row.Cells[1].AddParagraph(m.RiferimentoNormativo ?? "—");
+                    row.Cells[0].AddParagraph(lab.Pulisci(m.Denominazione, m.IdLabEsternoArcLab is not null) ?? lab.Pulisci(m.Descrizione, m.IdLabEsternoArcLab is not null) ?? lab.Pulisci(m.DenominazioneRiga, m.IdLabEsternoArcLab is not null) ?? "—");
+                    var celMetodo = row.Cells[1].AddParagraph(lab.Pulisci(m.RiferimentoNormativo, m.IdLabEsternoArcLab is not null) ?? "—");
                     celMetodo.Format.Font.Size = 8; // più piccolo del default (9pt): la colonna è spesso lunga.
                     var celUm = row.Cells[2].AddParagraph(string.IsNullOrWhiteSpace(m.UnitaMisura) ? "—" : m.UnitaMisura.Trim());
                     celUm.Format.Font.Size = 8;
@@ -269,8 +271,8 @@ public class GeneratoreOffertaPreventivo : IGeneratoreOffertaPreventivo
                 var titolo = t.AddRow();
                 titolo.Format.Font.Bold = true;
                 titolo.Shading.Color = new Color(0xFFF3F3F3);
-                titolo.Cells[0].AddParagraph(a.Descrizione ?? "—");
-                var paragrafi = TestiOfferta.Paragrafi(a.Note);
+                titolo.Cells[0].AddParagraph(lab.Pulisci(a.Descrizione) ?? "—");
+                var paragrafi = TestiOfferta.Paragrafi(lab.Pulisci(a.Note));
                 if (paragrafi.Count > 0)
                 {
                     var corpo = t.AddRow();
@@ -297,8 +299,8 @@ public class GeneratoreOffertaPreventivo : IGeneratoreOffertaPreventivo
 
         CondizioniPagamento(sec, p.CondizioniPagamento);
         Nota(sec, TestiOfferta.Validita(p.ValiditaGiorni, !p.SenzaRinnovoTacito));
-        if (!string.IsNullOrWhiteSpace(p.Note))
-            Nota(sec, p.Note!.Trim());
+        if (lab.Pulisci(p.Note) is { Length: > 0 } notePulite)
+            Nota(sec, notePulite.Trim());
 
         // Richiamo alle Condizioni Generali di Fornitura
         var rev = string.IsNullOrWhiteSpace(p.RevisioneCondizioni) ? "Mod. Com. 05" : p.RevisioneCondizioni!.Trim();

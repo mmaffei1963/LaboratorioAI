@@ -10,6 +10,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
     <PackageReference Include="xunit" Version="2.6.6" />
+    <PackageReference Include="PdfPig" Version="0.1.9" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.5.6">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
@@ -18,6 +19,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\LaboratorioAI.Core\LaboratorioAI.Core.csproj" />
+    <!-- 10/12/2026: per il test che genera i documenti per il cliente e controlla che non ci sia il nome del laboratorio esterno -->
+    <ProjectReference Include="..\..\src\LaboratorioAI.Documenti\LaboratorioAI.Documenti.csproj" />
   </ItemGroup>
 
 </Project>

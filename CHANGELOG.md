@@ -1997,3 +1997,86 @@ Definizione `docs/definizioni/definizione-proposta-controlli-preventivi.md` §2 
   Portale/Program.cs; Tracciabilita.Core/Motori/DeviazionePosta.cs (nuovo); Tracciabilita.Web/Servizi/InvioEmail.cs,
   Program.cs; appsettings.Development.json di Web, Portale e Tracciato (locali); tests/DeviazioneEmailTest.cs e
   tests/LaboratorioAI.Tracciabilita.Tests/DeviazionePostaTests.cs (nuovi); CLAUDE.md.
+
+
+## 10/12/2026 – Laboratori esterni: mai il nome per il cliente, e solo laboratori Attivi e con Frase
+
+Richiesta di Zatterin, decisioni di Mirko del 10/12/2026 (definizione `docs/definizioni/definizione-laboratori-esterni-documenti-cliente.md`).
+- **Nota per il cliente** = Frase del laboratorio in ArcLab esattamente com'è + «– prova non accreditata dal nostro
+  Laboratorio», con § (o §1, §2…). Si usa sempre la Frase attuale di ArcLab, anche per righe vecchie salvate senza.
+  Tolto il ripiego «laboratorio esterno qualificato» e il nome del laboratorio quando mancava la Frase. Nessun numero ACCREDIA.
+- **Pulizia automatica dei nomi** da titoli dei controlli, metodi, riferimenti e note in tutti i documenti per il cliente:
+  - offerta Word e PDF;
+  - offerta del portale (pagina e PDF);
+  - ordine di accettazione (Word e PDF);
+  - ordine privati;
+  - contratto di consulenza.
+  Es. «Acque di piscina Vasca 2 (nostro + EPTA)» → «Acque di piscina Vasca 2 (nostro)»; non restano «( + )», parentesi vuote
+  o doppi spazi. Ricerca a parola intera (Eptacloro resta), dai nomi di ArcLab (anche le sigle senza punti: C.S.A. → CSA,
+  L.A.V. → LAV) e dalle parole chiave di «Sigle laboratori esterni».
+- **Avviso nel preventivo** (riga arancione) quando un titolo, un metodo o le note contengono il nome di un laboratorio, o
+  c'è un laboratorio non usabile.
+- **Regola «usabile in subappalto» = Attivo e Frase in ArcLab**. Messaggi: «Laboratorio esterno non attivo in ArcLab»,
+  «Laboratorio non qualificato: manca la Frase in ArcLab». Oggi non usabili: i due Protex (senza Frase) e Consorzio
+  Interuniversitario, Green Analytics, Rocchi, Neotron, Synlab (non attivi).
+  - Non si scelgono (si vedono in grigio con il motivo) in: proposte controlli, preventivi analisi, contratti di
+    consulenza, richieste a laboratori esterni, invio campioni.
+  - I documenti che li contengono già si modificano ma non si inviano:
+    - proposta: non si approva;
+    - preventivo: non diventa inviato o accettato, e l'offerta esce «BOZZA»;
+    - offerta del portale: non si approva;
+    - contratto: non diventa inviato o accettato;
+    - richiesta o invio al laboratorio: non parte.
+  - Nelle richieste e negli invii al laboratorio il nome resta (il documento va a lui).
+- **Sigle laboratori esterni**: nuove colonne «Attivo in ArcLab», «Frase (ArcLab)» e «Usabile in subappalto» (sola lettura).
+  La vecchia colonna «Attivo» della sigla ora si chiama «Sigla attiva».
+- **Elenco da rinominare in ArcLab**: `docs/Controlli_ArcLab_con_nome_laboratorio.xlsx`, con 105 controlli attivi su 1829.
+  Contiene ID, titolo, nome trovato e titolo proposto senza il nome. Le 86 righe di prima venivano da una ricerca a pezzi
+  di parola. Ora conta la parola intera e in più si trovano CSA (15) e LAV (6). Esempi da guardare:
+  - 3426 «Acqua (Torbidità Accreditata Epta)» diventa «(Torbidità Accreditata)»: va rinominato in ArcLab;
+  - 3893 «… White» non viene tolto da solo («white» è una parola comune).
+- Sola lettura su ArcLab (SELECT). Prove solo su LaboratorioAI_Test, nessuna email.
+- Test: 825 Laboratorio AI (42 nuovi):
+  - regola, nota, parole e pulizia con i casi difficili;
+  - un test che genera i documenti veri e fallisce se il nome del laboratorio arriva al cliente.
+  Tracciato 162. Nessuna migrazione.
+- File:
+  - Core: Offerte/LaboratoriEsterniPerCliente.cs (nuovo), Servizi/IFonteLaboratoriPerCliente.cs (nuovo),
+    Modelli/ModelliRicerca.cs;
+  - Dati: LaboratorioAI/FonteLaboratoriPerCliente.cs (nuovo), ArcLab/Repository/RepositoryLaboratoriEsterni.cs;
+  - Documenti: OffertaDocx, GeneratoreOffertaPreventivo, GeneratoreOffertaCliente, OrdineAccettazioneDocx,
+    GeneratoreOrdineAccettazione, OrdinePrivatoDocx, ContrattoConsulenzaDocx, TestiOfferta;
+  - Portale: Controllers/OfferteController.cs, Servizi/ServizioOrdiniPortale.cs, Program.cs;
+  - Web, controller: Controlli, Preventivi, PreventiviConsulenza, RichiesteEsterne, InviiLaboratoriEsterni,
+    OrdiniAccettazione, RichiestePrivati, SigleLaboratori;
+  - Web, altro: Servizi/ServizioApprovazioni.cs, Program.cs, viste Preventivi/Index, RichiesteEsterne/Modifica,
+    SigleLaboratori/Index;
+  - JS: controlli.js, preventivi.js, invii-lab-esterni.js, sigle-laboratori.js;
+  - guide: _Preventivi, _Controlli, _PreventiviConsulenza, _InviiLaboratoriEsterni, _SigleLaboratori;
+  - test: LaboratoriEsterniPerClienteTest.cs, DocumentiSenzaNomeLaboratorioTest.cs (nuovi), progetto dei test con
+    riferimento a Documenti e PdfPig;
+  - docs: definizioni (nuova + LEGGIMI + proposte), Excel dei controlli.
+
+
+## 10/12/2026 – Subappalto: niente «accreditata/o» nei titoli e nei metodi per il cliente
+
+Decisione di Mirko prima della pubblicazione.
+- Sulle **righe in subappalto**, nei documenti per il cliente, dal titolo e dal metodo si tolgono anche «accreditata»,
+  «accreditato», «accreditate», «accreditati», «accr.», «accred.» (maiuscole e minuscole; anche «non accreditata»), con la
+  stessa pulizia di spazi e parentesi. L'unica indicazione di accreditamento per il subappalto resta la nota § con la Frase.
+  Es. 3426 «Acqua (Torbidità Accreditata Epta)» → «Acqua (Torbidità)».
+  - Titolo «in subappalto» = il controllo ha almeno una prova di un laboratorio esterno; metodo = è esterno.
+  - Righe nostre invariate; «accreditamento» non si tocca.
+  - Vale in tutti i documenti per il cliente: offerta Word e PDF, offerta del portale (anche la tabella prezzi), ordine,
+    ordine privati e contratto.
+- **Excel** `docs/Controlli_ArcLab_con_nome_laboratorio.xlsx`:
+  - nuova colonna «Contiene «accredit»» (solo il 3426 tra i 105) e proposta di titolo senza nome né accreditamento;
+  - nuovo foglio «Accredit senza nome»: 6 controlli con «accredit» nel titolo ma senza nome di laboratorio, con le prove
+    in subappalto. 5 sono tutti in subappalto (2715, 2803, 2810, 3136 «… presso laboratorio n°0282 (numero
+    accreditamento)» e 3773 «(tutto ACCREDITATO)»); il 4125 «(metodo ISO non accr.)» è nostro e resta com'è.
+- Test: 834 Laboratorio AI (9 nuovi, compreso il caso 3426). Il test sui documenti veri ora controlla anche le parole
+  di accreditamento e ha trovato il riepilogo dell'ordine privati scoperto, corretto. Nessuna migrazione.
+- File: Core/Offerte/LaboratoriEsterniPerCliente.cs; Documenti: OffertaDocx, GeneratoreOffertaPreventivo,
+  GeneratoreOffertaCliente, OrdineAccettazioneDocx, GeneratoreOrdineAccettazione, OrdinePrivatoDocx, ContrattoConsulenzaDocx;
+  Portale/Controllers/OfferteController.cs; tests LaboratoriEsterniPerClienteTest e DocumentiSenzaNomeLaboratorioTest;
+  definizione laboratori esterni; Excel.

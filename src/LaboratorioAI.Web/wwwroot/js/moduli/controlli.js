@@ -26,10 +26,20 @@ function ricalcolaTotale() {
     });
     $('totale-prezzo').textContent = eur(tot);
 }
-// Esito: 'aggiunto', 'doppio' (già presente) o 'lab' (porterebbe un secondo laboratorio esterno).
-// Con silenzioso = true (accorpamento) non mostra l'avviso: lo riassume chi chiama.
-function aggiungiMetodo(m, silenzioso = false) {
+// 10/12/2026: perché un laboratorio esterno non si può usare (regola Attivo + Frase in ArcLab); null se si può.
+function motivoLab(idLab) {
+    const l = laboratori.find(x => x.id === +idLab);
+    return l ? l.nonUsabile : (laboratori.length ? 'Laboratorio esterno non trovato in ArcLab' : null);
+}
+// Esito: 'aggiunto', 'doppio' (già presente), 'lab' (porterebbe un secondo laboratorio esterno) o 'nonusabile'
+// (laboratorio non attivo o senza Frase in ArcLab). Con silenzioso = true (accorpamento) non mostra l'avviso: lo
+// riassume chi chiama. controllaLab = false quando si riapre una proposta salvata o si parte da un controllo ArcLab.
+function aggiungiMetodo(m, silenzioso = false, controllaLab = true) {
     if (metodiPresenti().has(chiave(m))) return 'doppio';
+    if (controllaLab && m.idLabEsterno && motivoLab(m.idLabEsterno)) {
+        if (!silenzioso) alert(`Metodo non aggiunto (${m.labEsterno || 'laboratorio esterno'}): ${motivoLab(m.idLabEsterno)}.`);
+        return 'nonusabile';
+    }
     // Un controllo può contenere metodi di un solo laboratorio esterno.
     if (m.idLabEsterno) {
         const labs = new Set([...$('tabella-metodi').tBodies[0].querySelectorAll('.metodo')]
@@ -100,7 +110,9 @@ async function caricaLaboratori() {
     const sel = $('n-lab');
     sel.innerHTML = '<option value="">Interno (MARE.A) – metodo da validare</option>' + laboratori
         .slice().sort((a, b) => a.nome.localeCompare(b.nome, 'it'))
-        .map(l => `<option value="${l.id}">${esc(l.nome)}${l.sospeso ? ' – SOSPESO' : ''}${!l.monitorato ? ' – non monitorato' : !l.elenco ? ' – senza elenco ACCREDIA' : ''}</option>`).join('');
+        .map(l => l.nonUsabile
+            ? `<option value="${l.id}" disabled>${esc(l.nome)} – ${esc(l.nonUsabile)}</option>`   // 10/12/2026: non si può scegliere
+            : `<option value="${l.id}">${esc(l.nome)}${l.sospeso ? ' – SOSPESO' : ''}${!l.monitorato ? ' – non monitorato' : !l.elenco ? ' – senza elenco ACCREDIA' : ''}</option>`).join('');
 }
 function azzeraAccredia(testo) {
     sceltaAccredia = null; sospeseTrovate = [];
@@ -280,7 +292,9 @@ async function caricaEsistente() {
     $('p-id-esistente').value = c.idControllo;
     $('p-nome').value = c.controllo;
     $('tabella-metodi').tBodies[0].innerHTML = '';
-    righe.forEach(r => aggiungiMetodo(rigaInMetodo(r)));
+    righe.forEach(r => aggiungiMetodo(rigaInMetodo(r), false, false));
+    const bloccati = [...new Set(righe.filter(r => r.idLabEsterno && motivoLab(r.idLabEsterno)).map(r => `${r.labEsterno}: ${motivoLab(r.idLabEsterno)}`))];
+    if (bloccati.length) alert('Attenzione: la proposta si potrà salvare ma non approvare finché non cambi laboratorio o lo sistemi in ArcLab.\n' + bloccati.join('\n'));
     nomeControlloDiPartenza = c.controllo || '';
     $('c-esistente-info').textContent = `Stai partendo dal controllo ${c.idControllo} — ${c.controllo}. Aggiungi o rimuovi metodi; se ne crei uno nuovo cambia il nome, poi salva/genera.`;
     $('form-titolo').textContent = 'Modifica controllo ' + c.controllo;
@@ -298,12 +312,13 @@ async function accorpa() {
     if (!righe.length) { alert(`Il controllo ${c.idControllo} non ha metodi.`); return; }
     const presenti = new Set(idMetodiSelezionati());
     let aggiunti = 0, doppi = 0;
-    const fuoriLab = [];
+    const fuoriLab = [], nonUsabili = [];
     for (const r of righe) {
         if (presenti.has(r.id)) { doppi++; continue; }
         const esito = aggiungiMetodo(rigaInMetodo(r), true);
         if (esito === 'aggiunto') { aggiunti++; presenti.add(r.id); }
         else if (esito === 'lab') fuoriLab.push(`${r.denominazioneRiga || r.descrizione} (${r.labEsterno})`);
+        else if (esito === 'nonusabile') nonUsabili.push(`${r.denominazioneRiga || r.descrizione} (${r.labEsterno}: ${motivoLab(r.idLabEsterno)})`);
         else doppi++;
     }
     const nota = `Accorpa: ${c.idControllo} ${c.controllo}`;
@@ -314,6 +329,7 @@ async function accorpa() {
     if (doppi) msg += `, ${doppi} già presenti`;
     msg += '.';
     if (fuoriLab.length) msg += `\n\nNon aggiunti perché affidati a un altro laboratorio esterno (un controllo può averne uno solo):\n• ${fuoriLab.join('\n• ')}`;
+    if (nonUsabili.length) msg += `\n\nNon aggiunti perché il laboratorio esterno non si può usare:\n• ${nonUsabili.join('\n• ')}`;
     alert(msg);
 }
 
@@ -460,7 +476,10 @@ async function apri(id, scorri = true) {
         unitaMisura: r.unitaMisura, idUnita: r.idUnitaArcLab, costo: r.costoMetodoEuro, sconto: r.scontoRiga,
         idLabEsterno: r.idLabEsternoArcLab, labEsterno: r.labEsterno,
         cifreSignificative: r.cifreSignificative, maxDecimali: r.maxDecimali
-    }));
+    }, false, false));   // 10/12/2026: riaprendo una proposta salvata i suoi laboratori restano (non si approva finché non vanno bene)
+    const labBloccati = [...new Set((p.righe || []).filter(r => r.idLabEsternoArcLab && motivoLab(r.idLabEsternoArcLab))
+        .map(r => `${r.labEsterno}: ${motivoLab(r.idLabEsternoArcLab)}`))];
+    if (labBloccati.length) $('c-esistente-info').textContent = ($('c-esistente-info').textContent + ' ⚠ Non approvabile finché non cambi laboratorio o lo sistemi in ArcLab: ' + labBloccati.join('; ')).trim();
     $('form-titolo').textContent = 'Proposta ' + (p.controllo || '');
     $('form-stato').textContent = 'Stato: ' + (p.daRiapprovare ? 'Da riapprovare (modificata dopo l\'approvazione)' : p.stato);
     $('pannello-form').classList.remove('nascosto');

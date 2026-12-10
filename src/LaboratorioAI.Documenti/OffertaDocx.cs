@@ -1,3 +1,4 @@
+using LaboratorioAI.Core.Offerte;
 using System.Globalization;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
@@ -34,11 +35,11 @@ internal static class OffertaDocx
 
     /// <summary>Simbolo del laboratorio esterno: "§" da solo se in offerta ce n'è uno solo, "§N" se ce ne sono più d'uno.</summary>
     private static string Simbolo(int numeroLaboratoriTotali, int numero) =>
-        numeroLaboratoriTotali > 1 ? "§" + numero : "§";
+        RegolaLaboratorioSubappalto.Simbolo(numeroLaboratoriTotali, numero);
 
     // Testi fissi dell'offerta (presentazione, condizioni, firme): vedi TestiOfferta.cs (30/09/2026).
 
-    public static byte[] Genera(Preventivo p, string percorsoModello, string? avvisoBozza = null)
+    public static byte[] Genera(Preventivo p, string percorsoModello, LaboratoriEsterniPerCliente lab, string? avvisoBozza = null)
     {
         using var ms = new MemoryStream();
         using (var fs = File.OpenRead(percorsoModello)) fs.CopyTo(ms);
@@ -115,13 +116,13 @@ internal static class OffertaDocx
                 {
                     if (m.IdLabEsternoArcLab is not int idLabNum || numeroLab.ContainsKey(idLabNum)) continue;
                     numeroLab[idLabNum] = numeroLab.Count + 1;
-                    fraseLab.Add(TestiOfferta.FraseSubappalto(m.LabEsternoFrase, m.LabEsterno));
+                    fraseLab.Add(lab.Nota(idLabNum, m.LabEsternoFrase));   // 10/12/2026: Frase di ArcLab + testo fisso, mai il nome
                 }
 
             foreach (var r in controlli)
             {
                 var idPart = TestiOfferta.RiferimentoRiga(r);
-                Aggiungi(Titolo("ANALISI DI LABORATORIO — " + (r.Descrizione ?? "").ToUpperInvariant() + idPart));
+                Aggiungi(Titolo("ANALISI DI LABORATORIO — " + (lab.Pulisci(r.Descrizione, r.Metodi.Any(x => x.IdLabEsternoArcLab is not null)) ?? "").ToUpperInvariant() + idPart));
                 if (p.MostraInsediamenti && !string.IsNullOrWhiteSpace(r.Insediamento))   // 05/11/2026; solo se spuntato (06/11/2026)
                     Aggiungi(Para("Insediamento: " + r.Insediamento, size: 17, italic: true, spazioDopo: 40));
 
@@ -136,8 +137,8 @@ internal static class OffertaDocx
                     t.Append(RigaTab(true, "F3F3F3", ("Denominazione", 2400, false, null), ("Metodo", 5348, false, null), ("U.M.", 1140, false, null), ("Accr.", 750, false, null)));
                     foreach (var m in r.Metodi.OrderBy(x => x.Progressivo))
                         t.Append(RigaTab(false, null,
-                            (m.Denominazione ?? m.Descrizione ?? m.DenominazioneRiga ?? "—", 2400, false, null),
-                            (m.RiferimentoNormativo ?? "—", 5348, false, DimensioneMetodo),
+                            (lab.Pulisci(m.Denominazione, m.IdLabEsternoArcLab is not null) ?? lab.Pulisci(m.Descrizione, m.IdLabEsternoArcLab is not null) ?? lab.Pulisci(m.DenominazioneRiga, m.IdLabEsternoArcLab is not null) ?? "—", 2400, false, null),
+                            (lab.Pulisci(m.RiferimentoNormativo, m.IdLabEsternoArcLab is not null) ?? "—", 5348, false, DimensioneMetodo),
                             (string.IsNullOrWhiteSpace(m.UnitaMisura) ? "—" : m.UnitaMisura.Trim(), 1140, false, DimensioneMetodo),
                             (m.IdLabEsternoArcLab is int idLabRiga ? Simbolo(numeroLab.Count, numeroLab[idLabRiga]) : (m.Accreditato ? "Sì" : "—"), 750, false, null)));
                     Aggiungi(t);
@@ -167,8 +168,8 @@ internal static class OffertaDocx
                 foreach (var a in accessori)
                 {
                     var t = Tabella(9638);
-                    t.Append(RigaTab(true, "F3F3F3", (a.Descrizione ?? "—", 9638, false, null)));
-                    var paragrafi = TestiOfferta.Paragrafi(a.Note);
+                    t.Append(RigaTab(true, "F3F3F3", (lab.Pulisci(a.Descrizione) ?? "—", 9638, false, null)));
+                    var paragrafi = TestiOfferta.Paragrafi(lab.Pulisci(a.Note));
                     if (paragrafi.Count > 0)
                     {
                         var tc = new TableCell(new TableCellProperties(new TableCellWidth { Type = TableWidthUnitValues.Dxa, Width = "9638" }));
@@ -194,8 +195,8 @@ internal static class OffertaDocx
 
             foreach (var par in ParagrafiPagamento(p.CondizioniPagamento)) Aggiungi(par);
             Aggiungi(Para(TestiOfferta.Validita(p.ValiditaGiorni, !p.SenzaRinnovoTacito), size: 17, spazioPrima: 120));
-            if (!string.IsNullOrWhiteSpace(p.Note))
-                Aggiungi(Para(p.Note!.Trim(), size: 17));
+            if (lab.Pulisci(p.Note) is { Length: > 0 } notePulite)
+                Aggiungi(Para(notePulite.Trim(), size: 17));
 
             // Condizioni generali di fornitura
             var rev = string.IsNullOrWhiteSpace(p.RevisioneCondizioni) ? "Mod. Com. 05" : p.RevisioneCondizioni!.Trim();

@@ -1,3 +1,4 @@
+using LaboratorioAI.Core.Offerte;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using LaboratorioAI.Core.Entita;
@@ -40,11 +41,12 @@ public class ServizioApprovazioni
     private readonly IGeneratoreOffertaPreventivo _offerta;
     private readonly IWebHostEnvironment _ambiente;
     private readonly IConfiguration _config;
+    private readonly IFonteLaboratoriPerCliente _laboratori;
 
     public ServizioApprovazioni(ContestoLaboratorioAI ctx, IRegistroEvidenzeApprovazioni registro, IServizioEmail email,
-        IGeneratoreOffertaPreventivo offerta, IWebHostEnvironment ambiente, IConfiguration config)
+        IGeneratoreOffertaPreventivo offerta, IWebHostEnvironment ambiente, IConfiguration config, IFonteLaboratoriPerCliente laboratori)
     {
-        _ctx = ctx; _registro = registro; _email = email; _offerta = offerta; _ambiente = ambiente; _config = config;
+        _ctx = ctx; _registro = registro; _email = email; _offerta = offerta; _ambiente = ambiente; _config = config; _laboratori = laboratori;
     }
 
     /// <summary>Indirizzo pubblico del Portale clienti per il link personale (configurabile: Condizioni:UrlPortale).</summary>
@@ -211,7 +213,12 @@ public class ServizioApprovazioni
             if (nonApprovate.Count > 0)
                 return EsitoApprovazioni.Errore("L'Offerta contiene controlli proposti non ancora approvati (" + string.Join(", ", nonApprovate) +
                     "): si potrà inviare quando la proposta sarà approvata in Proposta controlli.");
-            r.OffertaPdf = _offerta.GeneraPdf(p, Path.Combine(_ambiente.WebRootPath, "images/preventivo"));
+            // 10/12/2026: laboratori esterni non attivi o senza Frase in ArcLab → l'offerta non si manda.
+            var lab = await _laboratori.CaricaAsync(ct);
+            var nonUsabili = LaboratoriNeiDocumenti.NonUsabili(lab, p.Righe.SelectMany(x => x.Metodi).Select(m => (m.IdLabEsternoArcLab, m.LabEsterno)));
+            if (nonUsabili.Count > 0)
+                return EsitoApprovazioni.Errore(LaboratoriNeiDocumenti.Messaggio("L'Offerta", nonUsabili));
+            r.OffertaPdf = _offerta.GeneraPdf(p, Path.Combine(_ambiente.WebRootPath, "images/preventivo"), lab);
             r.OffertaImpronta = CatenaEvidenze.Sha256(r.OffertaPdf);
             r.OffertaRiferimento = (p.Numero is int n ? $"{p.Anno}/{n:000}" : $"bozza {p.IdPreventivo}")
                 + (p.DataOfferta is DateTime d ? $" del {d:dd/MM/yyyy}" : "");

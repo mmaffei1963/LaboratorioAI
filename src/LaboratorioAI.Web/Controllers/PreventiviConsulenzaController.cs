@@ -1,3 +1,4 @@
+using LaboratorioAI.Core.Offerte;
 using System.Globalization;
 using LaboratorioAI.Core.Costanti;
 using LaboratorioAI.Core.Entita;
@@ -147,7 +148,7 @@ public class PreventiviConsulenzaController : Controller
     /// caricare i dati del cliente, della sede o del referente da ArcLab.
     /// </summary>
     [HttpPost]
-    public async Task<IActionResult> Salva(int id, FormPreventivoConsulenza f, string? azione, CancellationToken ct)
+    public async Task<IActionResult> Salva(int id, FormPreventivoConsulenza f, string? azione, [FromServices] IFonteLaboratoriPerCliente laboratori, CancellationToken ct)
     {
         var p = await CaricaAsync(id, false, ct);
         if (p is null) return NotFound();
@@ -213,8 +214,15 @@ public class PreventiviConsulenzaController : Controller
                 try
                 {
                     var an = await _servizio.ComponiAnalisiAsync(new[] { idCtrl }, null, p.IdClienteArcLab, ModalitaAnalisiConsulenza.APagamento, null, null, ct);
-                    ServizioPreventiviConsulenza.AggiungiAnalisi(p, an);
-                    messaggio = $"Aggiunta l'analisi «{an.Descrizione}» (ID {idCtrl}).";
+                    // 10/12/2026: un controllo con un laboratorio esterno non attivo o senza Frase in ArcLab non si sceglie.
+                    var bloccati = LaboratoriNeiDocumenti.NonUsabili(await laboratori.CaricaAsync(ct), an.Metodi.Select(m => (m.IdLabEsternoArcLab, m.LabEsterno)));
+                    if (bloccati.Count > 0)
+                        messaggio = $"Analisi non aggiunta (ID {idCtrl}): " + LaboratoriNeiDocumenti.MessaggioScelta(bloccati);
+                    else
+                    {
+                        ServizioPreventiviConsulenza.AggiungiAnalisi(p, an);
+                        messaggio = $"Aggiunta l'analisi «{an.Descrizione}» (ID {idCtrl}).";
+                    }
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException) { messaggio = "ArcLab non raggiungibile: " + ex.Message; }
             }
@@ -308,6 +316,10 @@ public class PreventiviConsulenzaController : Controller
         await _db.SaveChangesAsync(ct);
         if (p.RichiedeApprovazione && !ApprovazionePrezziMinimi.Approvato(p) && !ApprovazionePrezziMinimi.InAttesa(p))
             messaggio = (messaggio ?? "Salvato.") + " Alcune analisi hanno un prezzo sotto il minimo praticato: prima di inviare il contratto serve l'approvazione (vedi «Analisi di laboratorio»).";
+        // 10/12/2026: laboratori esterni non usabili (es. arrivati da un pacchetto): il contratto si modifica ma non si invia.
+        var labNonUsabili = LaboratoriNeiDocumenti.NonUsabili(await laboratori.CaricaAsync(ct), p.Analisi.SelectMany(a => a.Metodi).Select(m => (m.IdLabEsternoArcLab, m.LabEsterno)));
+        if (labNonUsabili.Count > 0)
+            messaggio = (messaggio ?? "Salvato.") + " " + LaboratoriNeiDocumenti.Messaggio("Il contratto", labNonUsabili);
         TempData["Messaggio"] = messaggio ?? "Salvato.";
         return Redirect(Url.Action(nameof(Modifica), new { id })! + ancora);
     }
@@ -492,7 +504,7 @@ public class PreventiviConsulenzaController : Controller
     // ── Stato e documento ────────────────────────────────────────────
 
     [HttpPost]
-    public async Task<IActionResult> CambiaStato(int id, StatoPreventivoConsulenza stato, CancellationToken ct)
+    public async Task<IActionResult> CambiaStato(int id, StatoPreventivoConsulenza stato, [FromServices] IFonteLaboratoriPerCliente laboratori, CancellationToken ct)
     {
         var p = await CaricaAsync(id, false, ct);
         if (p is null) return NotFound();
@@ -500,6 +512,13 @@ public class PreventiviConsulenzaController : Controller
         // 02/12/2026: con analisi sotto il prezzo minimo non si invia né si accetta senza approvazione.
         if (stato is StatoPreventivoConsulenza.Inviato or StatoPreventivoConsulenza.Accettato)
         {
+            // 10/12/2026: regola Attivo + Frase sui laboratori esterni delle analisi.
+            var labNonUsabili = LaboratoriNeiDocumenti.NonUsabili(await laboratori.CaricaAsync(ct), p.Analisi.SelectMany(a => a.Metodi).Select(m => (m.IdLabEsternoArcLab, m.LabEsterno)));
+            if (labNonUsabili.Count > 0)
+            {
+                TempData["Messaggio"] = LaboratoriNeiDocumenti.Messaggio("Il contratto", labNonUsabili);
+                return Redirect(Url.Action(nameof(Modifica), new { id })! + "#analisi");
+            }
             await Approvazioni.AggiornaAsync(p, ct);
             if (!ApprovazionePrezziMinimi.Approvato(p))
             {
@@ -581,28 +600,28 @@ public class PreventiviConsulenzaController : Controller
         return Redirect(Url.Action(nameof(Modifica), new { id })! + "#analisi");
     }
 
-    public async Task<IActionResult> Documento(int id, CancellationToken ct)
+    public async Task<IActionResult> Documento(int id, [FromServices] IFonteLaboratoriPerCliente laboratori, CancellationToken ct)
     {
         var p = await CaricaAsync(id, true, ct);
         if (p is null) return NotFound();
         if (BloccoApprovazione(p) is { } blocco) return blocco;
         var modello = Path.Combine(_ambiente.WebRootPath, ModelloCartaIntestata);
         if (!System.IO.File.Exists(modello)) return NotFound("Modello di carta intestata non trovato: " + ModelloCartaIntestata);
-        var contenuto = ContrattoConsulenzaDocx.Genera(p, modello);
+        var contenuto = ContrattoConsulenzaDocx.Genera(p, modello, await laboratori.CaricaAsync(ct));
         await _audit.RegistraAsync(AreaFunzionale.Consulenze, "preventivoconsulenza.documento", EsitoOperazione.Successo,
             "PreventivoConsulenza", id.ToString(), new { p.Anno, p.Numero }, ct);
         return File(contenuto, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ContrattoConsulenzaDocx.NomeFile(p));
     }
 
     /// <summary>Contratto in PDF (stesso contenuto del Word, su carta intestata).</summary>
-    public async Task<IActionResult> DocumentoPdf(int id, CancellationToken ct)
+    public async Task<IActionResult> DocumentoPdf(int id, [FromServices] IFonteLaboratoriPerCliente laboratori, CancellationToken ct)
     {
         var p = await CaricaAsync(id, true, ct);
         if (p is null) return NotFound();
         if (BloccoApprovazione(p) is { } blocco) return blocco;
         var modello = Path.Combine(_ambiente.WebRootPath, ModelloCartaIntestata);
         if (!System.IO.File.Exists(modello)) return NotFound("Modello di carta intestata non trovato: " + ModelloCartaIntestata);
-        var contenuto = ContrattoConsulenzaDocx.GeneraPdf(p, modello, _ambiente.WebRootPath);
+        var contenuto = ContrattoConsulenzaDocx.GeneraPdf(p, modello, _ambiente.WebRootPath, await laboratori.CaricaAsync(ct));
         await _audit.RegistraAsync(AreaFunzionale.Consulenze, "preventivoconsulenza.documento.pdf", EsitoOperazione.Successo,
             "PreventivoConsulenza", id.ToString(), new { p.Anno, p.Numero }, ct);
         return File(contenuto, "application/pdf", ContrattoConsulenzaDocx.NomeFilePdf(p));

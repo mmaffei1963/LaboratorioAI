@@ -172,6 +172,8 @@ builder.Services.AddScoped<IRepositorySoloEsterni, RepositorySoloEsterni>();
 builder.Services.AddScoped<IRepositoryCertificatiEsterni, RepositoryCertificatiEsterni>();
 builder.Services.AddScoped<IArchivioEstrazioniCertificato, ArchivioEstrazioniCertificato>();
 builder.Services.AddScoped<IRepositorySigleLaboratori, RepositorySigleLaboratori>();
+// Laboratori esterni: regola Attivo + Frase e testi per i documenti del cliente (10/12/2026).
+builder.Services.AddScoped<LaboratorioAI.Core.Servizi.IFonteLaboratoriPerCliente, LaboratorioAI.Dati.LaboratorioAI.FonteLaboratoriPerCliente>();
 builder.Services.AddScoped<IRepositoryControlli, RepositoryControlli>();
 // Offerte del portale e relative anomalie (17/11/2026), sola lettura su ArcLab.
 builder.Services.AddScoped<IRepositoryOfferteClienti, RepositoryOfferteClienti>();

@@ -1,3 +1,4 @@
+using LaboratorioAI.Core.Offerte;
 using LaboratorioAI.Core.Entita;
 using System.Globalization;
 using LaboratorioAI.Core.Modelli;
@@ -18,10 +19,11 @@ public interface IGeneratoreOrdineAccettazione
 {
     /// <summary>Ordine di Accettazione in Word (.docx) scritto sul modello di carta intestata indicato.</summary>
     /// <param name="insediamenti">Insediamenti del cliente con indirizzo ed email, per il richiamo ai recapiti in fondo al documento.</param>
-    byte[] GeneraWord(OrdineAccettazione o, string percorsoModello, IReadOnlyList<InsediamentoContatto> insediamenti);
+    /// <param name="lab">10/12/2026: unico punto per i testi dei laboratori esterni (nota §, niente nomi di laboratorio).</param>
+    byte[] GeneraWord(OrdineAccettazione o, string percorsoModello, IReadOnlyList<InsediamentoContatto> insediamenti, LaboratoriEsterniPerCliente lab);
     /// <summary>Ordine di Accettazione in PDF. <paramref name="percorsoWwwRoot"/> serve a caricare la carta intestata (cartella img).</summary>
     /// <param name="insediamenti">Insediamenti del cliente con indirizzo ed email, per il richiamo ai recapiti in fondo al documento.</param>
-    byte[] GeneraPdf(OrdineAccettazione o, string? percorsoWwwRoot, IReadOnlyList<InsediamentoContatto> insediamenti);
+    byte[] GeneraPdf(OrdineAccettazione o, string? percorsoWwwRoot, IReadOnlyList<InsediamentoContatto> insediamenti, LaboratoriEsterniPerCliente lab);
     string NomeFile(OrdineAccettazione o, string estensione);
 }
 
@@ -40,12 +42,12 @@ public class GeneratoreOrdineAccettazione : IGeneratoreOrdineAccettazione
 
     /// <summary>Simbolo del laboratorio esterno: "§" da solo se nel documento ce n'è uno solo, "§N" se ce ne sono più d'uno.</summary>
     private static string Simbolo(int numeroLaboratoriTotali, int numero) =>
-        numeroLaboratoriTotali > 1 ? "§" + numero : "§";
+        RegolaLaboratorioSubappalto.Simbolo(numeroLaboratoriTotali, numero);
 
-    public byte[] GeneraWord(OrdineAccettazione o, string percorsoModello, IReadOnlyList<InsediamentoContatto> insediamenti) =>
+    public byte[] GeneraWord(OrdineAccettazione o, string percorsoModello, IReadOnlyList<InsediamentoContatto> insediamenti, LaboratoriEsterniPerCliente lab) =>
         EPrivato(o)
-            ? OrdinePrivatoDocx.GeneraWord(OrdinePrivatoDocx.DaLotto(o, o.Firma?.PerMarea), percorsoModello)
-            : OrdineAccettazioneDocx.Genera(o, percorsoModello, insediamenti);
+            ? OrdinePrivatoDocx.GeneraWord(OrdinePrivatoDocx.DaLotto(o, o.Firma?.PerMarea), percorsoModello, lab)
+            : OrdineAccettazioneDocx.Genera(o, percorsoModello, insediamenti, lab);
 
     /// <summary>
     /// 06/11/2026: i lotti del cliente «Spettabile cliente» (cod. contabilità MAF2) sono di clienti privati e escono con
@@ -54,13 +56,13 @@ public class GeneratoreOrdineAccettazione : IGeneratoreOrdineAccettazione
     public static bool EPrivato(OrdineAccettazione o) =>
         string.Equals(o.ClienteCodContabilita?.Trim(), RegoleRichiestePrivati.CodiceClientePrivati, StringComparison.OrdinalIgnoreCase);
 
-    public byte[] GeneraPdf(OrdineAccettazione o, string? percorsoWwwRoot, IReadOnlyList<InsediamentoContatto> insediamenti)
+    public byte[] GeneraPdf(OrdineAccettazione o, string? percorsoWwwRoot, IReadOnlyList<InsediamentoContatto> insediamenti, LaboratoriEsterniPerCliente lab)
     {
         if (EPrivato(o) && percorsoWwwRoot is not null)
             return OrdinePrivatoDocx.GeneraPdf(OrdinePrivatoDocx.DaLotto(o, o.Firma?.PerMarea),
-                Path.Combine(percorsoWwwRoot, OrdinePrivatoDocx.PercorsoModello), percorsoWwwRoot);
+                Path.Combine(percorsoWwwRoot, OrdinePrivatoDocx.PercorsoModello), percorsoWwwRoot, lab);
         FontResolverLabAI.Registra();
-        var doc = Costruisci(o, percorsoWwwRoot, insediamenti);
+        var doc = Costruisci(o, percorsoWwwRoot, insediamenti, lab);
         var renderer = new PdfDocumentRenderer { Document = doc };
         renderer.RenderDocument();
         using var ms = new MemoryStream();
@@ -110,7 +112,7 @@ public class GeneratoreOrdineAccettazione : IGeneratoreOrdineAccettazione
         $"Accettazione n. {(string.IsNullOrWhiteSpace(o.CodLotto) ? "—" : o.CodLotto.Trim())} – ";
 
     // ── Costruzione documento ──────────────────────────────────────
-    private static Document Costruisci(OrdineAccettazione o, string? percorsoWwwRoot, IReadOnlyList<InsediamentoContatto> insediamenti)
+    private static Document Costruisci(OrdineAccettazione o, string? percorsoWwwRoot, IReadOnlyList<InsediamentoContatto> insediamenti, LaboratoriEsterniPerCliente lab)
     {
         var doc = new Document();
         var normale = doc.Styles["Normal"]!;
@@ -307,7 +309,7 @@ public class GeneratoreOrdineAccettazione : IGeneratoreOrdineAccettazione
                 var nomeLab = an.LaboratorioEsterno!.Trim();
                 if (numeroLab.ContainsKey(nomeLab)) continue;
                 numeroLab[nomeLab] = numeroLab.Count + 1;
-                fraseLab.Add(TestiOfferta.FraseSubappalto(an.FraseLabEsterno, nomeLab));
+                fraseLab.Add(lab.Nota(null, an.FraseLabEsterno));   // 10/12/2026: Frase di ArcLab + testo fisso, mai il nome
             }
 
         foreach (var c in o.Campioni)
@@ -340,8 +342,8 @@ public class GeneratoreOrdineAccettazione : IGeneratoreOrdineAccettazione
             if (c.AutocontrolloTesto is not null) Dato(d, "Autocontrollo", c.AutocontrolloTesto);
             if (c.ComunicazioneAnticipataTesto is not null) Dato(d, "Comunicazione anticipata dei fuori limite", c.ComunicazioneAnticipataTesto);
             if (o.GiudizioConformitaTesto is not null) Dato(d, "Giudizio di conformità e pareri", o.GiudizioConformitaTesto);
-            var ctrl = c.Controllo is null ? null
-                : c.Controllo + (c.IdControllo is int idc ? $" (ID controllo {idc})" : "");
+            var ctrl = lab.Pulisci(c.Controllo, c.Analisi.Any(x => !string.IsNullOrWhiteSpace(x.LaboratorioEsterno))) is not { } nomeCtrl ? null
+                : nomeCtrl + (c.IdControllo is int idc ? $" (ID controllo {idc})" : "");
             if (ctrl is not null) Dato(d, "Controllo", ctrl);   // campi vuoti non stampati (15/10/2026)
 
             // Analisi
@@ -367,8 +369,8 @@ public class GeneratoreOrdineAccettazione : IGeneratoreOrdineAccettazione
                 foreach (var (an, numero) in c.AnalisiRaggruppate())
                 {
                     var r = ta.AddRow();
-                    r.Cells[0].AddParagraph(CampioneAccettazione.EtichettaRaggruppata(an, numero));
-                    r.Cells[1].AddParagraph(an.Metodo ?? "—");
+                    r.Cells[0].AddParagraph(lab.Pulisci(CampioneAccettazione.EtichettaRaggruppata(an, numero), !string.IsNullOrWhiteSpace(an.LaboratorioEsterno)) ?? "—");
+                    r.Cells[1].AddParagraph(lab.Pulisci(an.Metodo, !string.IsNullOrWhiteSpace(an.LaboratorioEsterno)) ?? "—");
                     // Come nelle offerte/preventivi: in subappalto il simbolo del laboratorio esterno
                     // (§, §1, §2...) sostituisce l'indicazione di accreditamento nostro.
                     r.Cells[2].AddParagraph(!string.IsNullOrWhiteSpace(an.LaboratorioEsterno)

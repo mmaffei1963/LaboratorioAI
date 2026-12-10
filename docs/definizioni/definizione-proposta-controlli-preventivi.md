@@ -116,6 +116,11 @@ Stato: **realizzata il 09/12/2026**: punto 1; punto 3 (migrazione `ProposteContr
   - Abbinamento: «Abbina a ArcLab» nel registro delle proposte approvate; proposti i controlli con esattamente gli stessi
     metodi, i più recenti prima (ArcLab non ha la data di creazione del controllo, quindi non si filtra per data).
 
+## 3bis. Laboratori esterni (10/12/2026)
+Nelle proposte e nei preventivi si possono scegliere solo laboratori esterni **Attivi e con Frase** in ArcLab; nei documenti
+per il cliente il nome del laboratorio non compare mai (§ + Frase di ArcLab). Vedi
+`definizione-laboratori-esterni-documenti-cliente.md`.
+
 ## 4. Ordine
 1 → 3 → 2. Nella fase 3 la riga di preventivo è già pronta per i metodi nuovi, così la fase 2 non tocca i preventivi.
 Migrazioni solo su `LaboratorioAI_Test`: una nella fase 3 (`ProposteControlliNeiPreventivi`), una nella fase 2

@@ -17,13 +17,47 @@ public static class GeneratoreOffertaCliente
     private static readonly CultureInfo It = CultureInfo.GetCultureInfo("it-IT");
     private static readonly Unit LarghezzaLoghi = Unit.FromCentimeter(17);
 
-    private static string Simbolo(int totale, int numero) => totale > 1 ? "§" + numero : "§";
-
     /// <summary>Nota sulle prove in subappalto, la stessa delle offerte (per il portale a video).</summary>
     public static string NotaSubappalto(int numeroLaboratori) => TestiOfferta.NotaSubappalto(numeroLaboratori);
 
-    /// <summary>Frase del laboratorio esterno sotto le tabelle, la stessa delle offerte.</summary>
-    public static string FraseSubappalto(string? fraseArcLab, string? nomeLaboratorio) => TestiOfferta.FraseSubappalto(fraseArcLab, nomeLaboratorio);
+    /// <summary>Riga di metodo come la vede il cliente.</summary>
+    public sealed record MetodoPerCliente(string Denominazione, string Metodo, string Accr);
+    /// <summary>Controllo con i suoi metodi come lo vede il cliente.</summary>
+    public sealed record ControlloPerCliente(int IdControllo, string Titolo, IReadOnlyList<MetodoPerCliente> Metodi);
+    /// <summary>Dettaglio dell'offerta per il cliente: controlli, metodi e note § dei laboratori esterni.</summary>
+    public sealed record DettaglioPerCliente(IReadOnlyList<ControlloPerCliente> Controlli, IReadOnlyList<string> Frasi, int NumeroLaboratori);
+
+    /// <summary>
+    /// 10/12/2026: unico punto che compone i testi del dettaglio per il cliente, usato sia dal PDF sia dalla pagina
+    /// del portale. Nomi dei laboratori esterni tolti da titoli e metodi; nota § con la Frase di ArcLab.
+    /// </summary>
+    /// <summary>
+    /// 10/12/2026: nome dell'incarico per il cliente (tabella prezzi, PDF e portale): senza nome del laboratorio e, se il
+    /// controllo ha prove in subappalto, senza parole di accreditamento.
+    /// </summary>
+    public static string Incarico(OffertaCliente o, RigaOffertaCliente r, LaboratoriEsterniPerCliente lab) =>
+        lab.Pulisci(r.Incarico, o.Dettagli.Any(d => d.IdControllo == r.IdControllo && d.Metodi.Any(m => m.IdLabEsterno is not null))) ?? "—";
+
+    public static DettaglioPerCliente Dettaglio(OffertaCliente o, LaboratoriEsterniPerCliente lab)
+    {
+        var numeroLab = new Dictionary<int, int>();
+        var frasi = new List<string>();
+        foreach (var m in o.Dettagli.SelectMany(d => d.Metodi))
+        {
+            if (m.IdLabEsterno is not int id || numeroLab.ContainsKey(id)) continue;
+            numeroLab[id] = numeroLab.Count + 1;
+            frasi.Add(lab.Nota(id, m.LabEsternoFrase));
+        }
+        var totale = numeroLab.Count;
+        var controlli = o.Dettagli.Select(d => new ControlloPerCliente(d.IdControllo, lab.Pulisci(d.Titolo, d.Metodi.Any(x => x.IdLabEsterno is not null)) ?? d.IdControllo.ToString(It),
+            d.Metodi.Select(m => new MetodoPerCliente(
+                lab.Pulisci(m.DettagliMetodo, m.IdLabEsterno is not null) ?? lab.Pulisci(m.Descrizione, m.IdLabEsterno is not null)
+                    ?? lab.Pulisci(m.DenominazioneRiga, m.IdLabEsterno is not null) ?? "—",
+                lab.Pulisci(m.RifBiblio, m.IdLabEsterno is not null) ?? "—",
+                m.IdLabEsterno is int id ? RegolaLaboratorioSubappalto.Simbolo(totale, numeroLab[id]) : (m.Accreditato ? "Sì" : "—"))).ToList())).ToList();
+        return new DettaglioPerCliente(controlli,
+            frasi.Select((f, i) => $"{RegolaLaboratorioSubappalto.Simbolo(totale, i + 1)} {f}").ToList(), totale);
+    }
 
     public static string NomeFile(OffertaCliente o)
     {
@@ -31,17 +65,17 @@ public static class GeneratoreOffertaCliente
         return $"Offerta_laboratorio_{cli}_{o.GenerataIl:yyyyMMdd}.pdf";
     }
 
-    public static byte[] GeneraPdf(OffertaCliente o, string cartellaImmagini)
+    public static byte[] GeneraPdf(OffertaCliente o, string cartellaImmagini, LaboratoriEsterniPerCliente lab)
     {
         FontResolverLabAI.Registra();
-        var renderer = new PdfDocumentRenderer { Document = Costruisci(o, cartellaImmagini) };
+        var renderer = new PdfDocumentRenderer { Document = Costruisci(o, cartellaImmagini, lab) };
         renderer.RenderDocument();
         using var ms = new MemoryStream();
         renderer.PdfDocument.Save(ms, false);
         return ms.ToArray();
     }
 
-    private static Document Costruisci(OffertaCliente o, string cartellaImmagini)
+    private static Document Costruisci(OffertaCliente o, string cartellaImmagini, LaboratoriEsterniPerCliente lab)
     {
         var doc = new Document();
         doc.Info.Title = "Offerta analisi di laboratorio";
@@ -104,7 +138,7 @@ public static class GeneratoreOffertaCliente
             {
                 var row = t.AddRow();
                 row.Cells[0].AddParagraph(r.IdControllo.ToString(It));
-                row.Cells[1].AddParagraph(r.Incarico);
+                row.Cells[1].AddParagraph(Incarico(o, r, lab));
                 var costo = row.Cells[2].AddParagraph(r.Prezzo.ToString("N2", It) + " €");
                 costo.Format.Alignment = ParagraphAlignment.Right;
                 row.Cells[3].AddParagraph(r.DataIncarico?.ToString("dd/MM/yyyy", It) ?? "—");
@@ -122,15 +156,8 @@ public static class GeneratoreOffertaCliente
 
         // Dettaglio incarico
         Titolo(sec, TestiOffertaCliente.TitoloDettaglio);
-        var numeroLab = new Dictionary<int, int>();
-        var fraseLab = new List<string>();
-        foreach (var m in o.Dettagli.SelectMany(d => d.Metodi))
-        {
-            if (m.IdLabEsterno is not int id || numeroLab.ContainsKey(id)) continue;
-            numeroLab[id] = numeroLab.Count + 1;
-            fraseLab.Add(TestiOfferta.FraseSubappalto(m.LabEsternoFrase, m.LabEsterno));
-        }
-        foreach (var d in o.Dettagli)
+        var dett = Dettaglio(o, lab);   // 10/12/2026: stessi testi della pagina del portale
+        foreach (var d in dett.Controlli)
         {
             var h = sec.AddParagraph(d.Titolo);
             h.Format.Font.Bold = true;
@@ -142,21 +169,21 @@ public static class GeneratoreOffertaCliente
             foreach (var m in d.Metodi)
             {
                 var row = t.AddRow();
-                row.Cells[0].AddParagraph(m.DettagliMetodo ?? m.Descrizione ?? m.DenominazioneRiga ?? "—");
-                var met = row.Cells[1].AddParagraph(m.RifBiblio ?? "—");
+                row.Cells[0].AddParagraph(m.Denominazione);
+                var met = row.Cells[1].AddParagraph(m.Metodo);
                 met.Format.Font.Size = 8;
-                row.Cells[2].AddParagraph(m.IdLabEsterno is int id ? Simbolo(numeroLab.Count, numeroLab[id]) : (m.Accreditato ? "Sì" : "—"));
+                row.Cells[2].AddParagraph(m.Accr);
             }
         }
-        for (var i = 0; i < fraseLab.Count; i++)
+        foreach (var f in dett.Frasi)
         {
-            var p = sec.AddParagraph($"{Simbolo(numeroLab.Count, i + 1)} {fraseLab[i]}");
+            var p = sec.AddParagraph(f);
             p.Format.Font.Size = 7.5;
             p.Format.SpaceBefore = "0.1cm";
         }
-        if (numeroLab.Count > 0)
+        if (dett.NumeroLaboratori > 0)
         {
-            var avviso = sec.AddParagraph(TestiOfferta.NotaSubappalto(numeroLab.Count));
+            var avviso = sec.AddParagraph(TestiOfferta.NotaSubappalto(dett.NumeroLaboratori));
             avviso.Format.Font.Bold = true;
             avviso.Format.Shading.Color = new Color(0xFFFFF3D6);
             avviso.Format.SpaceBefore = "0.3cm";

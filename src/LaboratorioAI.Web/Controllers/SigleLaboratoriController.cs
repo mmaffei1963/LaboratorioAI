@@ -55,7 +55,11 @@ public class SigleLaboratoriController : Controller
                 salvata = s is not null,
                 sigla = s?.Sigla ?? CostruttoreNomeCertificatoEsterno.AcronimoDa(l.Nome),
                 paroleChiave = s?.ParoleChiave ?? ParolaProposta(l.Nome),
-                attivo = s?.Attivo ?? true
+                attivo = s?.Attivo ?? true,
+                // 10/12/2026: regola «usabile in subappalto = Attivo e Frase» (dati di ArcLab, sola lettura).
+                attivoArcLab = l.Attivo,
+                frase = l.Frase,
+                nonUsabile = l.MotivoNonUsabile
             };
         })
         .OrderBy(r => r.salvata).ThenBy(r => r.nome) // prima quelle ancora da salvare

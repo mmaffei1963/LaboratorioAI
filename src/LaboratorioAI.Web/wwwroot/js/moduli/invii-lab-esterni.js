@@ -17,7 +17,8 @@ async function avvia() {
     try {
         const r = await chiamaApi('/api/invii-lab-esterni/laboratori');
         labs = r.laboratori; copiaFissa = r.copiaFissa;
-        $('f-lab').innerHTML = labs.map(l => `<option value="${l.id}">${testo(l.nome)}</option>`).join('');
+        // 10/12/2026: laboratori non attivi o senza Frase in ArcLab: si vedono ma non si scelgono.
+        $('f-lab').innerHTML = labs.map(l => `<option value="${l.id}"${l.nonUsabile ? ' disabled' : ''}>${testo(l.nome)}${l.nonUsabile ? ' – ' + testo(l.nonUsabile) : ''}</option>`).join('');
         if (labs.some(l => l.id === r.predefinito)) $('f-lab').value = String(r.predefinito);
         const t = await chiamaApi('/api/invii-lab-esterni/testi');
         $('f-oggetto').value = t.oggetto; $('f-testo').value = t.testo;

@@ -42,6 +42,10 @@ builder.Services.AddScoped<IRepositoryPortale, RepositoryPortale>();
 builder.Services.AddScoped<IRepositoryOfferteClienti, RepositoryOfferteClienti>();
 builder.Services.AddScoped<IRepositoryControlli, RepositoryControlli>();
 builder.Services.AddScoped<ServizioOfferteClienti>();
+// Laboratori esterni nei documenti del cliente (10/12/2026): Frase di ArcLab nella nota § e niente nomi di laboratorio.
+builder.Services.AddScoped<LaboratorioAI.Core.Repository.IRepositoryLaboratoriEsterni, LaboratorioAI.Dati.ArcLab.Repository.RepositoryLaboratoriEsterni>();
+builder.Services.AddScoped<LaboratorioAI.Core.Repository.IRepositorySigleLaboratori, LaboratorioAI.Dati.LaboratorioAI.RepositorySigleLaboratori>();
+builder.Services.AddScoped<LaboratorioAI.Core.Servizi.IFonteLaboratoriPerCliente, LaboratorioAI.Dati.LaboratorioAI.FonteLaboratoriPerCliente>();
 // Password del portale (17/11/2026): password personale, recupero via email, ripristino dell'operatore.
 builder.Services.AddScoped<IRepositoryCredenzialiClienti, RepositoryCredenzialiClienti>();
 builder.Services.AddScoped<ServizioPasswordPortale>();

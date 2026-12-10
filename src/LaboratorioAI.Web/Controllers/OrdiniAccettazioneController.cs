@@ -134,7 +134,7 @@ public class OrdiniAccettazioneController : Controller
 
     // ── Generazione/anteprima del documento (Word o PDF), senza registrare l'emissione ──
     [HttpGet("api/ordini-accettazione/{idLotto:int}/documento")]
-    public async Task<IActionResult> Documento(int idLotto, [FromQuery] string? formato, CancellationToken ct)
+    public async Task<IActionResult> Documento(int idLotto, [FromQuery] string? formato, [FromServices] IFonteLaboratoriPerCliente laboratori, CancellationToken ct)
     {
         var ordine = await _repo.LeggiPerLottoAsync(idLotto, ct);
         if (ordine is null)
@@ -149,7 +149,7 @@ public class OrdiniAccettazioneController : Controller
         string estensione, mime;
         if (pdf)
         {
-            contenuto = _generatore.GeneraPdf(ordine, _ambiente.WebRootPath, insediamenti);
+            contenuto = _generatore.GeneraPdf(ordine, _ambiente.WebRootPath, insediamenti, await laboratori.CaricaAsync(ct));
             estensione = "pdf";
             mime = "application/pdf";
         }
@@ -158,7 +158,7 @@ public class OrdiniAccettazioneController : Controller
             var modello = Path.Combine(_ambiente.WebRootPath, ModelloCartaIntestata);
             if (!System.IO.File.Exists(modello))
                 return NotFound(new { messaggio = "Modello di carta intestata non trovato: " + ModelloCartaIntestata });
-            contenuto = _generatore.GeneraWord(ordine, modello, insediamenti);
+            contenuto = _generatore.GeneraWord(ordine, modello, insediamenti, await laboratori.CaricaAsync(ct));
             estensione = "docx";
             mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
         }
@@ -200,7 +200,7 @@ public class OrdiniAccettazioneController : Controller
 
     /// <summary>Genera e archivia la versione da firmare, la registra e restituisce l'indirizzo del PDF da stampare.</summary>
     [HttpPost("api/ordini-accettazione/{idLotto:int}/privato")]
-    public async Task<IActionResult> StampaPrivato(int idLotto, [FromBody] RichiestaPrivato req, CancellationToken ct)
+    public async Task<IActionResult> StampaPrivato(int idLotto, [FromBody] RichiestaPrivato req, [FromServices] IFonteLaboratoriPerCliente laboratori, CancellationToken ct)
     {
         var email = string.IsNullOrWhiteSpace(req.Email) ? null : req.Email.Trim();
         if (email is not null && !IndirizziEmail.Formato.IsMatch(email))
@@ -224,7 +224,7 @@ public class OrdiniAccettazioneController : Controller
             PerMarea = _utente.NomeCompleto
         };
 
-        var pdf = _generatore.GeneraPdf(ordine, _ambiente.WebRootPath, await InsediamentiAsync(ordine, ct));
+        var pdf = _generatore.GeneraPdf(ordine, _ambiente.WebRootPath, await InsediamentiAsync(ordine, ct), await laboratori.CaricaAsync(ct));
         var nomeFile = Path.GetFileNameWithoutExtension(_generatore.NomeFile(ordine, "pdf")) + "_privato.pdf";
         var percorso = await SalvaPdfAsync(ordine, nomeFile, pdf, ct);
 

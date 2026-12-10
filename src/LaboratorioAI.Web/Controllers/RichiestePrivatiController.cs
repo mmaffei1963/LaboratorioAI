@@ -258,7 +258,7 @@ public class RichiestePrivatiController : Controller
     // ═══════════════════════════════════════════════════════════════
 
     [HttpGet("api/richieste-privati/modulo")]
-    public async Task<IActionResult> Modulo([FromQuery] int? id, CancellationToken ct)
+    public async Task<IActionResult> Modulo([FromQuery] int? id, [FromServices] IFonteLaboratoriPerCliente laboratori, CancellationToken ct)
     {
         // 06/11/2026: Ordine di Accettazione per i privati (Mod. Com. 05B), stesso aspetto degli Ordini di Accettazione.
         var modello = Path.Combine(_ambiente.WebRootPath, OrdinePrivatoDocx.PercorsoModello);
@@ -286,7 +286,7 @@ public class RichiestePrivatiController : Controller
                     RegoleRichiestePrivati.TempiControllo(v.Controllo, metodi), metodi));
             }
         }
-        var contenuto = OrdinePrivatoDocx.GeneraWord(OrdinePrivatoDocx.DaRichiesta(r, FusoItalia(), _utente.NomeCompleto, allegato), modello);
+        var contenuto = OrdinePrivatoDocx.GeneraWord(OrdinePrivatoDocx.DaRichiesta(r, FusoItalia(), _utente.NomeCompleto, allegato), modello, await laboratori.CaricaAsync(ct));
         await _audit.RegistraAsync(AreaFunzionale.Preventivi, "richiestaprivato.modulo", EsitoOperazione.Successo,
             tipoEntita: "RichiestaAnalisiPrivato", idEntita: id?.ToString() ?? "bianco", ct: ct);
         return File(contenuto, "application/vnd.openxmlformats-officedocument.wordprocessingml.document",

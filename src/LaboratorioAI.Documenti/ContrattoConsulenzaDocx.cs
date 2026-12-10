@@ -1,3 +1,4 @@
+using LaboratorioAI.Core.Offerte;
 using System.Globalization;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
@@ -23,13 +24,14 @@ public static class ContrattoConsulenzaDocx
     public static string NomeFilePdf(PreventivoConsulenza p) => Path.ChangeExtension(NomeFile(p), ".pdf");
 
     /// <summary>PDF del contratto ricavato dal Word (stesso contenuto), su carta intestata MARE.A.</summary>
-    public static byte[] GeneraPdf(PreventivoConsulenza p, string percorsoModello, string? percorsoWwwRoot)
+    public static byte[] GeneraPdf(PreventivoConsulenza p, string percorsoModello, string? percorsoWwwRoot, LaboratoriEsterniPerCliente lab)
     {
         var rev = string.IsNullOrWhiteSpace(p.RevisioneCondizioni) ? "Mod. Com. 05-Cons" : p.RevisioneCondizioni!;
-        return ConvertitoreWordPdf.Converti(Genera(p, percorsoModello), percorsoWwwRoot, $"Contratto {p.NumeroCompleto} – {rev} – Pagina ");
+        return ConvertitoreWordPdf.Converti(Genera(p, percorsoModello, lab), percorsoWwwRoot, $"Contratto {p.NumeroCompleto} – {rev} – Pagina ");
     }
 
-    public static byte[] Genera(PreventivoConsulenza p, string percorsoModello)
+    /// <param name="lab">10/12/2026: unico punto per i testi dei laboratori esterni (nota §, niente nomi di laboratorio).</param>
+    public static byte[] Genera(PreventivoConsulenza p, string percorsoModello, LaboratoriEsterniPerCliente lab)
     {
         using var ms = new MemoryStream();
         using (var fs = File.OpenRead(percorsoModello)) fs.CopyTo(ms);
@@ -125,7 +127,7 @@ public static class ContrattoConsulenzaDocx
             }
 
             // Analisi di laboratorio (controlli ArcLab, come nell'offerta analisi): sezione a sé, dopo i blocchi
-            if (p.Analisi.Count > 0) AggiungiAnalisi(A, p);
+            if (p.Analisi.Count > 0) AggiungiAnalisi(A, p, lab);
 
             // Condizioni economiche (nuova pagina)
             A(NuovaPagina(ConSuccessivo(Titolo("CONDIZIONI ECONOMICHE"))));
@@ -216,7 +218,7 @@ public static class ContrattoConsulenzaDocx
     /// Sezione «Analisi di laboratorio»: per ogni controllo (o gruppo) la tabella di denominazione, metodo e accreditamento
     /// come nell'offerta analisi; prezzo per analisi solo per quelle a pagamento; simboli e frasi dei laboratori in subappalto.
     /// </summary>
-    private static void AggiungiAnalisi(Action<DocumentFormat.OpenXml.OpenXmlElement> A, PreventivoConsulenza p)
+    private static void AggiungiAnalisi(Action<DocumentFormat.OpenXml.OpenXmlElement> A, PreventivoConsulenza p, LaboratoriEsterniPerCliente lab)
     {
         A(ConSuccessivo(Titolo("ANALISI DI LABORATORIO")));
         A(Para("Le prove sono eseguite dal Laboratorio MARE.A (accreditato ACCREDIA n. 00729) e sono regolate dalle Condizioni Generali di " +
@@ -228,22 +230,22 @@ public static class ContrattoConsulenzaDocx
         {
             if (m.IdLabEsternoArcLab is not int idl || numeroLab.ContainsKey(idl)) continue;
             numeroLab[idl] = numeroLab.Count + 1;
-            fraseLab.Add(TestiOfferta.FraseSubappalto(m.LabEsternoFrase, m.LabEsterno));
+            fraseLab.Add(lab.Nota(idl, m.LabEsternoFrase));   // 10/12/2026: Frase di ArcLab + testo fisso, mai il nome
         }
-        string Simbolo(int n) => numeroLab.Count > 1 ? "§" + n : "§";
+        string Simbolo(int n) => RegolaLaboratorioSubappalto.Simbolo(numeroLab.Count, n);
 
         foreach (var a in analisi)
         {
             var rif = AnalisiConsulenza.Riferimento(a.IdControlloArcLab, a.IdControlliOrigine);
-            A(ConSuccessivo(Para(a.Descrizione + (rif.Length > 0 ? $" ({rif})" : ""), bold: true, size: 18, spazioPrima: 100, spazioDopo: 40)));
+            A(ConSuccessivo(Para((lab.Pulisci(a.Descrizione, a.Metodi.Any(x => x.IdLabEsternoArcLab is not null)) ?? "Analisi") + (rif.Length > 0 ? $" ({rif})" : ""), bold: true, size: 18, spazioPrima: 100, spazioDopo: 40)));
             if (a.Metodi.Count > 0)
             {
                 var t = Tabella(2600, 6288, 750);
                 t.Append(RigaTab(true, "F3F3F3", ("Denominazione", 2600, false, null), ("Metodo", 6288, false, null), ("Accr.", 750, false, null)));
                 foreach (var m in a.Metodi.OrderBy(x => x.Progressivo))
                     t.Append(RigaTab(false, null,
-                        (m.Denominazione ?? m.Descrizione ?? "—", 2600, false, null),
-                        (m.RiferimentoNormativo ?? "—", 6288, false, 16),
+                        (lab.Pulisci(m.Denominazione, m.IdLabEsternoArcLab is not null) ?? lab.Pulisci(m.Descrizione, m.IdLabEsternoArcLab is not null) ?? "—", 2600, false, null),
+                        (lab.Pulisci(m.RiferimentoNormativo, m.IdLabEsternoArcLab is not null) ?? "—", 6288, false, 16),
                         (m.IdLabEsternoArcLab is int idl ? Simbolo(numeroLab[idl]) : (m.Accreditato ? "Sì" : "—"), 750, false, null)));
                 A(t);
             }
@@ -256,7 +258,7 @@ public static class ContrattoConsulenzaDocx
                        (q is null ? "." : $" – previste {q} analisi all'anno, stima € {Fmt(Math.Round(a.Prezzo * a.QuantitaAnnua!.Value, 2))}.");
             A(Para(riga, bold: true, size: 17, align: JustificationValues.Right, spazioPrima: 40, spazioDopo: 40));
             A(Divisore());
-            if (!string.IsNullOrWhiteSpace(a.Note)) A(Para(a.Note!, size: 17, italic: true));
+            if (lab.Pulisci(a.Note) is { Length: > 0 } notaAnalisi) A(Para(notaAnalisi, size: 17, italic: true));
         }
         for (var i = 0; i < fraseLab.Count; i++)
             A(Para($"{Simbolo(i + 1)} {fraseLab[i]}", size: 17));

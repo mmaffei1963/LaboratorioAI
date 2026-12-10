@@ -46,9 +46,10 @@ public class InviiLaboratoriEsterniController : Controller
     // ── Laboratori (ArcLab) con i loro indirizzi (LaboratorioAI) ──
 
     [HttpGet("api/invii-lab-esterni/laboratori")]
-    public async Task<IActionResult> Laboratori(CancellationToken ct)
+    public async Task<IActionResult> Laboratori([FromServices] IFonteLaboratoriPerCliente fonteLab, CancellationToken ct)
     {
         var labs = await _repo.LaboratoriAsync(ct);
+        var regola = await fonteLab.CaricaAsync(ct);   // 10/12/2026: regola Attivo + Frase
         var contatti = await _ctx.ContattiLaboratoriEsterni.AsNoTracking().Where(c => c.Attivo).ToDictionaryAsync(c => c.IdLabEsternoArcLab, ct);
         return Ok(new
         {
@@ -57,7 +58,7 @@ public class InviiLaboratoriEsterniController : Controller
             laboratori = labs.Select(l =>
             {
                 contatti.TryGetValue(l.Id, out var c);
-                return new { l.Id, l.Nome, EmailDestinatari = c?.EmailDestinatari, EmailCopia = c?.EmailCopia, c?.Note };
+                return new { l.Id, l.Nome, EmailDestinatari = c?.EmailDestinatari, EmailCopia = c?.EmailCopia, c?.Note, NonUsabile = regola.MotivoNonUsabile(l.Id) };
             })
         });
     }
@@ -162,10 +163,13 @@ public class InviiLaboratoriEsterniController : Controller
     public record RichiestaInvio(int IdLab, DateTime Dal, DateTime Al, List<int>? Campioni, string? Oggetto, string? Testo);
 
     [HttpPost("api/invii-lab-esterni/invia")]
-    public async Task<IActionResult> Invia([FromBody] RichiestaInvio req, CancellationToken ct)
+    public async Task<IActionResult> Invia([FromBody] RichiestaInvio req, [FromServices] IFonteLaboratoriPerCliente fonteLab, CancellationToken ct)
     {
         if (req.Campioni is null || req.Campioni.Count == 0)
             return BadRequest(new { messaggio = "Nessun campione selezionato." });
+        // 10/12/2026: a un laboratorio non attivo o senza Frase in ArcLab non si invia.
+        if ((await fonteLab.CaricaAsync(ct)).MotivoNonUsabile(req.IdLab) is string motivo)
+            return BadRequest(new { messaggio = $"Invio non possibile: {motivo}. Sistema il laboratorio in ArcLab." });
         var contatto = await _ctx.ContattiLaboratoriEsterni.AsNoTracking().FirstOrDefaultAsync(c => c.IdLabEsternoArcLab == req.IdLab && c.Attivo, ct);
         var dest = Indirizzi(contatto?.EmailDestinatari);
         if (dest.Count == 0)

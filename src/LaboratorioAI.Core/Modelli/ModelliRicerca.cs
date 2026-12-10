@@ -120,7 +120,12 @@ public record VoceAnagrafica(int Id, string Nome);
 public record ClienteConCampioni(int IdCliente, string? RagioneSociale, string? PartitaIva, string? Email, int NumeroCampioni, DateTime? UltimoCampione);
 
 /// <summary>Laboratorio esterno con la frase da riportare in offerta per le prove in subappalto.</summary>
-public record VoceLaboratorioEsterno(int Id, string Nome, string? Frase);
+/// <remarks>10/12/2026: con <c>Attivo</c> (LabEsterno.Attivo) per la regola «usabile in subappalto = Attivo e Frase».</remarks>
+public record VoceLaboratorioEsterno(int Id, string Nome, string? Frase, bool Attivo)
+{
+    /// <summary>Perché non si può usare in subappalto (regola Attivo + Frase); <c>null</c> se si può.</summary>
+    public string? MotivoNonUsabile => LaboratorioAI.Core.Offerte.RegolaLaboratorioSubappalto.MotivoNonUsabile(Attivo, Frase);
+}
 
 /// <summary>Insediamento, con il riferimento al cliente per i filtri a cascata.</summary>
 public record VoceInsediamento(int Id, string Nome, int IdCliente);

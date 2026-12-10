@@ -18,12 +18,15 @@ public class OfferteController : ControllerBase
     private readonly ServizioOfferteClienti _servizio;
     private readonly IContestoSessione _sessione;
     private readonly IWebHostEnvironment _ambiente;
+    private readonly IFonteLaboratoriPerCliente _laboratori;
 
-    public OfferteController(ServizioOfferteClienti servizio, IContestoSessione sessione, IWebHostEnvironment ambiente)
+    public OfferteController(ServizioOfferteClienti servizio, IContestoSessione sessione, IWebHostEnvironment ambiente,
+        IFonteLaboratoriPerCliente laboratori)
     {
         _servizio = servizio;
         _sessione = sessione;
         _ambiente = ambiente;
+        _laboratori = laboratori;
     }
 
     /// <summary>Per le sessioni cliente sempre il cliente della sessione; l'operatore deve indicarne uno.</summary>
@@ -36,6 +39,9 @@ public class OfferteController : ControllerBase
             return BadRequest(new { messaggio = "Scegli un cliente per vedere la sua offerta." });
         var o = await _servizio.OffertaAsync(id, ct);
         if (o is null) return NotFound(new { messaggio = "Cliente non trovato." });
+        // 10/12/2026: testi dei laboratori esterni dall'unico punto (nota § con la Frase di ArcLab, niente nomi).
+        var lab = await _laboratori.CaricaAsync(ct);
+        var dett = GeneratoreOffertaCliente.Dettaglio(o, lab);
 
         return Ok(new
         {
@@ -48,51 +54,21 @@ public class OfferteController : ControllerBase
                 TestiOffertaCliente.Presentazione,
                 TestiOffertaCliente.TitoloAllegato,
                 TestiOffertaCliente.TitoloDettaglio,
-                NotaSubappalto = GeneratoreOffertaCliente.NotaSubappalto(o.Dettagli.SelectMany(d => d.Metodi).Where(m => m.IdLabEsterno is not null)
-                    .Select(m => m.IdLabEsterno).Distinct().Count()),
+                NotaSubappalto = GeneratoreOffertaCliente.NotaSubappalto(dett.NumeroLaboratori),
                 Condizioni = TestiOffertaCliente.Condizioni.Select(c => new { c.Titolo, c.Paragrafi })
             },
             Righe = o.Righe.Select(r => new
             {
                 r.IdControllo,
-                r.Incarico,
+                Incarico = GeneratoreOffertaCliente.Incarico(o, r, lab),
                 r.Prezzo,
                 DataIncarico = r.DataIncarico?.ToString("dd/MM/yyyy"),
                 UltimaModifica = r.UltimaModifica?.ToString("dd/MM/yyyy"),
                 r.EtichettaModifica,
                 r.Insediamenti
             }),
-            Dettagli = Dettagli(o)
+            Dettagli = new { dett.Controlli, dett.Frasi }
         });
-    }
-
-    /// <summary>Metodi per controllo, con simboli § dei laboratori esterni numerati su tutta l'offerta e le loro frasi.</summary>
-    private static object Dettagli(LaboratorioAI.Core.Modelli.OffertaCliente o)
-    {
-        var numero = new Dictionary<int, int>();
-        var frasi = new List<string>();
-        foreach (var m in o.Dettagli.SelectMany(d => d.Metodi))
-        {
-            if (m.IdLabEsterno is not int id || numero.ContainsKey(id)) continue;
-            numero[id] = numero.Count + 1;
-            frasi.Add(GeneratoreOffertaCliente.FraseSubappalto(m.LabEsternoFrase, m.LabEsterno));
-        }
-        string Simbolo(int n) => numero.Count > 1 ? "§" + n : "§";
-        return new
-        {
-            Controlli = o.Dettagli.Select(d => new
-            {
-                d.IdControllo,
-                d.Titolo,
-                Metodi = d.Metodi.Select(m => new
-                {
-                    Denominazione = m.DettagliMetodo ?? m.Descrizione ?? m.DenominazioneRiga ?? "—",
-                    Metodo = m.RifBiblio ?? "—",
-                    Accr = m.IdLabEsterno is int id ? Simbolo(numero[id]) : (m.Accreditato ? "Sì" : "—")
-                })
-            }),
-            Frasi = frasi.Select((f, i) => $"{Simbolo(i + 1)} {f}")
-        };
     }
 
     [HttpGet("pdf")]
@@ -102,7 +78,7 @@ public class OfferteController : ControllerBase
             return BadRequest(new { messaggio = "Scegli un cliente per scaricare la sua offerta." });
         var o = await _servizio.OffertaAsync(id, ct);
         if (o is null) return NotFound(new { messaggio = "Cliente non trovato." });
-        var pdf = GeneratoreOffertaCliente.GeneraPdf(o, Path.Combine(_ambiente.WebRootPath, "images", "preventivo"));
+        var pdf = GeneratoreOffertaCliente.GeneraPdf(o, Path.Combine(_ambiente.WebRootPath, "images", "preventivo"), await _laboratori.CaricaAsync(ct));
         return File(pdf, "application/pdf", GeneratoreOffertaCliente.NomeFile(o));
     }
 }

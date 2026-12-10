@@ -29,7 +29,8 @@ public class RepositoryLaboratoriEsterni : IRepositoryLaboratoriEsterni
     public async Task<IReadOnlyList<VoceLaboratorioEsterno>> LaboratoriConFraseAsync(CancellationToken ct = default)
     {
         const string sql = """
-            SELECT le.IdLabEsterno AS Id, le.LabEsterno AS Nome, le.Frase
+            SELECT le.IdLabEsterno AS Id, le.LabEsterno AS Nome, CONVERT(nvarchar(1000), le.Frase) AS Frase,
+                   CAST(ISNULL(le.Attivo, 0) AS bit) AS Attivo   -- 10/12/2026: regola Attivo + Frase
             FROM LabEsterno le
             WHERE le.LabEsterno IS NOT NULL
             ORDER BY le.LabEsterno

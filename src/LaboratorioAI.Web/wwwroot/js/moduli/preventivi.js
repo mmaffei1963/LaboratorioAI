@@ -24,7 +24,7 @@ let listaProposte = [];         // 09/12/2026: proposte di controllo (api/preven
 let statoProposte = {};         // 09/12/2026: idProposta → stato (approvata, ultima modifica, controllo ArcLab abbinato)
 let mapClienti = new Map();     // nome → {id, nome}
 let accessori = [];             // [{idVoceAccessorio, descrizione, prezzo, unitaMisura}]
-let labEsterni = [];            // [{id, nome, frase}]
+let labEsterni = [];            // [{id, nome, frase, attivo, nonUsabile}] (10/12/2026: regola Attivo + Frase)
 let metodiPagamento = [];       // [{idMetodoPagamento, descrizione}] — condizioni di pagamento predefinite
 let libMetodi = [];             // metodi del controllo libero in composizione
 let libLabSelezionato = null;   // {id, nome, frase} scelto nel campo "Laboratorio esterno" del metodo in composizione
@@ -272,6 +272,12 @@ function creaComboRicerca({ input, box, elenco, testoFn, filtroFn, ordinaFn, ris
     return { scegli, nascondi };
 }
 
+// 10/12/2026: laboratori della riga che non si possono usare in subappalto (regola Attivo + Frase).
+function labBloccatiRiga(riga) {
+    return [...new Set((riga.metodi || []).filter(m => m.idLabEsternoArcLab && motivoLabEsterno(m.idLabEsternoArcLab))
+        .map(m => `${m.labEsterno || 'laboratorio esterno'}: ${motivoLabEsterno(m.idLabEsternoArcLab)}`))];
+}
+
 async function aggiungiControllo(c) {
     if (!c) return;
     try {
@@ -283,6 +289,8 @@ async function aggiungiControllo(c) {
             idInsediamentoArcLab: unico ? unico.id : null
         });
         if (unico) riga.insediamento = unico.nome;
+        const bloccati = labBloccatiRiga(riga);
+        if (bloccati.length) { alert(`Controllo non aggiunto: ${bloccati.join('; ')}. Cambia laboratorio in ArcLab o scegli un altro controllo.`); return; }
         stato.righe.push(riga);
         renderRighe();
     } catch (e) { alert(e.message); }
@@ -294,6 +302,8 @@ async function aggiungiProposta(p) {
     if (p.idControlloArcLab && !confirm(`La proposta ${p.codice} è già diventata il controllo ArcLab ID ${p.idControlloArcLab}: conviene aggiungere quello.\n\nAggiungere comunque la proposta?`)) return;
     try {
         const riga = await postJson('/api/preventivi/riga-proposta', { idPropostaControllo: p.idPropostaControllo, scontoPercentuale: 0 });
+        const bloccati = labBloccatiRiga(riga);
+        if (bloccati.length) { alert(`Proposta non aggiunta: ${bloccati.join('; ')}. Cambia laboratorio nella proposta o sistemalo in ArcLab.`); return; }
         stato.righe.push(riga);
         renderRighe();
         if (!p.approvata)
@@ -750,7 +760,18 @@ function verificaMetodo() {
 // server per i controlli di catalogo — vedi ServizioPreventivi.ComponiRigaControlloAsync), così il
 // commerciale può ancora correggere/adattare (es. denominazione riga, unità) prima di aggiungerlo:
 // non lo aggiunge subito alla tabella, si preme comunque "+ Aggiungi metodo" per confermarlo.
+// 10/12/2026: perché un laboratorio esterno non si può usare (regola Attivo + Frase in ArcLab); null se si può.
+function motivoLabEsterno(idLab) {
+    if (!idLab || !labEsterni.length) return null;
+    const l = labEsterni.find(x => x.id === +idLab);
+    return l ? l.nonUsabile : 'Laboratorio esterno non trovato in ArcLab';
+}
+
 function selezionaMetodoCatalogo(m) {
+    if (m.idLabEsterno && motivoLabEsterno(m.idLabEsterno)) {
+        alert(`Metodo non utilizzabile (${m.labEsterno || 'laboratorio esterno'}): ${motivoLabEsterno(m.idLabEsterno)}.`);
+        return;
+    }
     metodoCatalogoSelezionato = m;
     $('lib-m-descr').value = m.descrizione || m.dettagliMetodo || '';
     $('lib-m-denom').value = m.denominazioneRiga || '';
@@ -772,6 +793,7 @@ function aggiungiMetodoLibero() {
     const descr = $('lib-m-descr').value.trim();
     if (!descr) { alert('Indica almeno il parametro/metodo.'); return; }
     const lab = libLabSelezionato;
+    if (lab && motivoLabEsterno(lab.id)) { alert(`${lab.nome}: ${motivoLabEsterno(lab.id)}.`); return; }   // 10/12/2026
     // Se il metodo era stato precompilato da un risultato di catalogo, resta collegato all'ID ArcLab
     // (e all'accreditamento) anche se il commerciale ha corretto descrizione/riferimento/unità: solo
     // la scelta di un altro laboratorio esterno, o il suo azzeramento, invalidano quel legame.
@@ -860,6 +882,7 @@ function confermaLibero() {
 function nuovo() {
     stato = nuovoStato();
     statoProposte = {};   // 09/12/2026
+    caricaAvvisiLaboratori();   // 10/12/2026: nessun avviso su un preventivo nuovo
     $('form-titolo').textContent = 'Nuovo preventivo';
     $('form-stato').textContent = '';
     $('p-id').value = ''; $('p-id-cliente').value = '';
@@ -877,6 +900,16 @@ function nuovo() {
     aggiornaBottoniStato();
     $('pannello-form').classList.remove('nascosto');
     $('pannello-form').scrollIntoView({ behavior: 'smooth' });
+}
+
+// 10/12/2026: avvisi sui laboratori esterni del preventivo salvato (nomi nei testi, laboratori non usabili).
+async function caricaAvvisiLaboratori() {
+    const box = $('avviso-laboratori');
+    if (!box) return;
+    let avvisi = [];
+    if (stato.id) { try { avvisi = await api(`/api/preventivi/${stato.id}/avvisi-laboratori`); } catch (e) { console.error('avvisi laboratori', e); } }
+    box.innerHTML = avvisi.map(a => `<div>⚠ ${esc(a)}</div>`).join('');
+    box.classList.toggle('nascosto', avvisi.length === 0);
 }
 
 async function apri(id) {
@@ -910,6 +943,7 @@ async function apri(id) {
     $('p-pagamento-cerca').value = '';
     $('p-pagamento').value = p.condizioniPagamento ?? '';
     avvisoPagamento();
+    caricaAvvisiLaboratori();   // 10/12/2026
     $('p-revisione').value = p.revisioneCondizioni ?? revisioneDefault;
     $('p-note').value = p.note ?? '';
     $('p-promo').checked = !!p.riepilogoPromozionale;
@@ -1030,6 +1064,7 @@ async function salva(statoRichiesto) {
         $('form-titolo').textContent = 'Preventivo ' + (r.numero ? `${r.anno}/${String(r.numero).padStart(3, '0')}` : 'bozza');
         aggiornaBottoniStato();
         aggiornaMinimi();
+        caricaAvvisiLaboratori();   // 10/12/2026
         await caricaRegistro();
     } catch (e) { alert(e.message); }
 }
@@ -1093,9 +1128,13 @@ function avvia() {
     });
     creaComboRicerca({
         input: $('lib-m-lab-input'), box: $('lib-m-lab-suggerimenti'),
-        elenco: () => labEsterni, testoFn: l => l.nome,
+        elenco: () => labEsterni, testoFn: l => l.nome + (l.nonUsabile ? ' – ' + l.nonUsabile : ''),
         svuotaDopoScelta: false,
-        onScegli: l => { libLabSelezionato = l; }
+        // 10/12/2026: un laboratorio non attivo o senza Frase in ArcLab non si può scegliere.
+        onScegli: l => {
+            if (l.nonUsabile) { alert(`${l.nome}: ${l.nonUsabile}.`); libLabSelezionato = null; $('lib-m-lab-input').value = ''; return; }
+            libLabSelezionato = l;
+        }
     });
     creaComboRicerca({
         input: $('p-pagamento-cerca'), box: $('p-pagamento-suggerimenti'),

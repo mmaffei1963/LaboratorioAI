@@ -1,3 +1,4 @@
+using LaboratorioAI.Core.Servizi;
 using LaboratorioAI.Core.Entita;
 using LaboratorioAI.Core.Modelli;
 using LaboratorioAI.Core.Repository;
@@ -29,11 +30,12 @@ public class ServizioOrdiniPortale
     private readonly IRepositoryAnagrafiche _anagrafiche;
     private readonly ContestoLaboratorioAI _ctx;
     private readonly IWebHostEnvironment _ambiente;
+    private readonly IFonteLaboratoriPerCliente _laboratori;
 
     public ServizioOrdiniPortale(IRepositoryOrdineAccettazione repo, IGeneratoreOrdineAccettazione generatore,
-        IRepositoryAnagrafiche anagrafiche, ContestoLaboratorioAI ctx, IWebHostEnvironment ambiente)
+        IRepositoryAnagrafiche anagrafiche, ContestoLaboratorioAI ctx, IWebHostEnvironment ambiente, IFonteLaboratoriPerCliente laboratori)
     {
-        _repo = repo; _generatore = generatore; _anagrafiche = anagrafiche; _ctx = ctx; _ambiente = ambiente;
+        _repo = repo; _generatore = generatore; _anagrafiche = anagrafiche; _ctx = ctx; _ambiente = ambiente; _laboratori = laboratori;
     }
 
     /// <summary>Lotti ricevuti dal cliente nel periodo (al massimo 2000, i più recenti), filtrabili per insediamento e codice lotto.</summary>
@@ -64,7 +66,7 @@ public class ServizioOrdiniPortale
             ? await _anagrafiche.InsediamentiConEmailAsync(idc, ct)
             : Array.Empty<InsediamentoContatto>();
 
-        var pdf = _generatore.GeneraPdf(ordine, _ambiente.WebRootPath, insediamenti);
+        var pdf = _generatore.GeneraPdf(ordine, _ambiente.WebRootPath, insediamenti, await _laboratori.CaricaAsync(ct));
         return (new Documento(pdf, _generatore.NomeFile(ordine, "pdf")), null);
     }
 
