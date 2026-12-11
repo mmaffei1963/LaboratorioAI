@@ -188,12 +188,15 @@ public class GeneratoreOffertaPreventivo : IGeneratoreOffertaPreventivo
 
         foreach (var r in controlli)
         {
-            var idPart = TestiOfferta.RiferimentoRiga(r);
-            var h = sec.AddParagraph("ANALISI DI LABORATORIO — " + (lab.Pulisci(r.Descrizione, r.Metodi.Any(x => x.IdLabEsternoArcLab is not null)) ?? "").ToUpperInvariant() + idPart);
+            // 11/12/2026 (Mirko): titolo com'è, niente maiuscolo; il codice su una riga piccola grigia sotto.
+            var codice = TestiOfferta.CodiceRiga(r);
+            var h = sec.AddParagraph(TestiOfferta.IntestazioneRiga(r, lab));
             h.Format.Font.Bold = true;
             h.Format.SpaceBefore = "0.4cm";
-            h.Format.SpaceAfter = "0.1cm";
+            h.Format.SpaceAfter = codice.Length > 0 ? "0" : "0.1cm";
+            h.Format.KeepWithNext = true;
             h.Format.Shading.Color = new Color(0xFFEEEEEE);
+            if (codice.Length > 0) CodiceControlloPdf.Aggiungi(sec, codice);
             if (p.MostraInsediamenti && !string.IsNullOrWhiteSpace(r.Insediamento))   // 05/11/2026; solo se spuntato (06/11/2026)
             {
                 var ins = sec.AddParagraph("Insediamento: " + r.Insediamento);

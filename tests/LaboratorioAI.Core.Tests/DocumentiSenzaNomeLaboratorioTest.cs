@@ -22,9 +22,9 @@ public class DocumentiSenzaNomeLaboratorioTest
     private const int IdChelab = 1107789459;
 
     private static readonly string Radice = TrovaRadice();
-    private static string WwwRoot => Path.Combine(Radice, "src", "LaboratorioAI.Web", "wwwroot");
-    private static string Modello => Path.Combine(WwwRoot, "docx", "Carta_intestata_Marea.docx");
-    private static string Loghi => Path.Combine(WwwRoot, "images", "preventivo");
+    internal static string WwwRoot => Path.Combine(Radice, "src", "LaboratorioAI.Web", "wwwroot");
+    internal static string Modello => Path.Combine(WwwRoot, "docx", "Carta_intestata_Marea.docx");
+    internal static string Loghi => Path.Combine(WwwRoot, "images", "preventivo");
 
     private static string TrovaRadice()
     {
@@ -61,7 +61,7 @@ public class DocumentiSenzaNomeLaboratorioTest
         }
     }
 
-    private static string TestoWord(byte[] docx)
+    internal static string TestoWord(byte[] docx)
     {
         using var ms = new MemoryStream(docx);
         using var doc = WordprocessingDocument.Open(ms, false);
@@ -72,7 +72,7 @@ public class DocumentiSenzaNomeLaboratorioTest
             .SelectMany(x => x!.Descendants<W.Paragraph>()).Select(p => p.InnerText));
     }
 
-    private static string TestoPdf(byte[] pdf)
+    internal static string TestoPdf(byte[] pdf)
     {
         using var doc = PdfDocument.Open(pdf);
         return string.Join("\n", doc.GetPages().Select(p => string.Join(" ", p.GetWords().Select(w => w.Text))));
@@ -80,7 +80,7 @@ public class DocumentiSenzaNomeLaboratorioTest
 
     // ── dati di prova: come in ArcLab, con i nomi nei titoli e nei metodi ────────────────────────────────
 
-    private static Preventivo Preventivo() => new()
+    internal static Preventivo Preventivo() => new()
     {
         IdPreventivo = 1, Numero = 7, Anno = 2026, ClienteRagioneSociale = "Hotel Prova srl", ClienteCitta = "Cattolica",
         Oggetto = "Analisi acque di piscina", DataOfferta = new DateTime(2026, 12, 10), Note = "Prelievo mensile, Diossine c/o EPTA",
@@ -111,7 +111,7 @@ public class DocumentiSenzaNomeLaboratorioTest
         }
     };
 
-    private static OrdineAccettazione Ordine() => new()
+    internal static OrdineAccettazione Ordine() => new()
     {
         IdLotto = 1, CodLotto = "L26-0001", IdCommessa = 1, ClienteRagioneSociale = "Hotel Prova srl", ClienteCodContabilita = "C001",
         Insediamento = "Piscina", DataRicezione = new DateTime(2026, 12, 10), IdControllo = 100, Controllo = "Acque di piscina (nostro + EPTA) accreditato",
@@ -131,7 +131,7 @@ public class DocumentiSenzaNomeLaboratorioTest
         }
     };
 
-    private static PreventivoConsulenza Contratto() => new()
+    internal static PreventivoConsulenza Contratto() => new()
     {
         IdPreventivoConsulenza = 1, Anno = 2026, Numero = 3, RagioneSociale = "Hotel Prova srl", Citta = "Cattolica",
         Analisi =
@@ -150,12 +150,12 @@ public class DocumentiSenzaNomeLaboratorioTest
         }
     };
 
-    private static OffertaCliente OffertaPortale() => new(
+    internal static OffertaCliente OffertaPortale(string? titolo = null) => new(
         new ClienteOffertaArcLab { IdCliente = 1, RagioneSociale = "Hotel Prova srl", Citta = "Cattolica" },
-        new[] { new RigaOffertaCliente(100, "Acque di piscina (nostro + EPTA) accreditata", 80, null, null, null, new[] { "Piscina" }, new[] { 1 }) },
+        new[] { new RigaOffertaCliente(100, titolo ?? "Acque di piscina (nostro + EPTA) accreditata", 80, null, null, null, new[] { "Piscina" }, new[] { 1 }) },
         new[]
         {
-            new DettaglioControlloOfferta(100, "Acque di piscina (nostro + EPTA) accreditata", new[]
+            new DettaglioControlloOfferta(100, titolo ?? "Acque di piscina (nostro + EPTA) accreditata", new[]
             {
                 new VoceMetodo { Id = 1, Descrizione = "pH", DenominazioneRiga = "pH", RifMetodo = "APAT CNR IRSA 2060", Accreditato = true },
                 new VoceMetodo { Id = 2, Descrizione = "Cloro attivo EPTA", DenominazioneRiga = "Cloro attivo libero EPTA NORD accr.", RifMetodo = "UNI EN ISO 7393-2 EPTA accreditata",

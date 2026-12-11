@@ -53,6 +53,22 @@ public class LaboratoriEsterniController : Controller
     public async Task<IActionResult> Elenco(CancellationToken ct) =>
         Json(await _laboratori.LaboratoriAsync(ct));
 
+    /// <summary>
+    /// 11/12/2026 (Mirko): menu «Aggiungi laboratorio» dei monitorati ACCREDIA: tutti i laboratori di LabEsterno, anche
+    /// non attivi o senza prove (es. Oil Control Transformers), con l'indicazione accanto al nome. Sola lettura su ArcLab.
+    /// </summary>
+    [HttpGet("api/laboratori-esterni/accreditamenti/laboratori-arclab")]
+    public async Task<IActionResult> LaboratoriPerMonitoraggio(CancellationToken ct) =>
+        Json((await _laboratori.LaboratoriPerMonitoraggioAsync(ct)).Select(l => new
+        {
+            IdLabEsterno = l.Id,
+            Nome = l.Nome.Trim() + string.Join("", new[]
+            {
+                l.Attivo ? null : " — non attivo",
+                l.NumeroProve > 0 ? null : " — nessuna prova in ArcLab"
+            })
+        }));
+
     [HttpPost("api/laboratori-esterni/interroga")]
     public async Task<IActionResult> Interroga(
         [FromBody] CriteriLaboratoriEsterni criteri, CancellationToken ct)

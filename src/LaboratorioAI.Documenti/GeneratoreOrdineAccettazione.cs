@@ -342,9 +342,10 @@ public class GeneratoreOrdineAccettazione : IGeneratoreOrdineAccettazione
             if (c.AutocontrolloTesto is not null) Dato(d, "Autocontrollo", c.AutocontrolloTesto);
             if (c.ComunicazioneAnticipataTesto is not null) Dato(d, "Comunicazione anticipata dei fuori limite", c.ComunicazioneAnticipataTesto);
             if (o.GiudizioConformitaTesto is not null) Dato(d, "Giudizio di conformità e pareri", o.GiudizioConformitaTesto);
-            var ctrl = lab.Pulisci(c.Controllo, c.Analisi.Any(x => !string.IsNullOrWhiteSpace(x.LaboratorioEsterno))) is not { } nomeCtrl ? null
-                : nomeCtrl + (c.IdControllo is int idc ? $" (ID controllo {idc})" : "");
+            // 11/12/2026 (Mirko): titolo confermato del controllo quando c'è; il codice su una riga «Cod.» a parte.
+            var ctrl = lab.TitoloControllo(c.IdControllo, c.Controllo, c.Analisi.Any(x => !string.IsNullOrWhiteSpace(x.LaboratorioEsterno)));
             if (ctrl is not null) Dato(d, "Controllo", ctrl);   // campi vuoti non stampati (15/10/2026)
+            if (c.IdControllo is int idc) Dato(d, "Cod.", idc.ToString(It));
 
             // Analisi
             var a = sec.AddParagraph("Analisi");

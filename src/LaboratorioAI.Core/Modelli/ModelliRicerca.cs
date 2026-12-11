@@ -116,12 +116,16 @@ public record EsitoRicerca<T>
 /// <summary>Voce di un elenco anagrafico usato per i filtri a tendina.</summary>
 public record VoceAnagrafica(int Id, string Nome);
 
+/// <summary>11/12/2026: laboratorio di LabEsterno per il menu «Aggiungi laboratorio» dei monitorati ACCREDIA.</summary>
+public record LaboratorioPerMonitoraggio(int Id, string Nome, bool Attivo, int NumeroProve);
+
 /// <summary>Cliente ArcLab con campioni recenti (invio massivo delle approvazioni, 10/10/2026).</summary>
 public record ClienteConCampioni(int IdCliente, string? RagioneSociale, string? PartitaIva, string? Email, int NumeroCampioni, DateTime? UltimoCampione);
 
 /// <summary>Laboratorio esterno con la frase da riportare in offerta per le prove in subappalto.</summary>
 /// <remarks>10/12/2026: con <c>Attivo</c> (LabEsterno.Attivo) per la regola «usabile in subappalto = Attivo e Frase».</remarks>
-public record VoceLaboratorioEsterno(int Id, string Nome, string? Frase, bool Attivo)
+/// <remarks>10/12/2026: con <c>NumeroAccredia</c> (LabEsterno.NumeroAccredia), da togliere dai documenti per il cliente.</remarks>
+public record VoceLaboratorioEsterno(int Id, string Nome, string? Frase, bool Attivo, string? NumeroAccredia = null)
 {
     /// <summary>Perché non si può usare in subappalto (regola Attivo + Frase); <c>null</c> se si può.</summary>
     public string? MotivoNonUsabile => LaboratorioAI.Core.Offerte.RegolaLaboratorioSubappalto.MotivoNonUsabile(Attivo, Frase);

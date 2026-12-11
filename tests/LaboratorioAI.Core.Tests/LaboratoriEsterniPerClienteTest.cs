@@ -14,9 +14,9 @@ public class LaboratoriEsterniPerClienteTest
     internal const string FraseChelab = "prova in subappalto, presso laboratorio n° 7 elenco regionale laboratori Veneto";
 
     /// <summary>Laboratori con i nomi veri di ArcLab (letti il 10/12/2026), per provare i casi reali.</summary>
-    internal static LaboratoriEsterniPerCliente Laboratori() => new(new[]
+    internal static LaboratoriEsterniPerCliente Laboratori(IEnumerable<LaboratorioAI.Core.TitoliCliente.TitoloConfermatoCliente>? titoli = null) => new(new[]
     {
-        new VoceLaboratorioEsterno(1403269539, "EPTA NORD Srl n 0282", FraseEpta, true),
+        new VoceLaboratorioEsterno(1403269539, "EPTA NORD Srl n 0282", FraseEpta, true, "00253"),
         new VoceLaboratorioEsterno(1107789459, "Chelab s.r.l. 0051", FraseChelab, true),
         new VoceLaboratorioEsterno(-1792263698, "WHITE LAB - L.A.V. srl n. 0447", "prova in subappalto, presso laboratorio n° 008/RN/005 elenco regionale laboratori Emilia-Romagna", true),
         new VoceLaboratorioEsterno(1028307649, "Gruppo C.S.A. Spa n 0181", "prova in subappalto, presso laboratorio n° 008/RN/002 elenco regionale laboratori Emilia-Romagna", true),
@@ -24,7 +24,7 @@ public class LaboratoriEsterniPerClienteTest
         new VoceLaboratorioEsterno(1679914391, "Protex Italia Srl n 1619", null, true),
         new VoceLaboratorioEsterno(1059997650, "Laboratorio Rocchi di Rocchi Eugenio srl", null, false),
         new VoceLaboratorioEsterno(1479734752, "Synlab Toscana Srl n 0548", "prova in subappalto, presso laboratorio n° 036 elenco regionale laboratori Toscana", false),
-    }, new[] { "sicural" });
+    }, new[] { "sicural" }, titoli);
 
     // ── regola Attivo + Frase ──────────────────────────────────────────────────────────────────────────
 
@@ -181,6 +181,17 @@ public class LaboratoriEsterniPerClienteTest
     [InlineData("Istamina (Accred.)", "Istamina")]
     [InlineData("Cloro attivo - non accreditata", "Cloro attivo")]               // «non» non resta appeso
     [InlineData("UNI EN ISO 7027-1:2016 accr.", "UNI EN ISO 7027-1:2016")]
+    // 10/12/2026: numero di accreditamento del laboratorio e frasi che lo indicano (casi reali 2715, 2803, 2810, 3136)
+    [InlineData("Alimenti Chimico Olio profilo 1 - prove eseguite in subappalto presso laboratorio n°0282 (numero accreditamento)", "Alimenti Chimico Olio profilo 1 - prove eseguite in subappalto")]
+    [InlineData("Alimenti Chimico Olio profilo 2 - prove eseguite in subappalto presso laboratorio n°0282 (numero accreditamento)", "Alimenti Chimico Olio profilo 2 - prove eseguite in subappalto")]
+    [InlineData("Alimenti Chimico Olio profilo 3 - prove eseguite in subappalto presso laboratorio n°0282 (numero accreditamento)", "Alimenti Chimico Olio profilo 3 - prove eseguite in subappalto")]
+    [InlineData("Alimenti Chimico Olio profilo 4 - prove eseguite in subappalto presso laboratorio n°0282 (numero accreditamento)", "Alimenti Chimico Olio profilo 4 - prove eseguite in subappalto")]
+    [InlineData("Istamina n. 282", "Istamina")]                                   // senza zeri iniziali
+    [InlineData("Istamina 0282", "Istamina")]                                     // con gli zeri basta il numero
+    [InlineData("Metalli (N° 00253)", "Metalli")]                                  // colonna NumeroAccredia
+    [InlineData("Diossine n. accreditamento 0282", "Diossine")]
+    [InlineData("Pesticidi - numero di accreditamento", "Pesticidi")]
+    [InlineData("Acidi grassi presso il laboratorio esterno n° 008/RN/005", "Acidi grassi")]
     public void Subappalto_toglie_anche_accreditamento(string testo, string atteso)
     {
         var pulito = Laboratori().Pulisci(testo, subappalto: true);
@@ -188,6 +199,28 @@ public class LaboratoriEsterniPerClienteTest
         Assert.DoesNotContain("  ", pulito);
         foreach (var resto in new[] { "()", "( )", "( +", "+ )", "(+", "+)" })
             Assert.DoesNotContain(resto, pulito);
+    }
+
+    [Fact]
+    public void Numeri_vecchi_dalla_lista_fissa_anche_senza_numero_nel_nome()
+    {
+        // 11/12/2026: in ArcLab i nomi non hanno più il numero; il vecchio «0282» di EPTA viene dalla lista fissa.
+        var lab = new LaboratoriEsterniPerCliente(new[]
+        {
+            new VoceLaboratorioEsterno(1403269539, "EPTA NORD Srl ", FraseEpta, true, "00253"),
+            new VoceLaboratorioEsterno(-914812082, "ARPAM ", "prova in subappalto, presso laboratorio n° 271 C elenco regionale laboratori Marche", true, "00245"),
+            new VoceLaboratorioEsterno(1679914394, "Oil Control Transformers srl", "prova in subappalto, presso laboratorio REA RM-818225", true, "02210"),
+        });
+        Assert.Contains("282", lab.Numeri);
+        Assert.Contains("253", lab.Numeri);
+        Assert.Contains("271", lab.Numeri);
+        Assert.Contains("2210", lab.Numeri);
+        Assert.Equal("Olio profilo 1 - prove eseguite in subappalto",
+            lab.Pulisci("Olio profilo 1 - prove eseguite in subappalto presso laboratorio n°0282 (numero accreditamento)", subappalto: true));
+        Assert.Equal("Metalli", lab.Pulisci("Metalli n. 253", subappalto: true));
+        Assert.Equal("Oli dielettrici", lab.Pulisci("Oli dielettrici N° 02210", subappalto: true));
+        // La nota § non si tocca: la Frase va al cliente così com'è.
+        Assert.Contains("n° 271 C", lab.Nota(-914812082, null));
     }
 
     [Fact]
@@ -199,6 +232,11 @@ public class LaboratoriEsterniPerClienteTest
         Assert.Equal("pH accreditato", lab.Pulisci("pH accreditato", subappalto: false));
         // Parole che iniziano allo stesso modo ma non sono l'indicazione: restano.
         Assert.Equal("Accreditamento ACCREDIA del metodo", lab.Pulisci("Accreditamento ACCREDIA del metodo", subappalto: true));
+        // 10/12/2026: un numero uguale ma senza «n» e senza zeri resta (es. «282 g»); riga nostra: il numero resta.
+        Assert.Equal("Confezione da 282 g", lab.Pulisci("Confezione da 282 g", subappalto: true));
+        Assert.Equal("Istamina n. 282", lab.Pulisci("Istamina n. 282", subappalto: false));
+        Assert.Contains("282", string.Join(",", lab.Numeri));
+        Assert.Contains("253", string.Join(",", lab.Numeri));
         Assert.Null(lab.Pulisci("(accreditata)", subappalto: true));
         Assert.True(LaboratoriEsterniPerCliente.ContieneAccreditamento("Torbidità ACCR."));
         Assert.False(LaboratoriEsterniPerCliente.ContieneAccreditamento("Accreditamento"));

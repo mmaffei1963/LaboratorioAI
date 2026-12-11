@@ -534,7 +534,8 @@ namespace LaboratorioAI.Dati.Migrations
                         .IsUnique();
 
                     b.HasIndex("NumeroAccreditamento", "Sede")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[Attivo] = 1");
 
                     b.ToTable("Accreditamenti", "labesterni");
                 });

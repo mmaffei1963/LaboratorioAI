@@ -15,6 +15,7 @@ public sealed record DatiLaboratorioMonitorato(
 /// LabAI (<c>labesterni.Accreditamenti</c>); il laboratorio si sceglie fra quelli di ArcLab (sola lettura).
 /// Regole:
 /// - numero = 5 cifre (numerazione ACCREDIA 2025, «253» diventa «00253»); sede = una lettera (A, B, …);
+/// - numero/sede unici fra i laboratori attivi (11/12/2026: le voci disattivate non contano);
 /// - nessuna cancellazione: «disattivo» = non più controllato, lo storico delle revisioni resta;
 /// - se cambiano numero o sede, è un altro elenco prove: la revisione confermata si azzera e va riconfermata
 ///   (le revisioni già trovate restano nello storico).
@@ -61,9 +62,11 @@ public sealed class ServizioLaboratoriMonitorati
         var idCorrente = lab?.IdAccreditamento ?? 0;
         if (await set.AnyAsync(a => a.IdLabEsternoArcLab == idArcLab && a.IdAccreditamento != idCorrente, ct))
             return (null, "Questo laboratorio di ArcLab è già nell'elenco (eventualmente disattivato): modificalo invece di aggiungerlo.");
-        if (await set.AnyAsync(a => a.NumeroAccreditamento == numero && a.Sede == sede
+        // 11/12/2026 (Mirko): le voci disattivate non contano (un laboratorio attivo può prendere il numero di una voce
+        // disattivata); un laboratorio disattivato si può salvare anche con un numero usato da un altro.
+        if (d.Attivo && await set.AnyAsync(a => a.Attivo && a.NumeroAccreditamento == numero && a.Sede == sede
                                     && a.IdAccreditamento != idCorrente, ct))
-            return (null, $"Il numero {numero}/{sede} è già usato da un altro laboratorio dell'elenco.");
+            return (null, $"Il numero {numero}/{sede} è già usato da un altro laboratorio attivo dell'elenco: disattiva prima quello.");
 
         var adesso = DateTime.UtcNow;
         if (lab is null)

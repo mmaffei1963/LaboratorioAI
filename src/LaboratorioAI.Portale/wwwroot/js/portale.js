@@ -612,7 +612,7 @@ async function caricaOfferta() {
         html += `<h2>${testo(t.titoloAllegato)}</h2>`;
         html += o.righe.length === 0 ? '<p>Nessun incarico di analisi attivo.</p>' : `
             <div class="tabella-scorrevole"><table class="tabella">
-                <thead><tr><th>Cod. Controllo</th><th>Incarico</th><th>Costo</th><th>Data incarico</th><th>Ult. modifica</th></tr></thead>
+                <thead><tr><th>Cod.</th><th>Incarico</th><th>Costo</th><th>Data incarico</th><th>Ult. modifica</th></tr></thead>
                 <tbody>${o.righe.map(r => `<tr>
                     <td>${r.idControllo}</td>
                     <td>${testo(r.incarico)}</td>
@@ -625,7 +625,8 @@ async function caricaOfferta() {
 
         html += `<h2>${testo(t.titoloDettaglio)}</h2>`;
         for (const c of o.dettagli.controlli) {
-            html += `<h3>${testo(c.titolo)}</h3>`;
+            // 11/12/2026 (Mirko): titolo per il cliente; il codice su una riga piccola a parte.
+            html += `<h3 style="margin-bottom:0">${testo(c.titolo)}</h3><p class="piccolo" style="margin-top:.1rem">Cod. ${testo(c.idControllo)}</p>`;
             html += c.metodi.length === 0 ? '<p>Nessuna prova associata.</p>' : `
                 <div class="tabella-scorrevole"><table class="tabella">
                     <thead><tr><th>Denominazione</th><th>Metodo</th><th>Accr.</th></tr></thead>

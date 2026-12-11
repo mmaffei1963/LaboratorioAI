@@ -325,7 +325,8 @@ async function apriFinestraLaboratorio(idAccreditamento) {
     const select = document.getElementById('lab-arclab');
     if (select.options.length <= 1) {
         try {
-            const elenco = await chiamaApi('/api/laboratori-esterni/elenco');
+            // 11/12/2026: tutti i laboratori di ArcLab, anche non attivi o senza prove (con l'indicazione accanto al nome).
+            const elenco = await chiamaApi('/api/laboratori-esterni/accreditamenti/laboratori-arclab');
             for (const l of elenco) {
                 const o = document.createElement('option');
                 o.value = l.idLabEsterno ?? l.id ?? l.IdLabEsterno;

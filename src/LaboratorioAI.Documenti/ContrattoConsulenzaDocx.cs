@@ -236,8 +236,13 @@ public static class ContrattoConsulenzaDocx
 
         foreach (var a in analisi)
         {
-            var rif = AnalisiConsulenza.Riferimento(a.IdControlloArcLab, a.IdControlliOrigine);
-            A(ConSuccessivo(Para((lab.Pulisci(a.Descrizione, a.Metodi.Any(x => x.IdLabEsternoArcLab is not null)) ?? "Analisi") + (rif.Length > 0 ? $" ({rif})" : ""), bold: true, size: 18, spazioPrima: 100, spazioDopo: 40)));
+            // 11/12/2026 (Mirko): titolo confermato del controllo (se la descrizione è ancora quella di ArcLab; i gruppi
+            // tengono la descrizione dell'operatore) e, sotto, la riga grigia «Cod. 3532» / «Cod. 3532, 3600».
+            var codice = Core.TitoliCliente.TitoliNeiDocumenti.RigaCodice(a.IdControlliOrigine, a.IdControlloArcLab);
+            var titolo = lab.TitoloControllo(string.IsNullOrWhiteSpace(a.IdControlliOrigine) ? a.IdControlloArcLab : null, a.Descrizione,
+                a.Metodi.Any(x => x.IdLabEsternoArcLab is not null)) ?? "Analisi";
+            A(ConSuccessivo(Para(titolo, bold: true, size: 18, spazioPrima: 100, spazioDopo: codice.Length > 0 ? 0 : 40)));
+            if (codice.Length > 0) A(ConSuccessivo(CodiceControlloWord.Grigia(Para(codice, size: 16, spazioDopo: 40))));
             if (a.Metodi.Count > 0)
             {
                 var t = Tabella(2600, 6288, 750);

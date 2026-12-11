@@ -278,7 +278,10 @@ public static class RegoleTitoliCliente
         if (t.Length > LunghezzaMassima) Errore($"Troppo lungo: {t.Length} caratteri (massimo {LunghezzaMassima}).");
 
         if (laboratori is not null)
+        {
             foreach (var nome in laboratori.Trovati(t)) Errore($"Contiene il nome di un laboratorio: «{nome}».");
+            if (laboratori.ContieneNumeroAccreditamento(t)) Errore("Contiene il numero di accreditamento di un laboratorio o «numero accreditamento».");
+        }
         if (LaboratoriEsterniPerCliente.ContieneAccreditamento(t) || t.Contains("accredit", StringComparison.OrdinalIgnoreCase))
             Errore("Contiene «accredit…»: l'accreditamento si indica solo con la nota.");
         var norma = Norme.Match(t);

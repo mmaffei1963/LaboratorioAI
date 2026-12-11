@@ -34,7 +34,12 @@ public static class OrdinePrivatoDocx
     public record Prova(string Denominazione, string? Metodo, bool Accreditato, string? Laboratorio, string? FraseLaboratorio);
 
     /// <summary>Controllo con le sue prove.</summary>
-    public record ControlloProve(string Titolo, IReadOnlyList<Prova> Prove);
+    /// <remarks>11/12/2026: id e testo separati: il titolo per il cliente (confermato o ripulito) e la riga «Cod.» si
+    /// compongono alla stampa, dove c'è la pulizia.</remarks>
+    public record ControlloProve(int? IdControllo, string? Testo, IReadOnlyList<Prova> Prove);
+
+    /// <summary>Riga del riepilogo (11/12/2026: con il codice del controllo in una colonna a parte).</summary>
+    public record VoceRiepilogo(string Rif, int? IdControllo, string Voce, decimal? PrezzoIvaInclusa, bool Subappalto = false);
 
     public sealed class CampioneOrdine
     {
@@ -51,8 +56,8 @@ public static class OrdinePrivatoDocx
         public string Numero { get; init; } = "";
         public string Emissione { get; init; } = "";
         public List<string> Destinatario { get; init; } = new();
-        /// <summary>Righe del riepilogo: riferimento, voce, prezzo IVA inclusa (null = da scrivere a mano).</summary>
-        public List<(string Rif, string Voce, decimal? PrezzoIvaInclusa)> Riepilogo { get; init; } = new();
+        /// <summary>Righe del riepilogo: riferimento, codice, voce, prezzo IVA inclusa (null = da scrivere a mano).</summary>
+        public List<VoceRiepilogo> Riepilogo { get; init; } = new();
         public int RigheVuoteRiepilogo { get; init; }
         public decimal? Totale { get; init; }
         public decimal? Imponibile { get; init; }
@@ -121,8 +126,9 @@ public static class OrdinePrivatoDocx
         if (cf.Count > 0) dest.Add(string.Join("    ", cf));
 
         var righe = r.Righe.OrderBy(x => x.Progressivo).ToList();
-        var riepilogo = righe.Select(x => ($"{numero}/1", $"{x.Descrizione} (ID controllo {x.IdControlloArcLab})", (decimal?)x.PrezzoIvaInclusa)).ToList();
-        if (r.GiudizioRichiesto) riepilogo.Add(($"{numero}/1", "Giudizio di conformità (supplemento)", r.SupplementoGiudizio));
+        var riepilogo = righe.Select(x => new VoceRiepilogo($"{numero}/1", x.IdControlloArcLab, x.Descrizione ?? "",
+            x.PrezzoIvaInclusa, ModuloRichiestaPrivatiDocx.Metodi(x).Any(m => m.IdLabEsterno is not null))).ToList();
+        if (r.GiudizioRichiesto) riepilogo.Add(new VoceRiepilogo($"{numero}/1", null, "Giudizio di conformità (supplemento)", r.SupplementoGiudizio));
 
         string? data = null;
         if (r.DataOraPrelievo is DateTime dp)
@@ -157,8 +163,7 @@ public static class OrdinePrivatoDocx
                             : "Non richiesti"),
                         ("Tempi di consegna", $"{r.TempiConsegnaGiorni} giorni lavorativi"),
                     },
-                    Controlli = righe.Select(x => new ControlloProve(
-                        $"Analisi – {x.Descrizione} (ID controllo {x.IdControlloArcLab})",
+                    Controlli = righe.Select(x => new ControlloProve(x.IdControlloArcLab, x.Descrizione,
                         ModuloRichiestaPrivatiDocx.Metodi(x).Select(m => new Prova(m.Denominazione, m.Metodo, m.Accreditato,
                             m.IdLabEsterno is null ? null : (m.LabEsterno ?? "laboratorio esterno"), m.LabEsternoFrase)).ToList())).ToList()
                 }
@@ -183,12 +188,13 @@ public static class OrdinePrivatoDocx
             ? dr.ToString("dd/MM/yyyy", It) + (o.OraRicezione is TimeSpan ora ? " ore " + ora.ToString(@"hh\:mm", It) : "")
             : "—";
 
-        var riepilogo = o.Campioni.Select(c => (c.Riferimento,
-            string.IsNullOrWhiteSpace(c.Controllo)
-                ? (c.Denominazione ?? c.Matrice ?? "Campione").Trim()
-                : c.Controllo!.Trim() + (c.IdControllo is int ic ? $" (ID controllo {ic})" : ""),
-            c.Prezzo is decimal p ? (decimal?)RegoleRichiestePrivati.IvaInclusa(p, aliquota) : null)).ToList();
-        var totale = riepilogo.Sum(x => x.Item3 ?? 0m);
+        // 11/12/2026: senza controllo la voce è il campione (non è un titolo di controllo: niente codice).
+        var riepilogo = o.Campioni.Select(c => new VoceRiepilogo(c.Riferimento,
+            string.IsNullOrWhiteSpace(c.Controllo) ? null : c.IdControllo,
+            string.IsNullOrWhiteSpace(c.Controllo) ? (c.Denominazione ?? c.Matrice ?? "Campione").Trim() : c.Controllo!.Trim(),
+            c.Prezzo is decimal p ? (decimal?)RegoleRichiestePrivati.IvaInclusa(p, aliquota) : null,
+            c.Analisi.Any(x => !string.IsNullOrWhiteSpace(x.LaboratorioEsterno)))).ToList();
+        var totale = riepilogo.Sum(x => x.PrezzoIvaInclusa ?? 0m);
         var imponibile = o.Campioni.Sum(c => c.Prezzo ?? 0m);
 
         var firma = o.Firma;
@@ -223,8 +229,7 @@ public static class OrdinePrivatoDocx
                 },
                 Controlli =
                 {
-                    new ControlloProve(
-                        "Analisi" + (string.IsNullOrWhiteSpace(c.Controllo) ? "" : $" – {c.Controllo!.Trim()}" + (c.IdControllo is int ic ? $" (ID controllo {ic})" : "")),
+                    new ControlloProve(c.IdControllo, c.Controllo,
                         c.AnalisiRaggruppate().Select(x => new Prova(CampioneAccettazione.EtichettaRaggruppata(x.Analisi, x.Numero),
                             x.Analisi.Metodo, x.Analisi.Accreditato,
                             string.IsNullOrWhiteSpace(x.Analisi.LaboratorioEsterno) ? null : x.Analisi.LaboratorioEsterno!.Trim(),
@@ -266,16 +271,15 @@ public static class OrdinePrivatoDocx
 
             // ── Riepilogo (prezzi IVA inclusa) ──
             Aggiungi(Titolo("RIEPILOGO"));
-            var t = Tabella(2000, 5900, 1738);
-            t.Append(RigaTab(true, "F3F3F3", ("Riferimento", 2000, false), ("Controllo", 5900, false), ("Prezzo IVA incl.", 1738, true)));
-            // 10/12/2026: voce in subappalto = il suo controllo ha prove di un laboratorio esterno.
-            var titoliSubappalto = d.Campioni.SelectMany(x => x.Controlli).Where(x => x.Prove.Any(pr => pr.Laboratorio is not null))
-                .Select(x => x.Titolo).Where(x => !string.IsNullOrWhiteSpace(x)).ToList();
-            foreach (var (rif, voce, prezzo) in d.Riepilogo)
-                t.Append(RigaTab(false, null, (rif, 2000, false),
-                    (lab.Pulisci(voce, titoliSubappalto.Any(x => voce.Contains(x, StringComparison.OrdinalIgnoreCase) || x.Contains(voce, StringComparison.OrdinalIgnoreCase))) ?? "—", 5900, false), (prezzo is decimal p ? $"€ {Fmt(p)}" : "—", 1738, true)));
+            // 11/12/2026 (Mirko): colonna «Cod.» a parte; nella voce il titolo confermato quando c'è.
+            var t = Tabella(2000, 1100, 4800, 1738);
+            t.Append(RigaTab(true, "F3F3F3", ("Riferimento", 2000, false), ("Cod.", 1100, false), ("Controllo", 4800, false), ("Prezzo IVA incl.", 1738, true)));
+            foreach (var v in d.Riepilogo)
+                t.Append(RigaTab(false, null, (v.Rif, 2000, false), (v.IdControllo?.ToString(It) ?? "", 1100, false),
+                    ((v.IdControllo is null ? lab.Pulisci(v.Voce, v.Subappalto) : lab.TitoloControllo(v.IdControllo, v.Voce, v.Subappalto)) ?? "—", 4800, false),
+                    (v.PrezzoIvaInclusa is decimal p ? $"€ {Fmt(p)}" : "—", 1738, true)));
             for (var i = 0; i < d.RigheVuoteRiepilogo; i++)
-                t.Append(RigaTab(false, null, (" ", 2000, false), (" ", 5900, false), (" ", 1738, true)));
+                t.Append(RigaTab(false, null, (" ", 2000, false), (" ", 1100, false), (" ", 4800, false), (" ", 1738, true)));
             Aggiungi(t);
 
             var te = Tabella(false, 7200, 2000);
@@ -328,7 +332,12 @@ public static class OrdinePrivatoDocx
                     Aggiungi(Para(c.NotaProve, size: 18, italic: true, spazioPrima: 100, spazioDopo: 40));
                 foreach (var ctrl in c.Controlli)
                 {
-                    Aggiungi(Para(lab.Pulisci(ctrl.Titolo, ctrl.Prove.Any(x => x.Laboratorio is not null)) ?? "Analisi", bold: true, size: 20, spazioPrima: 120, spazioDopo: 40, keepNext: true));
+                    // 11/12/2026 (Mirko): «Analisi – titolo» (confermato quando c'è), sotto la riga grigia «Cod. N».
+                    var titolo = lab.TitoloControllo(ctrl.IdControllo, ctrl.Testo, ctrl.Prove.Any(x => x.Laboratorio is not null));
+                    Aggiungi(Para(titolo is null ? "Analisi" : "Analisi – " + titolo, bold: true, size: 20, spazioPrima: 120,
+                        spazioDopo: ctrl.IdControllo is null ? 40 : 0, keepNext: true));
+                    if (ctrl.IdControllo is int idc)
+                        Aggiungi(CodiceControlloWord.Grigia(Para(Core.TitoliCliente.TitoliNeiDocumenti.Codice(idc), size: 16, spazioDopo: 40, keepNext: true)));
                     Aggiungi(TabellaProve(ctrl.Prove, labs, lab));
                 }
             }
@@ -425,7 +434,9 @@ public static class OrdinePrivatoDocx
         var labs = Laboratori(prove.Values.SelectMany(x => x));
         foreach (var c in controlli)
         {
-            yield return Para($"{casella}  {lab.Pulisci(c.Controllo, c.Metodi.Any(x => x.IdLabEsterno is not null))} (ID controllo {c.IdControllo})", bold: true, size: 19, spazioPrima: 160, spazioDopo: 0, keepNext: true);
+            // 11/12/2026 (Mirko): titolo confermato quando c'è; il codice su una riga grigia a parte.
+            yield return Para($"{casella}  {lab.TitoloControllo(c.IdControllo, c.Controllo, c.Metodi.Any(x => x.IdLabEsterno is not null)) ?? "—"}", bold: true, size: 19, spazioPrima: 160, spazioDopo: 0, keepNext: true);
+            yield return CodiceControlloWord.Grigia(Para(Core.TitoliCliente.TitoliNeiDocumenti.Codice(c.IdControllo), size: 16, keepNext: true));
             yield return Para($"€ {Fmt(c.PrezzoIvaInclusa)} IVA inclusa – {c.TempiGiorni} giorni lavorativi", size: 17, spazioDopo: 40, keepNext: true);
             yield return TabellaProve(prove[c], labs, lab);
         }

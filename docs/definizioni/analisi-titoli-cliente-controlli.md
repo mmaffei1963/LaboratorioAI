@@ -407,6 +407,58 @@ Scelte di realizzazione:
     $0,06 (33 controlli con più di un parametro). In tutto circa **$0,10**. I 50 controlli coprono 25.741 dei 31.866
     campioni degli ultimi 2 anni;
   - giro completo in produzione: circa $3–5, invece dei $25 del §4.5.
-- **Ripiego**: il titolo ArcLab ripulito toglie i nomi dei laboratori e «accreditata/o, accr., accred.», non
-  «accreditamento». Per 2715, 2803, 2810 e 3136 al cliente andrebbe ancora «… presso laboratorio n°0282 (numero
-  accreditamento)» finché non c'è un titolo confermato.
+- **Ripiego**: il titolo ArcLab ripulito toglie nomi dei laboratori, parole di accreditamento e (dal 10/12/2026, su
+  richiesta di Mirko) numero ACCREDIA dei laboratori esterni e frasi come «presso laboratorio n°…» o «(numero
+  accreditamento)». Per 2715, 2803, 2810 e 3136 resta «Alimenti Chimico Olio profilo N - prove eseguite in subappalto».
+
+## 8. Titoli confermati e «Cod.» nei documenti per il cliente (ok di Mirko, 11/12/2026)
+Decisioni:
+1. Il titolo si scrive così com'è (niente maiuscolo). Nel preventivo l'intestazione è «Analisi di laboratorio – *titolo*»,
+   in grassetto.
+2. Si usa il titolo confermato solo se il testo nel documento è ancora quello di ArcLab (uguale al titolo ArcLab al
+   momento della conferma, a meno di maiuscole e spazi) o è vuoto. Se l'operatore ha scritto una descrizione sua, resta
+   la sua, sempre con la pulizia automatica. I gruppi di controlli tengono sempre la descrizione dell'operatore.
+3. Vale per i documenti generati da ora. Le offerte firmate sono salvate come PDF con impronta e non cambiano. Un
+   documento scaricato di nuovo dall'app (preventivo, ordine) esce con le regole del giorno, come già per la pulizia
+   dei laboratori.
+
+Dove va il codice (sempre «Cod. NNNN»):
+| Documento | Titolo | Codice |
+|---|---|---|
+| Preventivo Word e PDF | intestazione «Analisi di laboratorio – titolo» | riga piccola grigia sotto: «Cod. 3532», gruppo «Cod. 3532, 3600» (solo i codici ArcLab); proposte e controlli liberi: nessun codice |
+| Offerta laboratorio PDF e portale | colonna «Incarico» e intestazione del dettaglio | colonna «Cod.»; riga piccola sotto l'intestazione del dettaglio |
+| Ordine di accettazione Word e PDF | riga «Controllo» | riga «Cod.» subito sotto |
+| Ordine dei privati | riepilogo e «Analisi – titolo»; Allegato 1 | colonna «Cod.» nel riepilogo; riga piccola grigia sotto l'intestazione e sotto la casella dell'Allegato 1 |
+| Contratto di consulenza | intestazione dell'analisi | riga piccola grigia sotto |
+
+Realizzazione: i titoli confermati arrivano ai documenti con lo stesso oggetto della pulizia dei laboratori
+(`LaboratoriEsterniPerCliente.TitoloControllo`), letto una volta per richiesta; le regole del codice sono in
+`Core/TitoliCliente/TitoliNeiDocumenti.cs`. Le pagine interne dei colleghi tengono «(ID …)».
+
+Precisazioni dell'11/12/2026 (Mirko):
+- Un controllo non ancora in ArcLab (proposta «P0012», controllo libero «L00001») nei documenti per il cliente non ha
+  codice; in un gruppo si citano solo i codici ArcLab. Le pagine interne continuano a mostrare P… e L…. Questo cambia
+  quanto detto in definizione-proposta-controlli-preventivi.md §3 («proposta P0012» nell'intestazione dell'offerta).
+
+### Punto aperto: copia salvata dei documenti inviati (da fare, non ancora deciso quando)
+Quando un preventivo o un ordine passa a «Inviato», il programma salva una copia PDF con impronta, come fa già per le
+offerte firmate (`ApprovazioneCondizioni.OffertaPdf` e `OffertaImpronta`). Da quel momento lo scaricamento restituisce
+quella copia e non un documento rigenerato, così titoli, pulizia e testi cambiati dopo non toccano un documento già
+mandato. Da definire prima di realizzarlo: dove salvare la copia (servirà una migrazione), come si chiama lo stato
+«Inviato» per gli ordini, cosa succede se l'operatore deve correggere un documento già inviato (nuova versione con
+storico).
+
+### Numeri ACCREDIA dei laboratori esterni (11/12/2026)
+- Il numero ACCREDIA di un laboratorio esterno non deve mai comparire nei documenti per il cliente, anche senza marchio.
+- Dall'11/12/2026 in ArcLab i nomi dei laboratori non hanno più numeri: il numero attuale sta solo in
+  `LabEsterno.NumeroAccredia`. La pulizia usa quella colonna più una lista fissa nel codice dei numeri vecchi (prima del
+  2025), presi dai nomi ArcLab del 10/12/2026 (`Core/Offerte/NumeriAccreditamentoStorici.cs`). Nessun'altra parte del
+  programma leggeva il numero dal nome.
+- Verifica dell'11/12/2026 su tutti i 1829 controlli attivi (1019 con prove in subappalto): dopo la pulizia nessun titolo
+  contiene un numero ACCREDIA, vecchio o nuovo. Restano 10 «23» che sono numeri di profilo (es. «profilo 23»).
+
+### Punti aperti per il futuro
+- **Documenti in inglese**: oggi nessun documento per il cliente è in inglese. Quando ci saranno, la nota § userà
+  `LabEsterno.FraseInglese`, tolto l'eventuale punto finale, seguita da «– test not accredited by our Laboratory».
+- **Excel «certificato» della Consultazione**: resta un'esportazione interna; contiene nome e numero ACCREDIA del
+  laboratorio esterno e non va mandato al cliente. Non si tocca.

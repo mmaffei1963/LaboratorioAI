@@ -173,9 +173,10 @@ internal static class OrdineAccettazioneDocx
                 if (c.AutocontrolloTesto is not null) DatoRiga(d, "Autocontrollo", c.AutocontrolloTesto);
                 if (c.ComunicazioneAnticipataTesto is not null) DatoRiga(d, "Comunicazione anticipata dei fuori limite", c.ComunicazioneAnticipataTesto);
                 if (o.GiudizioConformitaTesto is not null) DatoRiga(d, "Giudizio di conformità e pareri", o.GiudizioConformitaTesto);
-                var ctrl = lab.Pulisci(c.Controllo, c.Analisi.Any(x => !string.IsNullOrWhiteSpace(x.LaboratorioEsterno))) is not { } nomeCtrl ? null
-                    : nomeCtrl + (c.IdControllo is int idc ? $" (ID controllo {idc})" : "");
+                // 11/12/2026 (Mirko): titolo confermato del controllo quando c'è; il codice su una riga «Cod.» a parte.
+                var ctrl = lab.TitoloControllo(c.IdControllo, c.Controllo, c.Analisi.Any(x => !string.IsNullOrWhiteSpace(x.LaboratorioEsterno)));
                 if (ctrl is not null) DatoRiga(d, "Controllo", ctrl);   // campi vuoti non stampati (15/10/2026)
+                if (c.IdControllo is int idc) DatoRiga(d, "Cod.", idc.ToString(It));
                 Aggiungi(d);
 
                 Aggiungi(Para("Analisi", bold: true, size: 20, spazioPrima: 100, spazioDopo: 40));

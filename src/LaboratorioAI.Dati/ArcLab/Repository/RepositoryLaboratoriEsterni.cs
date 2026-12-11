@@ -26,11 +26,27 @@ public class RepositoryLaboratoriEsterni : IRepositoryLaboratoriEsterni
             new CommandDefinition(sql, cancellationToken: ct))).ToList();
     }
 
+    public async Task<IReadOnlyList<LaboratorioPerMonitoraggio>> LaboratoriPerMonitoraggioAsync(CancellationToken ct = default)
+    {
+        const string sql = """
+            SELECT le.IdLabEsterno AS Id, CONVERT(nvarchar(300), le.LabEsterno) AS Nome,
+                   CAST(ISNULL(le.Attivo, 0) AS bit) AS Attivo,
+                   (SELECT COUNT(*) FROM rigametodo rm WHERE rm.IdLabEsterno = le.IdLabEsterno) AS NumeroProve
+            FROM LabEsterno le
+            WHERE le.LabEsterno IS NOT NULL
+            ORDER BY le.LabEsterno
+            """;
+        using var cn = await _fabbrica.ApriAsync(ct);
+        return (await cn.QueryAsync<LaboratorioPerMonitoraggio>(
+            new CommandDefinition(sql, cancellationToken: ct))).ToList();
+    }
+
     public async Task<IReadOnlyList<VoceLaboratorioEsterno>> LaboratoriConFraseAsync(CancellationToken ct = default)
     {
         const string sql = """
             SELECT le.IdLabEsterno AS Id, le.LabEsterno AS Nome, CONVERT(nvarchar(1000), le.Frase) AS Frase,
-                   CAST(ISNULL(le.Attivo, 0) AS bit) AS Attivo   -- 10/12/2026: regola Attivo + Frase
+                   CAST(ISNULL(le.Attivo, 0) AS bit) AS Attivo,  -- 10/12/2026: regola Attivo + Frase
+                   LTRIM(RTRIM(CONVERT(nvarchar(50), le.NumeroAccredia))) AS NumeroAccredia   -- 10/12/2026: da togliere per il cliente
             FROM LabEsterno le
             WHERE le.LabEsterno IS NOT NULL
             ORDER BY le.LabEsterno

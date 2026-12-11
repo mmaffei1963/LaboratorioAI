@@ -205,15 +205,24 @@ internal static class TestiOfferta
     public static string NumeroOfferta(int? anno, int? numero) => numero is int n ? $"{anno}/{n:000}" : "—";
 
     /// <summary>
-    /// Riferimento della riga nel titolo «ANALISI DI LABORATORIO — …»: controlli d'origine del gruppo, ID del controllo
-    /// ArcLab, proposta di controllo (09/12/2026: «proposta P0012», definizione-proposta-controlli-preventivi.md §3) oppure
-    /// riferimento locale del controllo libero.
+    /// Riferimento della riga per il cliente (dall'11/12/2026 su una riga «Cod. …» sotto l'intestazione): i controlli
+    /// ArcLab d'origine del gruppo oppure l'ID del controllo ArcLab.
     /// </summary>
-    public static string RiferimentoRiga(Core.Entita.RigaPreventivo r) =>
-        !string.IsNullOrWhiteSpace(r.IdControlliOrigine) ? $" (ID {r.IdControlliOrigine})"
-        : r.IdControlloArcLab is int idc ? $" (ID {idc})"
-        : r.Tipo == Core.Entita.TipoRigaPreventivo.PropostaControllo && r.IdPropostaControllo is int idp ? $" (proposta {CodiceProposta(idp)})"
-        : !string.IsNullOrWhiteSpace(r.RifLocale) ? $" (ID {r.RifLocale})" : "";
+    /// <remarks>11/12/2026 (Mirko): il riferimento non sta più attaccato al titolo, ma su una riga a parte sotto
+    /// l'intestazione: «Cod. 3532», «Cod. 3532, 3600». Proposte e controlli liberi (non ancora in ArcLab): nessun codice.</remarks>
+    public static string CodiceRiga(Core.Entita.RigaPreventivo r) =>
+        Core.TitoliCliente.TitoliNeiDocumenti.RigaCodice(r.IdControlliOrigine,
+            r.Tipo == Core.Entita.TipoRigaPreventivo.PropostaControllo ? null : r.IdControlloArcLab);
+
+    /// <summary>
+    /// 11/12/2026 (Mirko): intestazione dell'analisi «Analisi di laboratorio – titolo», titolo scritto com'è (niente
+    /// maiuscolo). Controllo singolo di ArcLab: il titolo confermato se la descrizione è ancora quella di ArcLab;
+    /// gruppi, proposte e controlli liberi: la descrizione dell'operatore, ripulita.
+    /// </summary>
+    public static string IntestazioneRiga(Core.Entita.RigaPreventivo r, Core.Offerte.LaboratoriEsterniPerCliente lab) =>
+        Core.TitoliCliente.TitoliNeiDocumenti.PrefissoAnalisi
+        + (lab.TitoloControllo(string.IsNullOrWhiteSpace(r.IdControlliOrigine) ? r.IdControlloArcLab : null, r.Descrizione,
+            r.Metodi.Any(x => x.IdLabEsternoArcLab is not null)) ?? "—");
 
     /// <summary>09/12/2026: codice leggibile di una proposta di controllo (es. «P0012»).</summary>
     public static string CodiceProposta(int idProposta) => $"P{idProposta:0000}";

@@ -121,8 +121,10 @@ internal static class OffertaDocx
 
             foreach (var r in controlli)
             {
-                var idPart = TestiOfferta.RiferimentoRiga(r);
-                Aggiungi(Titolo("ANALISI DI LABORATORIO — " + (lab.Pulisci(r.Descrizione, r.Metodi.Any(x => x.IdLabEsternoArcLab is not null)) ?? "").ToUpperInvariant() + idPart));
+                // 11/12/2026 (Mirko): titolo com'è, niente maiuscolo; il codice su una riga piccola grigia sotto.
+                Aggiungi(Titolo(TestiOfferta.IntestazioneRiga(r, lab)));
+                if (TestiOfferta.CodiceRiga(r) is { Length: > 0 } codice)
+                    Aggiungi(CodiceControlloWord.Grigia(Para(codice, size: 16, spazioDopo: 40)));
                 if (p.MostraInsediamenti && !string.IsNullOrWhiteSpace(r.Insediamento))   // 05/11/2026; solo se spuntato (06/11/2026)
                     Aggiungi(Para("Insediamento: " + r.Insediamento, size: 17, italic: true, spazioDopo: 40));
 

@@ -21,7 +21,9 @@ public class ConfigurazioneAccreditamentoLabEsterno : IEntityTypeConfiguration<A
         e.Property(x => x.DataUltimaModifica).HasDefaultValueSql("SYSUTCDATETIME()");
 
         e.HasIndex(x => x.IdLabEsternoArcLab).IsUnique();
-        e.HasIndex(x => new { x.NumeroAccreditamento, x.Sede }).IsUnique();
+        // 11/12/2026 (Mirko): numero/sede unici solo fra i laboratori attivi, così una voce ArcLab disattivata (es. il
+        // doppione di Protex) lascia il numero alla voce giusta, senza perdere il proprio storico.
+        e.HasIndex(x => new { x.NumeroAccreditamento, x.Sede }).IsUnique().HasFilter("[Attivo] = 1");
         e.HasIndex(x => x.Attivo);
     }
 }

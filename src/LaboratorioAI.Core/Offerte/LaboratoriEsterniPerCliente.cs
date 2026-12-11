@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using LaboratorioAI.Core.Modelli;
+using LaboratorioAI.Core.TitoliCliente;
 
 namespace LaboratorioAI.Core.Offerte;
 
@@ -50,14 +51,22 @@ public static class RegolaLaboratorioSubappalto
 /// </list>
 /// Le parole da togliere vengono dai nomi di tutti i laboratori ArcLab (attivi e no) e dalle parole chiave della
 /// pagina «Sigle laboratori esterni».
+/// 11/12/2026: porta anche i titoli confermati dei controlli (<see cref="TitoloControllo"/>), così ogni documento per
+/// il cliente li riceve dallo stesso oggetto che già usa per la pulizia.
 /// </summary>
 public sealed class LaboratoriEsterniPerCliente
 {
     private readonly Dictionary<int, VoceLaboratorioEsterno> _perId;
     private readonly Regex? _nomi;
+    private readonly Regex? _numeri;
 
-    public LaboratoriEsterniPerCliente(IEnumerable<VoceLaboratorioEsterno> laboratori, IEnumerable<string>? paroleAggiuntive = null)
+    private readonly Dictionary<int, TitoloConfermatoCliente> _titoli;
+
+    public LaboratoriEsterniPerCliente(IEnumerable<VoceLaboratorioEsterno> laboratori, IEnumerable<string>? paroleAggiuntive = null,
+        IEnumerable<TitoloConfermatoCliente>? titoliConfermati = null)
     {
+        _titoli = (titoliConfermati ?? []).Where(t => !string.IsNullOrWhiteSpace(t.Titolo))
+            .GroupBy(t => t.IdControllo).ToDictionary(g => g.Key, g => g.First());
         var elenco = laboratori.ToList();
         _perId = elenco.GroupBy(l => l.Id).ToDictionary(g => g.Key, g => g.First());
 
@@ -73,7 +82,32 @@ public sealed class LaboratoriEsterniPerCliente
             _nomi = new Regex(@"(?<![\p{L}\p{N}])(?:" + alternative + @")(?![\p{L}\p{N}])",
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
         }
+
+        // 10/12/2026 (Mirko): numeri di accreditamento dei laboratori. 11/12/2026: dalla colonna NumeroAccredia e dalla
+        // lista fissa dei numeri vecchi (NumeriAccreditamentoStorici), non più dal nome ArcLab, da cui Mirko li ha tolti.
+        // Si tolgono con o senza zeri iniziali, ma solo se preceduti da «n», «n°», «n.», «nr», «numero» o scritti con gli
+        // zeri (es. «0282»): «282» da solo resta.
+        Numeri = elenco.SelectMany(l => NumeriDa(l.NumeroAccredia).Concat(NumeriAccreditamentoStorici.Di(l.Id).SelectMany(NumeriDa)))
+            .Distinct(StringComparer.OrdinalIgnoreCase).OrderByDescending(n => n.Length).ToList();
+        if (Numeri.Count > 0)
+        {
+            var alt = string.Join("|", Numeri.Select(Regex.Escape));
+            _numeri = new Regex(@"(?<![\p{L}\p{N}])(?:(?:n|nr|num|numero)\s*[.°º]?\s*0*(?:" + alt + @")|0+(?:" + alt + @"))(?![\p{L}\p{N}])",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+        }
     }
+
+    /// <summary>Numeri di accreditamento dei laboratori, senza zeri iniziali (es. «282», «183L»).</summary>
+    public IReadOnlyList<string> Numeri { get; }
+
+    private static readonly Regex CifreNumero = new(@"(?<![\p{L}\p{N}])0*(\d{2,5}[A-Za-z]?)(?![\p{L}\p{N}])", RegexOptions.CultureInvariant);
+
+    private static IEnumerable<string> NumeriDa(string? numero) =>
+        string.IsNullOrWhiteSpace(numero) ? [] : CifreNumero.Matches(numero.Trim()).Select(m => m.Groups[1].Value).Where(n => n.TrimStart('0').Length >= 2);
+
+    /// <summary>Vero se il testo contiene il numero di accreditamento di un laboratorio o «numero accreditamento».</summary>
+    public bool ContieneNumeroAccreditamento(string? testo) =>
+        !string.IsNullOrWhiteSpace(testo) && (FrasiAccreditamento.IsMatch(testo) || (_numeri?.IsMatch(testo) ?? false));
 
     /// <summary>Le parole (nomi e parti di nome) che non devono comparire nei documenti per il cliente.</summary>
     public IReadOnlyList<string> Parole { get; }
@@ -116,11 +150,46 @@ public sealed class LaboratoriEsterniPerCliente
     public string? Pulisci(string? testo, bool subappalto)
     {
         var t = Pulisci(testo);
-        if (!subappalto || t is null || !ParoleAccreditamento.IsMatch(t)) return t;
-        var righe = t.Split('\n').Select(r => ParoleAccreditamento.IsMatch(r) ? Ripulisci(ParoleAccreditamento.Replace(r, " ")) : r);
+        if (!subappalto || t is null || (!ParoleAccreditamento.IsMatch(t) && !ContieneNumeroAccreditamento(t))) return t;
+        // 10/12/2026: prima le frasi («presso laboratorio n°0282», «(numero accreditamento)»), poi i numeri, poi le parole.
+        var righe = t.Split('\n').Select(r =>
+        {
+            var x = FrasiAccreditamento.Replace(r, " ");
+            if (_numeri is not null) x = _numeri.Replace(x, " ");
+            x = ParoleAccreditamento.Replace(x, " ");
+            return x == r ? r : Ripulisci(x);
+        });
         var pulito = string.Join("\n", righe).Trim();
         return pulito.Length == 0 ? null : pulito;
     }
+
+    /// <summary>
+    /// 10/12/2026 (Mirko): frasi che indicano il laboratorio o il suo accreditamento: «presso (il) laboratorio (esterno)
+    /// n°…», «(numero accreditamento)», «numero/n./n°/nr. (di) accreditamento». «Accreditamento ACCREDIA» da solo resta.
+    /// </summary>
+    private static readonly Regex FrasiAccreditamento = new(
+        @"presso\s+(?:il\s+)?laboratorio(?:\s+esterno)?\s+(?:n|nr|num|numero)\s*[.°º]?\s*[\w/]+"
+        + @"|\(\s*(?:numero|num\.?|nr\.?|n\s*[.°º]?)\s*(?:di\s+)?accreditamento\s*\)"
+        + @"|(?<![\p{L}\p{N}])(?:numero|num\.?|nr\.?|n\s*[.°º]?)\s*(?:di\s+)?accreditamento(?![\p{L}\p{N}])",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// 11/12/2026 (Mirko, decisione 2): titolo del controllo per il cliente. Se il controllo ha un titolo confermato e il
+    /// testo nel documento è ancora quello di ArcLab (o è vuoto), va il titolo confermato; se l'operatore ha scritto una
+    /// descrizione sua, resta la sua, ripulita come sempre. Senza titolo confermato: il testo ripulito, come prima.
+    /// </summary>
+    public string? TitoloControllo(int? idControllo, string? testoNelDocumento, bool subappalto)
+    {
+        if (idControllo is int id && _titoli.TryGetValue(id, out var t)
+            && (string.IsNullOrWhiteSpace(testoNelDocumento)
+                || TitoliNeiDocumenti.StessoTesto(testoNelDocumento, t.TitoloArcLabAllaConferma)
+                || TitoliNeiDocumenti.StessoTesto(testoNelDocumento, t.Titolo)))
+            return Pulisci(t.Titolo.Trim(), subappalto);
+        return Pulisci(testoNelDocumento, subappalto);
+    }
+
+    /// <summary>Vero se il controllo ha un titolo confermato (per i test e per gli avvisi).</summary>
+    public bool HaTitoloConfermato(int? idControllo) => idControllo is int id && _titoli.ContainsKey(id);
 
     /// <summary>Vero se il testo contiene una parola di accreditamento (per l'elenco dei controlli da rinominare).</summary>
     public static bool ContieneAccreditamento(string? testo) => testo is not null && ParoleAccreditamento.IsMatch(testo);

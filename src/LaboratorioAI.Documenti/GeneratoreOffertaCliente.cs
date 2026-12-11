@@ -35,8 +35,9 @@ public static class GeneratoreOffertaCliente
     /// 10/12/2026: nome dell'incarico per il cliente (tabella prezzi, PDF e portale): senza nome del laboratorio e, se il
     /// controllo ha prove in subappalto, senza parole di accreditamento.
     /// </summary>
+    /// <remarks>11/12/2026 (Mirko): titolo confermato del controllo se l'incarico ha ancora il nome di ArcLab.</remarks>
     public static string Incarico(OffertaCliente o, RigaOffertaCliente r, LaboratoriEsterniPerCliente lab) =>
-        lab.Pulisci(r.Incarico, o.Dettagli.Any(d => d.IdControllo == r.IdControllo && d.Metodi.Any(m => m.IdLabEsterno is not null))) ?? "—";
+        lab.TitoloControllo(r.IdControllo, r.Incarico, o.Dettagli.Any(d => d.IdControllo == r.IdControllo && d.Metodi.Any(m => m.IdLabEsterno is not null))) ?? "—";
 
     public static DettaglioPerCliente Dettaglio(OffertaCliente o, LaboratoriEsterniPerCliente lab)
     {
@@ -49,7 +50,8 @@ public static class GeneratoreOffertaCliente
             frasi.Add(lab.Nota(id, m.LabEsternoFrase));
         }
         var totale = numeroLab.Count;
-        var controlli = o.Dettagli.Select(d => new ControlloPerCliente(d.IdControllo, lab.Pulisci(d.Titolo, d.Metodi.Any(x => x.IdLabEsterno is not null)) ?? d.IdControllo.ToString(It),
+        var controlli = o.Dettagli.Select(d => new ControlloPerCliente(d.IdControllo,
+            lab.TitoloControllo(d.IdControllo, d.Titolo, d.Metodi.Any(x => x.IdLabEsterno is not null)) ?? d.IdControllo.ToString(It),   // 11/12/2026
             d.Metodi.Select(m => new MetodoPerCliente(
                 lab.Pulisci(m.DettagliMetodo, m.IdLabEsterno is not null) ?? lab.Pulisci(m.Descrizione, m.IdLabEsterno is not null)
                     ?? lab.Pulisci(m.DenominazioneRiga, m.IdLabEsterno is not null) ?? "—",
@@ -133,7 +135,7 @@ public static class GeneratoreOffertaCliente
             sec.AddParagraph("Nessun incarico di analisi attivo.");
         else
         {
-            var t = Tabella(sec, (1.7, "Cod. Controllo"), (8.0, "Incarico"), (2.2, "Costo"), (2.5, "Data incarico"), (2.6, "Ult. modifica"));
+            var t = Tabella(sec, (1.7, "Cod."), (8.0, "Incarico"), (2.2, "Costo"), (2.5, "Data incarico"), (2.6, "Ult. modifica"));
             foreach (var r in o.Righe)
             {
                 var row = t.AddRow();
@@ -162,8 +164,9 @@ public static class GeneratoreOffertaCliente
             var h = sec.AddParagraph(d.Titolo);
             h.Format.Font.Bold = true;
             h.Format.SpaceBefore = "0.3cm";
-            h.Format.SpaceAfter = "0.1cm";
+            h.Format.SpaceAfter = "0";
             h.Format.KeepWithNext = true;
+            CodiceControlloPdf.Aggiungi(sec, Core.TitoliCliente.TitoliNeiDocumenti.Codice(d.IdControllo));   // 11/12/2026 (Mirko)
             if (d.Metodi.Count == 0) { sec.AddParagraph("Nessuna prova associata."); continue; }
             var t = Tabella(sec, (6.5, "Denominazione"), (9.0, "Metodo"), (1.5, "Accr."));
             foreach (var m in d.Metodi)

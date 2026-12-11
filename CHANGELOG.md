@@ -2124,3 +2124,114 @@ Definizione: `docs/definizioni/analisi-titoli-cliente-controlli.md` (ok di Mirko
   Servizi/ServizioLottiTitoli.cs, Controllers/TitoliClienteController.cs, ControlliController.cs (abbinamento),
   Views/TitoliCliente/Index.cshtml, js/moduli/titoli-cliente.js, Views/Guide/_TitoliCliente.cshtml, Navigazione
   (menu, guide, contatori), Program.cs; test RegoleTitoliClienteTest.cs.
+
+
+## 10/12/2026 – Pulizia dei documenti per il cliente: via anche numero ACCREDIA e «numero accreditamento»
+
+Richiesta di Mirko prima della prova sui titoli.
+- Sulle **righe in subappalto** dei documenti per il cliente, oltre al nome del laboratorio e alle parole «accreditata/o»,
+  si tolgono ora:
+  - il **numero ACCREDIA dei laboratori esterni**, letto da ArcLab (colonna `NumeroAccredia` di `LabEsterno`, più il
+    numero in fondo al nome, es. «EPTA NORD Srl n 0282», perché in ArcLab i due non sempre coincidono). Si toglie con o
+    senza zeri iniziali, se preceduto da «n», «n°», «n.», «nr», «numero» oppure scritto con gli zeri («0282»). Un «282»
+    senza niente davanti resta (potrebbe essere una quantità);
+  - le frasi «presso (il) laboratorio (esterno) n°…», «(numero accreditamento)», «numero/n./n°/nr. (di)
+    accreditamento».
+- Esempio reale (2715, 2803, 2810, 3136): «Alimenti Chimico Olio profilo 1 - prove eseguite in subappalto presso
+  laboratorio n°0282 (numero accreditamento)» → «Alimenti Chimico Olio profilo 1 - prove eseguite in subappalto».
+  Controllato su tutti i 1823 controlli attivi di ArcLab: le regole nuove toccano solo questi 4.
+- I **controlli automatici dei titoli per il cliente** segnalano come errore anche un numero di accreditamento o
+  «numero accreditamento».
+- Le righe nostre (non in subappalto) non cambiano. ArcLab: solo lettura (una colonna in più nella SELECT).
+- Test: 869 Laboratorio AI (10 casi nuovi, compresi 2715, 2803, 2810, 3136).
+- File: Core/Modelli/ModelliRicerca.cs (`VoceLaboratorioEsterno.NumeroAccredia`), Core/Offerte/LaboratoriEsterniPerCliente.cs,
+  Core/TitoliCliente/RegoleTitoliCliente.cs, Dati/ArcLab/Repository/RepositoryLaboratoriEsterni.cs,
+  tests/LaboratoriEsterniPerClienteTest.cs.
+
+
+## 11/12/2026 – Titoli dei controlli per il cliente nei documenti e «Cod.» a parte (seconda parte)
+
+Definizione: `docs/definizioni/analisi-titoli-cliente-controlli.md` §8 (ok di Mirko dell'11/12/2026).
+- Nei documenti per il cliente va il **titolo confermato** del controllo (Commerciale › Titoli per il cliente) quando la
+  descrizione nel documento è ancora quella di ArcLab. Se l'operatore ha scritto una descrizione sua, o se è un gruppo
+  di controlli, resta la sua, ripulita come sempre. Senza titolo confermato: il titolo ArcLab ripulito, come prima.
+- Il **codice** non è più attaccato al titolo («(ID 3532)», «(ID controllo 3532)»): va a parte, sempre «Cod. 3532».
+  - **Preventivo Word e PDF**: intestazione «Analisi di laboratorio – *titolo*», non più tutta in maiuscolo; sotto, una
+    riga piccola grigia «Cod. 3532» (gruppo «Cod. 3532, 3600»). Proposte e controlli liberi, che non sono ancora in
+    ArcLab, non hanno codice (vedi la voce successiva).
+  - **Offerta laboratorio** (PDF e portale): colonna «Cod.» (prima «Cod. Controllo») e titolo nella colonna «Incarico»;
+    nel dettaglio il titolo e sotto «Cod. 3532».
+  - **Ordine di accettazione** Word e PDF: riga «Controllo» con il titolo e riga «Cod.» sotto.
+  - **Ordine dei privati**: colonna «Cod.» nel riepilogo; «Analisi – *titolo*» e sotto «Cod. 3532»; anche nell'Allegato 1.
+  - **Contratto di consulenza**: il titolo dell'analisi e sotto «Cod. 3532».
+- Le offerte già firmate (salvate come PDF con impronta) non cambiano. Un documento scaricato di nuovo esce con le regole
+  di oggi.
+- Le pagine interne dei colleghi non cambiano (restano «(ID …)»).
+- Guide aggiornate: «Titoli per il cliente» (dove va il titolo) e «Preventivi analisi» (come compare il controllo).
+- Nessuna migrazione. Nessuna email.
+- Test: 882 Laboratorio AI (13 nuovi in TitoliClienteNeiDocumentiTest: regola del titolo, riga del codice e i documenti
+  veri generati: preventivo Word e PDF, offerta laboratorio PDF e portale, ordine di accettazione Word e PDF, ordine dei
+  privati, contratto).
+- File: Core: TitoliCliente/TitoliNeiDocumenti.cs (nuovo), Offerte/LaboratoriEsterniPerCliente.cs (TitoloControllo);
+  Dati: LaboratorioAI/FonteLaboratoriPerCliente.cs (legge i titoli confermati); Documenti: CodiceControlloPdf.cs (nuovo,
+  riga «Cod.» per PDF e Word), TestiOfferta.cs, OffertaDocx.cs, GeneratoreOffertaPreventivo.cs, GeneratoreOffertaCliente.cs,
+  OrdineAccettazioneDocx.cs, GeneratoreOrdineAccettazione.cs, OrdinePrivatoDocx.cs, ContrattoConsulenzaDocx.cs; Portale:
+  wwwroot/js/portale.js; Web: Views/Guide/_TitoliCliente.cshtml, _Preventivi.cshtml, Navigazione/Guide.cs; test:
+  TitoliClienteNeiDocumentiTest.cs, DocumentiSenzaNomeLaboratorioTest.cs, LaboratoriEsterniPerClienteTest.cs.
+
+
+## 11/12/2026 – Codice solo per i controlli ArcLab; laboratori monitorati: numero unico solo fra gli attivi
+
+Richieste di Mirko dopo la seconda parte dei titoli.
+- **Documenti per il cliente: nessun codice per i controlli non ancora in ArcLab.** Una proposta di controllo («P0012»)
+  o un controllo libero («L00001») non ha la riga «Cod.»; in un gruppo si citano solo i codici ArcLab
+  («3532-L00002» → «Cod. 3532»). Nelle pagine interne P… e L… restano. Nota aggiunta anche in
+  definizione-proposta-controlli-preventivi.md §3.
+- **Laboratori esterni monitorati (ACCREDIA)**: il controllo «numero già usato» non conta più le voci disattivate. Si può
+  così disattivare la voce doppia di un laboratorio (es. Protex Italia, Id ArcLab 1674573663) e aggiungere quella attiva
+  con lo stesso numero e sede. Riattivare una voce con un numero già usato da un laboratorio attivo resta vietato.
+  I controlli ACCREDIA lavorano solo sui laboratori attivi, quindi la voce disattivata non dà fastidio.
+- **Migrazione `AccreditamentiNumeroUnicoSoloAttivi`**: l'indice unico su numero e sede di `labesterni.Accreditamenti`
+  vale solo per le righe attive (`[Attivo] = 1`). Nessuna colonna e nessun dato cambiano. File creato; da applicare su
+  LaboratorioAI_Test dopo l'ok di Mirko.
+- **Punto aperto** nella definizione dei titoli: copia PDF con impronta salvata quando preventivo o ordine passa a
+  «Inviato», e scaricamento da quella copia (da definire).
+- Test: 882 Laboratorio AI (aggiornati i casi della riga del codice; nuovo: proposte e controlli liberi senza codice).
+- File: Core/TitoliCliente/TitoliNeiDocumenti.cs, Documenti/TestiOfferta.cs, Dati: Accreditamenti/ServizioLaboratoriMonitorati.cs,
+  Configurazioni/ConfigurazioniAccreditamentiEsterni.cs, migrazione; guida _Preventivi.cshtml; definizioni
+  analisi-titoli-cliente-controlli.md e definizione-proposta-controlli-preventivi.md; test TitoliClienteNeiDocumentiTest.cs.
+
+
+## 11/12/2026 – Laboratori monitorati ACCREDIA: nel menu «Aggiungi laboratorio» tutti i laboratori di ArcLab
+
+Segnalazione di Mirko (Oil Control Transformers non compariva).
+- Il menu «Laboratorio (da ArcLab)» della finestra «Aggiungi laboratorio» (Laboratori Esterni › Laboratori esterni
+  monitorati) usava la lista dei filtri della pagina, che contiene solo i laboratori con almeno una prova in ArcLab
+  (`rigametodo`). Mancavano così i laboratori senza prove: Oil Control Transformers, la voce attiva di Protex, ALS
+  Italia, Neotron.
+- Ora il menu mostra **tutti** i laboratori di LabEsterno, con accanto «— non attivo» e/o «— nessuna prova in ArcLab».
+  La lista dei filtri della pagina, di Invio campioni e di Richieste esterne non cambia.
+- Migrazione `AccreditamentiNumeroUnicoSoloAttivi` (voce precedente) **applicata su LaboratorioAI_Test** e verificata:
+  indice `IX_Accreditamenti_NumeroAccreditamento_Sede` unico con filtro `[Attivo]=(1)`.
+- ArcLab: solo lettura (query nuova `LaboratoriPerMonitoraggioAsync`). Nessuna migrazione nuova. Nessuna email.
+- Provato sull'app in locale: il menu elenca 22 laboratori, Oil Control compreso. Test: 882 Laboratorio AI.
+- File: Core/Modelli/ModelliRicerca.cs (`LaboratorioPerMonitoraggio`), Core/Repository/IRepositoryLaboratoriEsterni.cs,
+  Dati/ArcLab/Repository/RepositoryLaboratoriEsterni.cs, Web/Controllers/LaboratoriEsterniController.cs
+  (`api/laboratori-esterni/accreditamenti/laboratori-arclab`), wwwroot/js/moduli/laboratori-esterni.js.
+
+
+## 11/12/2026 – Pulizia dei documenti: numeri ACCREDIA vecchi da una lista fissa, non più dal nome ArcLab
+
+Mirko ha tolto i numeri dai nomi dei laboratori in ArcLab: il numero ACCREDIA sta solo in `LabEsterno.NumeroAccredia`.
+- La pulizia dei documenti per il cliente non legge più il numero dal nome. Toglie il numero della colonna e i numeri
+  vecchi (prima del 2025) di una lista fissa nel codice, legata all'Id del laboratorio (`NumeriAccreditamentoStorici`:
+  es. EPTA NORD «0282», ARPAM «0271», WHITE LAB «0183L»).
+- Controllato: nessun'altra parte del programma usava il numero nel nome (il riquadro «Numero ACCREDIA diverso in
+  ArcLab» confronta la colonna con il numero monitorato; il monitoraggio usa la sua tabella; gli elenchi mostrano il nome).
+- Pulizia rilanciata sui 1829 controlli attivi di ArcLab (sola lettura): nessun titolo per il cliente contiene un numero
+  ACCREDIA, vecchio o nuovo.
+- Definizione dei titoli: aggiunti i punti aperti «documenti in inglese con FraseInglese» ed «Excel certificato della
+  Consultazione resta interno».
+- Test: 883 Laboratorio AI (nuovo: numeri vecchi dalla lista fissa con i nomi senza numero). Nessuna migrazione. Nessuna email.
+- File: Core/Offerte/NumeriAccreditamentoStorici.cs (nuovo), Core/Offerte/LaboratoriEsterniPerCliente.cs,
+  tests/LaboratoriEsterniPerClienteTest.cs, docs/definizioni/analisi-titoli-cliente-controlli.md.

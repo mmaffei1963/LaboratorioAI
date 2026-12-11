@@ -9,6 +9,12 @@ public interface IRepositoryLaboratoriEsterni
     Task<IReadOnlyList<VoceAnagrafica>> LaboratoriAsync(CancellationToken ct = default);
 
     /// <summary>
+    /// 11/12/2026 (Mirko): tutti i laboratori di LabEsterno, attivi e no, anche senza prove, con il numero di righe di
+    /// prova in ArcLab: per il menu «Aggiungi laboratorio» dei monitorati ACCREDIA.
+    /// </summary>
+    Task<IReadOnlyList<LaboratorioPerMonitoraggio>> LaboratoriPerMonitoraggioAsync(CancellationToken ct = default);
+
+    /// <summary>
     /// Tutti i laboratori esterni con la relativa frase (LabEsterno.Frase), da usare
     /// nei preventivi per comporre i metodi in subappalto a campo libero.
     /// </summary>

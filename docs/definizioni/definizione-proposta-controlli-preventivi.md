@@ -92,6 +92,8 @@ Stato: **realizzata il 09/12/2026**: punto 1; punto 3 (migrazione `ProposteContr
 ## 3. Proposta usabile subito nel preventivo (seconda fase)
 - In Preventivi analisi «Aggiungi proposta controllo», con il tipo di riga che esiste già; la riga copia i metodi della
   proposta. Nell'offerta: «ANALISI DI LABORATORIO — Nome (proposta P0012)».
+  *(11/12/2026, Mirko: nei documenti per il cliente l'intestazione è «Analisi di laboratorio – Nome» senza codice, perché
+  il controllo non è ancora in ArcLab; il codice P0012 resta nelle pagine interne. Vedi analisi-titoli-cliente-controlli.md §8.)*
 - **Anche le bozze** (decisione 2), ma il preventivo **non si invia né si stampa in definitivo** finché la proposta non è
   approvata.
 - Accreditamento e §: metodi esistenti come oggi; i metodi nuovi esterni hanno il laboratorio, quindi § e frase del
