@@ -22,7 +22,9 @@ public sealed class ServizioTitoliCliente
 {
     private static readonly TimeSpan DurataArcLab = TimeSpan.FromMinutes(10);
     private const string ChiaveArcLab = "titoli-cliente|arclab";
-    private const int TokenUscitaPerParametro = 45, TokenUscitaPerMatrice = 20, TokenUscitaTitolo = 80;
+    // 14/12/2026: 45 e 20 erano troppo pochi (invii 1 e 2 di produzione: risposte dei parametri tagliate a metà, circa 65-85
+    // token per voce con il riquadro ```json e gli spazi). Il limite è solo un tetto: si paga quello che l'AI scrive davvero.
+    private const int TokenUscitaPerParametro = 100, TokenUscitaPerMatrice = 40, TokenUscitaTitolo = 80;
 
     private readonly ContestoLaboratorioAI _ctx;
     private readonly IRepositoryTitoliControlli _arclab;
@@ -616,10 +618,38 @@ public sealed class ServizioTitoliCliente
         g.Stato = StatoGenerazioneTitoli.Completata;
         g.DataFine = DateTime.UtcNow;
         var errori = risultati.Count(r => !r.Riuscito);
-        g.Esito = Taglia($"{dettaglio}{(errori > 0 ? $" {errori} richieste non riuscite da Anthropic." : "")} Token {g.TokenIngresso:N0} + {g.TokenUscita:N0}, " +
+        g.Esito = Taglia($"{dettaglio}{(errori > 0 ? $" {errori} richieste non riuscite da Anthropic." : "")}{Troncate(risultati)} Token {g.TokenIngresso:N0} + {g.TokenUscita:N0}, " +
                          $"costo circa {IstruzioniAiTitoli.Dollari(g.CostoUsd.Value)} (stimato {IstruzioniAiTitoli.Dollari(g.CostoStimatoUsd ?? 0)}).", 2000);
         await _ctx.SaveChangesAsync(ct);
     }
+
+    private static string Troncate(IReadOnlyList<RisultatoLotto> risultati) => risultati.Count(r => r.Troncato) is var n and > 0
+        ? $" {n} risposte tagliate dal limite di lunghezza: salvate solo le voci complete, le altre restano da proporre." : "";
+
+    /// <summary>
+    /// «Rileggi risposte» (14/12/2026): rilegge da Anthropic le risposte di un invio già completato (restano disponibili 29
+    /// giorni) e salva le proposte che mancano, senza un nuovo invio e senza costi. Non tocca voci e titoli già confermati.
+    /// </summary>
+    public async Task<string> RileggiAsync(GenerazioneTitoli g, CancellationToken ct)
+    {
+        if (g.Stato != StatoGenerazioneTitoli.Completata || g.IdLottoAnthropic is null)
+            throw new InvalidOperationException("Si possono rileggere solo gli invii completati.");
+        if (g.DataInvio < DateTime.UtcNow.AddDays(-GiorniRisposteRileggibili))
+            throw new InvalidOperationException($"Le risposte di Anthropic restano disponibili solo {GiorniRisposteRileggibili} giorni.");
+        var risultati = await _lotti.RisultatiAsync(g.IdLottoAnthropic, ct);
+        var (riusciti, _, dettaglio) = g.Tipo == TipoGenerazioneTitoli.Glossario
+            ? await SalvaGlossarioAsync(g, risultati, ct)
+            : await SalvaTitoliAsync(g, risultati, ct);
+        g.NumeroRiusciti += (g.Tipo == TipoGenerazioneTitoli.Glossario ? riusciti : 0);
+        var esito = $"Rilette il {DateTime.Now:dd/MM HH:mm}: {dettaglio}{Troncate(risultati)}";
+        g.Esito = Taglia($"{g.Esito} {esito}", 2000);
+        await _ctx.SaveChangesAsync(ct);
+        await _audit.RegistraAsync(AreaFunzionale.Controlli, "controlli.titoli.rilette", EsitoOperazione.Successo, "GenerazioneTitoli",
+            g.IdGenerazione.ToString(), new { g.IdLottoAnthropic, Riusciti = riusciti }, ct);
+        return esito;
+    }
+
+    public const int GiorniRisposteRileggibili = 29;
 
     private async Task<(int, int, string)> SalvaGlossarioAsync(GenerazioneTitoli g, IReadOnlyList<RisultatoLotto> risultati, CancellationToken ct)
     {

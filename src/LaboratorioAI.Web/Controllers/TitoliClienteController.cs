@@ -135,7 +135,10 @@ public class TitoliClienteController : Controller
     {
         g.IdGenerazione, Tipo = g.Tipo == TipoGenerazioneTitoli.Glossario ? "Glossario" : "Titoli", g.Modello,
         Stato = g.Stato switch { StatoGenerazioneTitoli.InCorso => "In corso", StatoGenerazioneTitoli.Completata => "Completata", StatoGenerazioneTitoli.Annullata => "Annullata", _ => "Errore" },
-        g.NumeroControlli, g.NumeroRichieste, g.NumeroRiusciti, g.NumeroScartati, g.CostoStimatoUsd, g.CostoUsd, g.Esito, g.NomeUtente, g.DataInvio, g.DataFine
+        g.NumeroControlli, g.NumeroRichieste, g.NumeroRiusciti, g.NumeroScartati, g.CostoStimatoUsd, g.CostoUsd, g.Esito, g.NomeUtente, g.DataInvio, g.DataFine,
+        // 14/12/2026: «Rileggi risposte» per gli invii completati di cui Anthropic conserva ancora le risposte
+        Rileggibile = g.Stato == StatoGenerazioneTitoli.Completata && g.IdLottoAnthropic != null
+                      && g.DataInvio >= DateTime.UtcNow.AddDays(-ServizioTitoliCliente.GiorniRisposteRileggibili)
     }));
 
     [HttpPost("api/titoli-cliente/invii/{id:int}/controlla")]
@@ -146,5 +149,15 @@ public class TitoliClienteController : Controller
         try { await _servizio.ControllaAsync(g, ct); }
         catch (HttpRequestException ex) { return BadRequest(new { messaggio = ex.Message }); }
         return Json(new { g.Esito });
+    }
+
+    /// <summary>14/12/2026: rilegge le risposte già pagate di un invio completato e salva le proposte mancanti (nessun nuovo invio).</summary>
+    [HttpPost("api/titoli-cliente/invii/{id:int}/rileggi")]
+    public async Task<IActionResult> Rileggi(int id, [FromServices] LaboratorioAI.Dati.LaboratorioAI.ContestoLaboratorioAI ctx, CancellationToken ct)
+    {
+        var g = await ctx.GenerazioniTitoli.FindAsync([id], ct);
+        if (g is null) return NotFound(new { messaggio = "Invio non trovato." });
+        try { return Json(new { esito = await _servizio.RileggiAsync(g, ct) }); }
+        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException) { return BadRequest(new { messaggio = ex.Message }); }
     }
 }

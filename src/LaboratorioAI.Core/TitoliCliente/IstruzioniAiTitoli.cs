@@ -136,13 +136,25 @@ public static class IstruzioniAiTitoli
 
     private static readonly JsonSerializerOptions Lettura = new() { PropertyNameCaseInsensitive = true, AllowTrailingCommas = true, NumberHandling = JsonNumberHandling.AllowReadingFromString };
 
+    /// <summary>
+    /// Legge l'array JSON della risposta. 14/12/2026: se la risposta è tagliata (limite di token raggiunto) o un elemento è
+    /// rovinato, salva comunque gli oggetti completi uno per uno, invece di buttare tutta la risposta.
+    /// </summary>
     public static List<T> LeggiElenco<T>(string testo)
     {
         var i = testo.IndexOf('['); var f = testo.LastIndexOf(']');
-        if (i < 0 || f <= i) return [];
-        try { return JsonSerializer.Deserialize<List<T>>(testo[i..(f + 1)], Lettura) ?? []; }
-        catch (JsonException) { return []; }
+        if (i >= 0 && f > i)
+            try { return JsonSerializer.Deserialize<List<T>>(testo[i..(f + 1)], Lettura) ?? []; }
+            catch (JsonException) { /* ripiego qui sotto */ }
+        var elenco = new List<T>();
+        foreach (System.Text.RegularExpressions.Match m in OggettoSemplice.Matches(i >= 0 ? testo[i..] : testo))
+            try { if (JsonSerializer.Deserialize<T>(m.Value, Lettura) is { } x) elenco.Add(x); }
+            catch (JsonException) { /* oggetto rovinato: saltato */ }
+        return elenco;
     }
+
+    // Un oggetto JSON piatto { … } senza oggetti o array dentro (le voci del glossario sono così).
+    private static readonly System.Text.RegularExpressions.Regex OggettoSemplice = new(@"\{[^{}\[\]]*\}");
 
     public static SceltaTitoloAi? LeggiScelta(string testo)
     {

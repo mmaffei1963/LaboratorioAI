@@ -18,6 +18,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- 14/12/2026: risposte reali dell'AI usate nei test -->
+    <None Update="Dati\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\LaboratorioAI.Core\LaboratorioAI.Core.csproj" />
     <!-- 10/12/2026: per il test che genera i documenti per il cliente e controlla che non ci sia il nome del laboratorio esterno -->
     <ProjectReference Include="..\..\src\LaboratorioAI.Documenti\LaboratorioAI.Documenti.csproj" />

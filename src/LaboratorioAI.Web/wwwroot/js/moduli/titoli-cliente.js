@@ -300,9 +300,17 @@ async function caricaInvii() {
             <td class="numerico">${g.costoStimatoUsd != null ? '$' + g.costoStimatoUsd.toFixed(2) : ''}</td>
             <td class="numerico">${g.costoUsd != null ? '$' + g.costoUsd.toFixed(2) : ''}</td>
             <td style="white-space:normal">${esc(g.esito || '')}</td>
-            <td>${g.stato === 'In corso' ? '<button type="button" class="pulsante pulsante-tenue i-controlla">Controlla ora</button>' : ''}</td>`;
+            <td>${g.stato === 'In corso' ? '<button type="button" class="pulsante pulsante-tenue i-controlla">Controlla ora</button>' : ''}
+                ${g.rileggibile ? '<button type="button" class="pulsante pulsante-tenue i-rileggi" title="Rilegge le risposte già ricevute da Anthropic e salva le proposte che mancano. Non è un nuovo invio: non costa nulla.">Rileggi risposte</button>' : ''}</td>`;
         tr.querySelector('.i-controlla')?.addEventListener('click', async () => {
             try { await post(`/api/titoli-cliente/invii/${g.idGenerazione}/controlla`); await caricaInvii(); } catch (e) { msg($('msg-generale'), e.message, true); }
+        });
+        // 14/12/2026: rilettura gratuita delle risposte di un invio completato
+        tr.querySelector('.i-rileggi')?.addEventListener('click', async (ev) => {
+            if (!confirm(`Rileggere le risposte dell'invio n. ${g.idGenerazione}? Si salvano solo le proposte che mancano; nessun nuovo invio, nessun costo.`)) return;
+            ev.target.disabled = true;
+            try { const r = await post(`/api/titoli-cliente/invii/${g.idGenerazione}/rileggi`); msg($('msg-generale'), r.esito); await caricaInvii(); }
+            catch (e) { msg($('msg-generale'), e.message, true); ev.target.disabled = false; }
         });
         corpo.appendChild(tr);
     }

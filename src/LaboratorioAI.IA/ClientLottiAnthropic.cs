@@ -11,8 +11,11 @@ public sealed record RichiestaLotto(string Id, string Sistema, string Messaggio,
 /// <summary>Stato di un invio a lotti.</summary>
 public sealed record StatoLotto(string Id, bool Terminato, int InCorso, int Riusciti, int Errori, int Annullati, int Scaduti);
 
-/// <summary>Risultato di una richiesta: testo (se riuscita) o motivo dell'errore, e token usati.</summary>
-public sealed record RisultatoLotto(string Id, bool Riuscito, string Testo, string? Errore, int TokenIngresso, int TokenUscita);
+/// <summary>
+/// Risultato di una richiesta: testo (se riuscita) o motivo dell'errore, e token usati. Troncato = la risposta si è fermata
+/// al limite di token (stop_reason «max_tokens», 14/12/2026): il testo è incompleto.
+/// </summary>
+public sealed record RisultatoLotto(string Id, bool Riuscito, string Testo, string? Errore, int TokenIngresso, int TokenUscita, bool Troncato = false);
 
 /// <summary>
 /// Invio «a lotti» (Message Batches API) di Anthropic, 10/12/2026: costa la metà e risponde entro 24 ore. Usato per i titoli
@@ -91,7 +94,7 @@ public class ClientLottiAnthropic : IClientLottiAnthropic
                 var u = m.Usage;
                 var ingresso = (u?.InputTokens ?? 0) + (u?.CacheCreationInputTokens ?? 0) + (u?.CacheReadInputTokens ?? 0);
                 esiti.Add(new RisultatoLotto(r.Id, true, string.Concat(m.Content.Where(b => b.Type == "text").Select(b => b.Text)), null,
-                    ingresso, u?.OutputTokens ?? 0));
+                    ingresso, u?.OutputTokens ?? 0, m.StopReason == "max_tokens"));
             }
             else
             {
@@ -153,6 +156,7 @@ public class ClientLottiAnthropic : IClientLottiAnthropic
     private sealed class MessaggioApi
     {
         [JsonPropertyName("content")] public List<BloccoApi> Content { get; set; } = [];
+        [JsonPropertyName("stop_reason")] public string? StopReason { get; set; }
         [JsonPropertyName("usage")] public ConsumoApi? Usage { get; set; }
     }
 

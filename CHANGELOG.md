@@ -2235,3 +2235,24 @@ Mirko ha tolto i numeri dai nomi dei laboratori in ArcLab: il numero ACCREDIA st
 - Test: 883 Laboratorio AI (nuovo: numeri vecchi dalla lista fissa con i nomi senza numero). Nessuna migrazione. Nessuna email.
 - File: Core/Offerte/NumeriAccreditamentoStorici.cs (nuovo), Core/Offerte/LaboratoriEsterniPerCliente.cs,
   tests/LaboratoriEsterniPerClienteTest.cs, docs/definizioni/analisi-titoli-cliente-controlli.md.
+
+
+## 14/12/2026 – Titoli per il cliente: risposte dell'AI tagliate e pulsante «Rileggi risposte»
+
+Problema in produzione: gli invii n. 1 (11/12) e n. 2 (14/12) del glossario hanno dato «0 parametri proposti».
+- Causa (verificata in sola lettura su log, `controlli.GenerazioniTitoli` e risposte dei lotti rilette da Anthropic): il
+  limite di lunghezza delle risposte sui parametri era troppo basso (45 token per parametro: 2.100 per 40 parametri). L'AI
+  si è fermata a metà elenco (stop_reason «max_tokens»; invio 2: 2.100 + 1.785 = 3.885 token, esattamente il limite) e il
+  programma, non trovando la «]» finale, scartava tutta la risposta senza dirlo. Le matrici, più corte, sono passate.
+- Correzioni:
+  - limite portato a 100 token per parametro e 40 per matrice (è solo un tetto: si paga quello che l'AI scrive);
+  - lettura tollerante: da una risposta tagliata o con un elemento rovinato si salvano le voci complete;
+  - l'esito dell'invio dice quante risposte sono state tagliate;
+  - scheda «Invii all'AI»: pulsante **«Rileggi risposte»** sugli invii completati (entro 29 giorni): rilegge da Anthropic le
+    risposte già pagate e salva le proposte che mancano, senza nuovo invio e senza costi. Non tocca voci o titoli confermati.
+- Con le risposte di produzione: «Rileggi» sull'invio 1 recupera 58 parametri su 73, sull'invio 2 altri 2 (60 in tutto);
+  i 13 rimasti si propongono con un nuovo invio (pochi centesimi).
+- Test: 887 (nuovo `RisposteAiTitoliTest`, con la risposta reale tagliata dell'invio 1 in `tests/.../Dati/`). Nessuna migrazione.
+- File: Core/TitoliCliente/IstruzioniAiTitoli.cs, IA/ClientLottiAnthropic.cs, Web/Servizi/ServizioTitoliCliente.cs,
+  Web/Controllers/TitoliClienteController.cs, Web/wwwroot/js/moduli/titoli-cliente.js, tests/RisposteAiTitoliTest.cs,
+  tests/Dati/risposta-glossario-troncata-20261211.txt, tests/LaboratorioAI.Core.Tests.csproj, Views/Guide/_TitoliCliente.cshtml.

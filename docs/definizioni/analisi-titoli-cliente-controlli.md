@@ -462,3 +462,9 @@ storico).
   `LabEsterno.FraseInglese`, tolto l'eventuale punto finale, seguita da «– test not accredited by our Laboratory».
 - **Excel «certificato» della Consultazione**: resta un'esportazione interna; contiene nome e numero ACCREDIA del
   laboratorio esterno e non va mandato al cliente. Non si tocca.
+
+### Risposte dell'AI tagliate (14/12/2026)
+- Il limite di lunghezza delle risposte è un tetto, non un costo: va largo (100 token per parametro, 40 per matrice).
+- Se una risposta arriva tagliata si salvano le voci complete e l'esito lo dice; le altre restano da proporre al prossimo invio.
+- Le risposte dei lotti non si conservano nel database: Anthropic le tiene 29 giorni e il pulsante «Rileggi risposte» le
+  rilegge gratis.
