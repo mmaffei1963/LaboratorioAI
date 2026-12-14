@@ -40,7 +40,8 @@ public class TitoliClienteController : Controller
         return Json(righe.Select(r => new
         {
             r.IdControllo, r.TitoloArcLab, r.Campioni2Anni, r.MatriceArcLab, r.Matrice, r.Stato, r.Motivi, r.TitoloProposto, r.Stile, r.Origine,
-            Esiti = Esiti(r.Esiti), r.Confermabile, r.TitoloConfermato, r.ConfermatoDa, r.DataConferma, r.MancaGlossario, r.TitoloAlCliente
+            Esiti = Esiti(r.Esiti), r.Confermabile, r.TitoloConfermato, r.ConfermatoDa, r.DataConferma, r.MancaGlossario, r.TitoloAlCliente,
+            r.Parametri   // 14/12/2026: parametri accanto al titolo
         }));
     }
 

@@ -50,6 +50,12 @@ public sealed record VoceGlossarioMatrice(int? IdMatrice, string NomeCliente, IR
 
 public sealed record ParametroOrdinato(int IdParametro, string Nome, byte Categoria, bool LimiteDiLegge);
 
+/// <summary>Parametro mostrato accanto al titolo: nome del glossario e se il titolo lo cita (14/12/2026).</summary>
+public sealed record ParametroDaRivedere(string Nome, bool Citato);
+
+/// <summary>Parametri del controllo per la revisione del titolo (14/12/2026).</summary>
+public sealed record ParametriDaRivedere(IReadOnlyList<ParametroDaRivedere> Citabili, IReadOnlyList<string> SenzaGlossario, int NonNelTitolo);
+
 /// <summary>Quello che le regole ricavano da un controllo, prima di comporre il titolo.</summary>
 public sealed record PreparazioneTitolo(
     int IdControllo,
@@ -139,6 +145,18 @@ public static class RegoleTitoliCliente
         }
 
         return new PreparazioneTitolo(d.IdControllo, matrice, ordinati, micro && chim, tipo, uc > 1 ? uc : null, senza, matriceSenza, nonTrovata);
+    }
+
+    /// <summary>
+    /// Parametri del controllo da mostrare accanto al titolo per rivederlo (14/12/2026): nomi del glossario in ordine di
+    /// importanza (Citato = il titolo li nomina), parametri senza voce nel glossario, quanti «non vanno nel titolo».
+    /// </summary>
+    public static ParametriDaRivedere PerRevisione(PreparazioneTitolo p, int parametriTotali, string? titolo)
+    {
+        var t = titolo ?? "";
+        var citabili = p.Parametri.Select(x => new ParametroDaRivedere(x.Nome, t.Contains(x.Nome, StringComparison.OrdinalIgnoreCase))).ToList();
+        var senza = p.ParametriSenzaGlossario.Select(x => x.NomeArcLab.Trim()).ToList();
+        return new ParametriDaRivedere(citabili, senza, Math.Max(0, parametriTotali - citabili.Count - senza.Count));
     }
 
     /// <summary>Famiglia del glossario (senza IdMatrice) con la parola più lunga trovata nel testo.</summary>

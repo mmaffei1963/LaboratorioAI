@@ -2256,3 +2256,17 @@ Problema in produzione: gli invii n. 1 (11/12) e n. 2 (14/12) del glossario hann
 - File: Core/TitoliCliente/IstruzioniAiTitoli.cs, IA/ClientLottiAnthropic.cs, Web/Servizi/ServizioTitoliCliente.cs,
   Web/Controllers/TitoliClienteController.cs, Web/wwwroot/js/moduli/titoli-cliente.js, tests/RisposteAiTitoliTest.cs,
   tests/Dati/risposta-glossario-troncata-20261211.txt, tests/LaboratorioAI.Core.Tests.csproj, Views/Guide/_TitoliCliente.cshtml.
+
+
+## 14/12/2026 – Titoli per il cliente: titolo leggibile e parametri accanto
+
+Scheda «Titoli» della pagina Titoli per il cliente:
+- il titolo per il cliente si vede per intero, come testo che va a capo (prima la casella stretta lo tagliava,
+  es. «Ghiaccio – Microbiologica (E.»); la colonna è più larga e «Controlli» più stretta;
+- la casella per correggerlo compare solo con «Modifica e conferma» (poi «Salva e conferma» o «Annulla»);
+- accanto al titolo c'è l'elenco dei parametri del controllo con i nomi del glossario, in ordine di importanza: in grassetto
+  quelli citati nel titolo, in giallo quelli senza voce nel glossario, e quanti «non vanno nel titolo».
+- Test: nuovo `ParametriDaRivedereTest`. Nessuna migrazione.
+- File: Core/TitoliCliente/RegoleTitoliCliente.cs (PerRevisione), Web/Servizi/ServizioTitoliCliente.cs,
+  Web/Controllers/TitoliClienteController.cs, Web/wwwroot/js/moduli/titoli-cliente.js, Views/TitoliCliente/Index.cshtml,
+  Views/Guide/_TitoliCliente.cshtml, tests/RegoleTitoliClienteTest.cs.

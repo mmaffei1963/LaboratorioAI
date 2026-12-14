@@ -39,6 +39,17 @@ function esitiHtml(esiti) {
     return esiti.map(e => `<div style="color:${e.errore ? '#b00' : '#9a6700'}">${e.errore ? '✖' : '⚠'} ${esc(e.messaggio)}</div>`).join('');
 }
 
+// 14/12/2026: parametri del controllo accanto al titolo (nomi del glossario in ordine di importanza; in grassetto quelli citati)
+function parametriHtml(par) {
+    if (!par) return '';
+    const righe = par.citabili.map(x => `<li${x.citato ? ' style="font-weight:600"' : ''}>${esc(x.nome)}</li>`)
+        .concat(par.senzaGlossario.map(n => `<li style="color:#9a6700">${esc(n)} (manca glossario)</li>`));
+    return `<div class="t-parametri" style="flex:0 1 15rem;min-width:11rem">
+        <div class="sottotesto">Parametri${par.citabili.some(x => x.citato) ? ' (in grassetto quelli nel titolo)' : ''}</div>
+        <ul style="margin:.2rem 0 0 1rem;padding:0">${righe.join('') || '<li class="sottotesto">nessuno da citare</li>'}</ul>
+        ${par.nonNelTitolo ? `<div class="sottotesto">+ ${par.nonNelTitolo} che non vanno nel titolo</div>` : ''}</div>`;
+}
+
 function filtrati() {
     const stato = $('f-stato').value, matrice = $('f-matrice').value, motivo = $('f-motivo').value;
     const cerca = $('f-cerca').value.trim().toLowerCase(), conProposta = $('f-proposta').checked;
@@ -56,14 +67,20 @@ function rigaTitolo(r) {
     const motivi = r.motivi.length ? `<div class="sottotesto">${r.motivi.map(esc).join(' · ')}</div>` : '';
     let colTitolo, colControlli, azioni;
     if (r.stato === 'mancaglossario') {
-        colTitolo = `<div class="sottotesto">Al cliente ora: ${esc(r.titoloAlCliente)}</div>`;
+        colTitolo = `<div style="display:flex;gap:1rem;flex-wrap:wrap"><div style="flex:1 1 18rem"><div class="sottotesto">Al cliente ora: ${esc(r.titoloAlCliente)}</div></div>${parametriHtml(r.parametri)}</div>`;
         colControlli = r.mancaGlossario.map(m => `<div style="color:#9a6700">manca: ${esc(m)}</div>`).join('');
         azioni = '';
     } else {
-        colTitolo = `<input type="text" class="t-titolo" value="${esc(testo)}" maxlength="100" style="width:100%" />
+        // 14/12/2026: titolo completo come testo che va a capo; la casella compare solo con «Modifica e conferma»
+        colTitolo = `<div style="display:flex;gap:1rem;flex-wrap:wrap"><div style="flex:1 1 18rem">
+            <div class="t-testo" style="font-size:1.05rem;font-weight:600;overflow-wrap:anywhere">${testo ? esc(testo) : '<span class="sottotesto">nessuna proposta</span>'}</div>
+            <div class="t-editor" style="display:none;margin:.3rem 0">
+                <textarea class="t-titolo" maxlength="100" rows="2" style="width:100%;font-size:1rem">${esc(testo)}</textarea>
+                <button type="button" class="pulsante pulsante-tenue t-annulla">Annulla</button></div>
             <div><span class="t-conta">${contatore(testo)}</span> <span class="sottotesto">${r.stile ? 'stile ' + esc(r.stile) : ''}${r.origine ? ' · ' + esc(r.origine) : ''}</span></div>
             ${r.stato === 'confermato' ? `<div class="sottotesto">confermato da ${esc(r.confermatoDa || '')} ${r.dataConferma ? new Date(r.dataConferma).toLocaleDateString('it-IT') : ''}</div>`
-              : `<div class="sottotesto">Al cliente ora: ${esc(r.titoloAlCliente)}</div>`}`;
+              : `<div class="sottotesto">Al cliente ora: ${esc(r.titoloAlCliente)}</div>`}
+            </div>${parametriHtml(r.parametri)}</div>`;
         colControlli = `<div class="t-esiti">${testo ? esitiHtml(r.esiti) : (r.mancaGlossario.length ? r.mancaGlossario.map(m => `<div style="color:#9a6700">manca: ${esc(m)}</div>`).join('') : '<span class="sottotesto">nessuna proposta</span>')}</div>`;
         azioni = (r.stato === 'daconfermare' && r.confermabile ? '<button type="button" class="pulsante t-conferma">Conferma</button> ' : '')
             + '<button type="button" class="pulsante pulsante-tenue t-modifica">Modifica e conferma</button>'
@@ -80,6 +97,7 @@ function rigaTitolo(r) {
     const input = tr.querySelector('.t-titolo');
     if (input) {
         let attesa;
+        input.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });   // il titolo è una riga sola
         input.addEventListener('input', () => {
             tr.querySelector('.t-conta').innerHTML = contatore(input.value);
             clearTimeout(attesa);
@@ -89,8 +107,22 @@ function rigaTitolo(r) {
         });
     }
     tr.querySelector('.t-conferma')?.addEventListener('click', () => conferma([r.idControllo]));
-    tr.querySelector('.t-modifica')?.addEventListener('click', async () => {
+    const editor = tr.querySelector('.t-editor'), pulsanteModifica = tr.querySelector('.t-modifica');
+    const chiudiEditor = () => {
+        editor.style.display = 'none'; tr.querySelector('.t-testo').style.display = '';
+        input.value = testo; tr.querySelector('.t-conta').innerHTML = contatore(testo);
+        if (testo) tr.querySelector('.t-esiti').innerHTML = esitiHtml(r.esiti);
+        pulsanteModifica.textContent = 'Modifica e conferma';
+    };
+    tr.querySelector('.t-annulla')?.addEventListener('click', chiudiEditor);
+    pulsanteModifica?.addEventListener('click', async () => {
         const m = tr.querySelector('.t-msg');
+        if (editor.style.display === 'none') {   // primo clic: apre la casella
+            editor.style.display = ''; tr.querySelector('.t-testo').style.display = 'none';
+            pulsanteModifica.textContent = 'Salva e conferma';
+            input.focus(); input.setSelectionRange(input.value.length, input.value.length);
+            return;
+        }
         try {
             await post(`/api/titoli-cliente/${r.idControllo}/modifica`, { titolo: input.value });
             msg(m, 'confermato'); await caricaTitoli(false);

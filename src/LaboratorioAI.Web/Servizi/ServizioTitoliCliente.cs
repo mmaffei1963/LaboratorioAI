@@ -142,7 +142,7 @@ public sealed class ServizioTitoliCliente
         int IdControllo, string TitoloArcLab, int Campioni2Anni, string? MatriceArcLab, string? Matrice,
         string Stato, IReadOnlyList<string> Motivi, string? TitoloProposto, string? Stile, string? Origine,
         IReadOnlyList<EsitoVerifica> Esiti, bool Confermabile, string? TitoloConfermato, string? ConfermatoDa, DateTime? DataConferma,
-        IReadOnlyList<string> MancaGlossario, string TitoloAlCliente);
+        IReadOnlyList<string> MancaGlossario, string TitoloAlCliente, ParametriDaRivedere Parametri);
 
     public const string StatoDaConfermare = "daconfermare", StatoConfermato = "confermato", StatoMancaGlossario = "mancaglossario";
 
@@ -181,7 +181,8 @@ public sealed class ServizioTitoliCliente
             righe.Add(new RigaTitolo(ctrl.IdControllo, ctrl.Titolo, c.Quadro.Uso(ctrl.IdControllo), mp?.Matrice, p.Matrice, stato, motivi,
                 t?.Confermato == false ? t.TitoloCliente : null, t?.Stile, t?.Origine, esiti, confermabile,
                 t?.Confermato == true ? t.TitoloCliente : null, t?.NomeUtenteConferma, t?.DataConferma, manca,
-                TitoloAlCliente(t, ctrl.Titolo, c.Laboratori)));
+                TitoloAlCliente(t, ctrl.Titolo, c.Laboratori),
+                RegoleTitoliCliente.PerRevisione(p, Dati(c.Quadro, ctrl).Parametri.Count, t?.TitoloCliente)));
         }
         return righe;
     }

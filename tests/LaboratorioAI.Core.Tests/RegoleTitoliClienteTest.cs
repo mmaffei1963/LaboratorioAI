@@ -192,3 +192,29 @@ public class RegoleTitoliClienteTest
         Assert.Null(IstruzioniAiTitoli.NomePulito(new string('x', 61), IstruzioniAiTitoli.LunghezzaNomeParametro));
     }
 }
+
+// 14/12/2026: parametri mostrati accanto al titolo nella scheda Titoli.
+public class ParametriDaRivedereTest
+{
+    [Fact]
+    public void Elenco_in_ordine_con_citati_senza_glossario_ed_esclusi()
+    {
+        var righe = new List<ParametroControllo>
+        {
+            new(1, "CBT 22", null, 1, false, 0), new(2, "E. coli (Acqua)", null, 1, false, 1),
+            new(3, "Prelievo", null, 1, false, 2), new(4, "Parametro nuovo", null, 1, false, 3)
+        };
+        var g = new Dictionary<int, VoceGlossarioParametro>
+        {
+            [1] = new(1, "carica batterica a 22 °C", CategorieParametro.AltriMicrobiologici, 10),
+            [2] = new(2, "E. coli", CategorieParametro.IndicatoriFecali, 10),
+            [3] = new(3, "prelievo", CategorieParametro.Escluso, 10)
+        };
+        var p = RegoleTitoliCliente.Prepara(new DatiControlloTitolo(9, "Ghiaccio micro", righe), g, [new VoceGlossarioMatrice(null, "Ghiaccio", ["ghiaccio"])]);
+        var r = RegoleTitoliCliente.PerRevisione(p, righe.Count, "Ghiaccio – Microbiologica (E. coli)");
+        Assert.Equal(["E. coli", "carica batterica a 22 °C"], r.Citabili.Select(x => x.Nome));
+        Assert.Equal([true, false], r.Citabili.Select(x => x.Citato));
+        Assert.Equal(["Parametro nuovo"], r.SenzaGlossario);
+        Assert.Equal(1, r.NonNelTitolo);
+    }
+}
