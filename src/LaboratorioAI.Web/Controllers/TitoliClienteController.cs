@@ -29,6 +29,9 @@ public class TitoliClienteController : Controller
         return View();
     }
 
+    /// <summary>Data UTC letta dal database (Kind non specificato) marcata come UTC: nel JSON esce con «Z» (14/12/2026).</summary>
+    private static DateTime? Utc(DateTime? d) => d is DateTime x ? DateTime.SpecifyKind(x, DateTimeKind.Utc) : null;
+
     private static object Esiti(IEnumerable<EsitoVerifica> esiti) =>
         esiti.Select(e => new { errore = e.Gravita == GravitaVerifica.Errore, messaggio = e.Messaggio });
 
@@ -40,7 +43,7 @@ public class TitoliClienteController : Controller
         return Json(righe.Select(r => new
         {
             r.IdControllo, r.TitoloArcLab, r.Campioni2Anni, r.MatriceArcLab, r.Matrice, r.Stato, r.Motivi, r.TitoloProposto, r.Stile, r.Origine,
-            Esiti = Esiti(r.Esiti), r.Confermabile, r.TitoloConfermato, r.ConfermatoDa, r.DataConferma, r.MancaGlossario, r.TitoloAlCliente,
+            Esiti = Esiti(r.Esiti), r.Confermabile, r.TitoloConfermato, r.ConfermatoDa, DataConferma = Utc(r.DataConferma), r.MancaGlossario, r.TitoloAlCliente,
             r.Parametri   // 14/12/2026: parametri accanto al titolo
         }));
     }
@@ -136,9 +139,11 @@ public class TitoliClienteController : Controller
     {
         g.IdGenerazione, Tipo = g.Tipo == TipoGenerazioneTitoli.Glossario ? "Glossario" : "Titoli", g.Modello,
         Stato = g.Stato switch { StatoGenerazioneTitoli.InCorso => "In corso", StatoGenerazioneTitoli.Completata => "Completata", StatoGenerazioneTitoli.Annullata => "Annullata", _ => "Errore" },
-        g.NumeroControlli, g.NumeroRichieste, g.NumeroRiusciti, g.NumeroScartati, g.CostoStimatoUsd, g.CostoUsd, g.Esito, g.NomeUtente, g.DataInvio, g.DataFine,
+        g.NumeroControlli, g.NumeroRichieste, g.NumeroRiusciti, g.NumeroScartati, g.CostoStimatoUsd, g.CostoUsd, g.Esito, g.NomeUtente,
+        // 14/12/2026: nel database le date sono UTC; con «Z» il browser le mostra in ora italiana (prima 20:59 invece di 21:59)
+        DataInvio = Utc(g.DataInvio), DataFine = Utc(g.DataFine),
         // 14/12/2026: «Rileggi risposte» per gli invii completati di cui Anthropic conserva ancora le risposte
-        Rileggibile = g.Stato == StatoGenerazioneTitoli.Completata && g.IdLottoAnthropic != null
+        Rileggibile = g.Stato is (StatoGenerazioneTitoli.Completata or StatoGenerazioneTitoli.Errore) && g.IdLottoAnthropic != null
                       && g.DataInvio >= DateTime.UtcNow.AddDays(-ServizioTitoliCliente.GiorniRisposteRileggibili)
     }));
 
@@ -148,7 +153,8 @@ public class TitoliClienteController : Controller
         var g = await ctx.GenerazioniTitoli.FindAsync([id], ct);
         if (g is null) return NotFound(new { messaggio = "Invio non trovato." });
         try { await _servizio.ControllaAsync(g, ct); }
-        catch (HttpRequestException ex) { return BadRequest(new { messaggio = ex.Message }); }
+        // 15/12/2026: qualsiasi errore torna come messaggio leggibile (prima un errore di salvataggio dava 500 e la pagina «Errore»)
+        catch (Exception ex) when (ex is not OperationCanceledException) { return BadRequest(new { messaggio = g.Esito ?? ex.Message }); }
         return Json(new { g.Esito });
     }
 

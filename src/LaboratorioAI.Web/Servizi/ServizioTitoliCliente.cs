@@ -603,14 +603,37 @@ public sealed class ServizioTitoliCliente
         var stato = await _lotti.StatoAsync(g.IdLottoAnthropic, ct);
         if (!stato.Terminato)
         {
-            g.Esito = $"In lavorazione da Anthropic: {stato.Riusciti + stato.Errori} di {g.NumeroRichieste} richieste pronte.";
+            // 15/12/2026: «abbandonato» solo se Anthropic non ha davvero finito (prima bastava la data, anche con risposte pronte)
+            if (DateTime.UtcNow - g.DataInvio > InvioAbbandonato)
+            {
+                g.Stato = StatoGenerazioneTitoli.Errore;
+                g.Esito = $"Anthropic non ha finito entro {InvioAbbandonato.TotalDays:0} giorni: rilanciare l'invio.";
+            }
+            else g.Esito = $"In lavorazione da Anthropic: {stato.Riusciti + stato.Errori} di {g.NumeroRichieste} richieste pronte.";
             await _ctx.SaveChangesAsync(ct);
             return;
         }
         var risultati = await _lotti.RisultatiAsync(g.IdLottoAnthropic, ct);
-        var (riusciti, scartati, dettaglio) = g.Tipo == TipoGenerazioneTitoli.Glossario
-            ? await SalvaGlossarioAsync(g, risultati, ct)
-            : await SalvaTitoliAsync(g, risultati, ct);
+        int riusciti, scartati;
+        string dettaglio;
+        try
+        {
+            (riusciti, scartati, dettaglio) = g.Tipo == TipoGenerazioneTitoli.Glossario
+                ? await SalvaGlossarioAsync(g, risultati, ct)
+                : await SalvaTitoliAsync(g, risultati, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // 15/12/2026: le risposte sono arrivate ma il programma non riesce a salvarle: lo si scrive nell'esito
+            // (prima restava «0 di N pronte») e si riprova al giro successivo.
+            _ctx.ChangeTracker.Clear();
+            _ctx.GenerazioniTitoli.Attach(g);
+            g.DataUltimoControllo = DateTime.UtcNow;
+            g.Esito = Taglia($"Anthropic ha finito ({stato.Riusciti} di {g.NumeroRichieste} riuscite) ma il programma non è riuscito a salvare le " +
+                             $"proposte: {ex.Message} Riprovo ogni minuto.", 2000);
+            await _ctx.SaveChangesAsync(ct);
+            throw;
+        }
         g.TokenIngresso = risultati.Sum(r => r.TokenIngresso);
         g.TokenUscita = risultati.Sum(r => r.TokenUscita);
         g.CostoUsd = Math.Round(IstruzioniAiTitoli.Costo(g.TokenIngresso.Value, g.TokenUscita.Value, _ai.CostoInputTitoliPerMilione, _ai.CostoOutputTitoliPerMilione, _ai.FattoreLotti), 2);
@@ -633,8 +656,8 @@ public sealed class ServizioTitoliCliente
     /// </summary>
     public async Task<string> RileggiAsync(GenerazioneTitoli g, CancellationToken ct)
     {
-        if (g.Stato != StatoGenerazioneTitoli.Completata || g.IdLottoAnthropic is null)
-            throw new InvalidOperationException("Si possono rileggere solo gli invii completati.");
+        if (g.Stato is not (StatoGenerazioneTitoli.Completata or StatoGenerazioneTitoli.Errore) || g.IdLottoAnthropic is null)
+            throw new InvalidOperationException("Si possono rileggere solo gli invii completati o finiti in errore.");
         if (g.DataInvio < DateTime.UtcNow.AddDays(-GiorniRisposteRileggibili))
             throw new InvalidOperationException($"Le risposte di Anthropic restano disponibili solo {GiorniRisposteRileggibili} giorni.");
         var risultati = await _lotti.RisultatiAsync(g.IdLottoAnthropic, ct);
@@ -651,6 +674,7 @@ public sealed class ServizioTitoliCliente
     }
 
     public const int GiorniRisposteRileggibili = 29;
+    public static readonly TimeSpan InvioAbbandonato = TimeSpan.FromDays(3);
 
     private async Task<(int, int, string)> SalvaGlossarioAsync(GenerazioneTitoli g, IReadOnlyList<RisultatoLotto> risultati, CancellationToken ct)
     {
@@ -693,33 +717,44 @@ public sealed class ServizioTitoliCliente
     {
         var c = await ContestoAsync(false, ct);
         var perId = c.Quadro.Controlli.ToDictionary(x => x.IdControllo);
-        int ai = 0, regole = 0, conErrori = 0;
+        int ai = 0, regole = 0, conErrori = 0, nonSalvati = 0;
+        string? primoErrore = null;
         foreach (var r in risultati)
         {
             if (!r.Id.StartsWith("tit-") || !int.TryParse(r.Id[4..], out var id) || !perId.TryGetValue(id, out var ctrl)) continue;
-            var p = c.Prepara(ctrl);
-            if (!p.Pronta) continue;   // il glossario è cambiato nel frattempo
-            string? scartata = null;
-            if (r.Riuscito && IstruzioniAiTitoli.LeggiScelta(r.Testo) is { } scelta)
+            // 15/12/2026: un controllo che non si riesce a salvare non blocca gli altri (invio n. 6: 1320 risposte ferme per un errore)
+            try
             {
-                var t = RegoleTitoliCliente.Componi(p, scelta.Tipo, scelta.Parametri);
-                var esiti = c.Verifica(t.Titolo, p, false);
-                if (esiti.All(e => e.Gravita != GravitaVerifica.Errore))
+                var p = c.Prepara(ctrl);
+                if (!p.Pronta) continue;   // il glossario è cambiato nel frattempo
+                string? scartata = null;
+                if (r.Riuscito && IstruzioniAiTitoli.LeggiScelta(r.Testo) is { } scelta)
                 {
-                    if (await SalvaPropostaAsync(c, ctrl, p, t, OriginiTitolo.Ai, g.IdGenerazione, null, ct)) ai++;
-                    continue;
+                    var t = RegoleTitoliCliente.Componi(p, scelta.Tipo, scelta.Parametri);
+                    var esiti = c.Verifica(t.Titolo, p, false);
+                    if (esiti.All(e => e.Gravita != GravitaVerifica.Errore))
+                    {
+                        if (await SalvaPropostaAsync(c, ctrl, p, t, OriginiTitolo.Ai, g.IdGenerazione, null, ct)) ai++;
+                        continue;
+                    }
+                    scartata = $"proposta dell'AI scartata ({esiti.First(e => e.Gravita == GravitaVerifica.Errore).Messaggio})";
                 }
-                scartata = $"proposta dell'AI scartata ({esiti.First(e => e.Gravita == GravitaVerifica.Errore).Messaggio})";
+                else scartata = r.Riuscito ? "risposta dell'AI non leggibile" : $"richiesta non riuscita ({r.Errore})";
+                // ripiego sulle regole: stesso titolo che darebbe il programma da solo
+                var tr = RegoleTitoliCliente.Componi(p);
+                if (await SalvaPropostaAsync(c, ctrl, p, tr, OriginiTitolo.Regole, g.IdGenerazione, "Avviso: " + scartata, ct)) regole++;
+                if (c.Verifica(tr.Titolo, p, false).Any(e => e.Gravita == GravitaVerifica.Errore)) conErrori++;
             }
-            else scartata = r.Riuscito ? "risposta dell'AI non leggibile" : $"richiesta non riuscita ({r.Errore})";
-            // ripiego sulle regole: stesso titolo che darebbe il programma da solo
-            var tr = RegoleTitoliCliente.Componi(p);
-            if (await SalvaPropostaAsync(c, ctrl, p, tr, OriginiTitolo.Regole, g.IdGenerazione, "Avviso: " + scartata, ct)) regole++;
-            if (c.Verifica(tr.Titolo, p, false).Any(e => e.Gravita == GravitaVerifica.Errore)) conErrori++;
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                nonSalvati++;
+                primoErrore ??= $"controllo {id}: {ex.Message}";
+            }
         }
         await _ctx.SaveChangesAsync(ct);
         return (ai, regole, $"Titoli: {ai} proposti dall'AI, {regole} dal programma perché la proposta dell'AI non passava i controlli" +
-                            $"{(conErrori > 0 ? $" ({conErrori} con errori, da correggere a mano)" : "")}. Nessuno è confermato.");
+                            $"{(conErrori > 0 ? $" ({conErrori} con errori, da correggere a mano)" : "")}. Nessuno è confermato." +
+                            (nonSalvati > 0 ? $" {nonSalvati} controlli non salvati per un errore del programma (il primo: {primoErrore})." : ""));
     }
 
     /// <summary>Salva una proposta (mai confermata); non tocca i titoli già confermati. Restituisce false se non salvata.</summary>
@@ -729,8 +764,8 @@ public sealed class ServizioTitoliCliente
         var riga = _ctx.TitoliPerCliente.Local.FirstOrDefault(x => x.IdControlloArcLab == ctrl.IdControllo)
                    ?? await _ctx.TitoliPerCliente.FirstOrDefaultAsync(x => x.IdControlloArcLab == ctrl.IdControllo, ct);
         if (riga is { Attivo: true, Confermato: true }) return false;
+        var esiti = c.Verifica(t.Titolo, p, false);   // 15/12/2026: prima di aggiungere la riga, così un errore non lascia righe a metà
         if (riga is null) { riga = new TitoloPerCliente { IdControlloArcLab = ctrl.IdControllo }; _ctx.TitoliPerCliente.Add(riga); }
-        var esiti = c.Verifica(t.Titolo, p, false);
         riga.Attivo = true;
         riga.Confermato = false;
         riga.TitoloCliente = Taglia(t.Titolo, 100)!;

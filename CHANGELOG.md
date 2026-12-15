@@ -2270,3 +2270,34 @@ Scheda «Titoli» della pagina Titoli per il cliente:
 - File: Core/TitoliCliente/RegoleTitoliCliente.cs (PerRevisione), Web/Servizi/ServizioTitoliCliente.cs,
   Web/Controllers/TitoliClienteController.cs, Web/wwwroot/js/moduli/titoli-cliente.js, Views/TitoliCliente/Index.cshtml,
   Views/Guide/_TitoliCliente.cshtml, tests/RegoleTitoliClienteTest.cs.
+
+
+## 14/12/2026 – Ora italiana nelle pagine Titoli per il cliente e Limiti normativi
+
+Le date con l'ora sono salvate in UTC; in alcune pagine arrivavano al browser senza l'indicazione «UTC» e si vedevano un'ora
+indietro (es. 20:59 invece di 21:59).
+- Titoli per il cliente: «Inviato» e fine degli invii all'AI, data di conferma dei titoli.
+- Limiti normativi: date di proposta, validazione e modifica delle schede, ultima verifica delle fonti, giri di verifica.
+- Controllate le altre pagine nuove: Ordini di accettazione, Invii ai laboratori esterni, Direzione e commenti AI erano già
+  giuste. Controllo pubblicazione mostra le date del database del portale certificati (Marea.Entries) così come sono: non toccata.
+- Test: 888. Nessuna migrazione.
+- File: Web/Controllers/TitoliClienteController.cs, Web/wwwroot/js/moduli/limiti-normativi.js.
+
+
+## 15/12/2026 – Titoli per il cliente: invio n. 6 fermo e messaggio «Errore» senza dettagli
+
+Produzione: l'invio n. 6 (1320 titoli, 14/12 22:16) restava «In corso, 0 di 1320 pronte». Verificato in sola lettura:
+Anthropic l'aveva finito in 3 minuti (22:19, 1320 riuscite, nessun errore). Il programma non riusciva a salvare le risposte:
+due parametri ArcLab dello stesso controllo con lo stesso nome nel glossario («Listeria monocytogenes», es. ricerca e conta)
+mandavano in errore i controlli automatici del titolo («An item with the same key has already been added»). Il servizio in
+background riprovava ogni minuto senza scriverlo nella pagina; «Controlla ora» dava errore 500 e la pagina mostrava solo «Errore».
+- Due parametri con lo stesso nome per il cliente si citano una volta sola; i controlli del titolo non si rompono più.
+- Un controllo che non si riesce a salvare non blocca più gli altri: l'esito dice quanti e il primo errore.
+- Se le risposte sono arrivate ma non si salvano, l'esito dell'invio lo dice (non più «0 di N pronte»).
+- «Errore» dopo 3 giorni solo se Anthropic non ha davvero finito; «Rileggi risposte» anche sugli invii finiti in errore.
+- I messaggi di errore della pagina dicono cosa è fallito e a che ora.
+- Dopo la pubblicazione l'invio n. 6 si salva da solo al primo controllo (le risposte restano da Anthropic 29 giorni): non va
+  rilanciato. Nessuna scrittura fatta in produzione.
+- Test: 889 (nuovo `ParametriConLoStessoNomeTest`). Nessuna migrazione.
+- File: Core/TitoliCliente/RegoleTitoliCliente.cs, Web/Servizi/ServizioTitoliCliente.cs, Web/Servizi/ServizioLottiTitoli.cs,
+  Web/Controllers/TitoliClienteController.cs, Web/wwwroot/js/moduli/titoli-cliente.js, tests/RegoleTitoliClienteTest.cs.

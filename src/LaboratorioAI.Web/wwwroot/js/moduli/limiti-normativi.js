@@ -2,7 +2,8 @@
 const $ = id => document.getElementById(id);
 const esc = s => (s ?? '').toString().replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const data = d => d ? new Date(d).toLocaleDateString('it-IT') : '—';
-const dataOra = d => d ? new Date(d).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : '—';
+// 14/12/2026: le date con l'ora arrivano in UTC senza «Z»: senza, il browser le mostrava un'ora indietro.
+const dataOra = d => d ? new Date(/(Z|[+-]\d\d:\d\d)$/i.test(d) ? d : d + 'Z').toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : '—';
 const puoValidare = $('dati-pagina').dataset.valida === '1';
 
 let opzioni = null, schede = [], fonti = [], attesaFonti = null;

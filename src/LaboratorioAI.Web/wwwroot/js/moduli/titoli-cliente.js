@@ -9,7 +9,11 @@ const CATEGORIE = ['0 · non va nel titolo', '1 · patogeni e ricerche', '2 · i
 async function api(url, opt) {
     const r = await fetch(url, opt);
     let j = null; try { j = await r.json(); } catch { }
-    if (!r.ok) { const e = new Error(j?.messaggio || 'Errore'); e.dati = j; throw e; }
+    // 15/12/2026: senza messaggio dal server si dice almeno cosa è fallito e quando (prima compariva solo «Errore»)
+    if (!r.ok) {
+        const e = new Error(j?.messaggio || `Errore del programma (${r.status}${r.statusText ? ' ' + r.statusText : ''}) alle ${new Date().toLocaleTimeString('it-IT')}: ${url.split('?')[0]}. Il dettaglio è nel log.`);
+        e.dati = j; throw e;
+    }
     return j;
 }
 const post = (url, dati) => api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dati ?? {}) });

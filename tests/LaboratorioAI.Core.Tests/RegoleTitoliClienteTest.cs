@@ -218,3 +218,29 @@ public class ParametriDaRivedereTest
         Assert.Equal(1, r.NonNelTitolo);
     }
 }
+
+// 15/12/2026: invio n. 6 di produzione fermo per «An item with the same key has already been added. Key: Listeria monocytogenes».
+public class ParametriConLoStessoNomeTest
+{
+    [Fact]
+    public void Due_parametri_con_lo_stesso_nome_si_citano_una_volta_e_la_verifica_non_si_rompe()
+    {
+        var righe = new List<ParametroControllo>
+        {
+            new(1, "Listeria monocytogenes (ricerca)", null, 1, false, 0), new(2, "Listeria monocytogenes (conta)", null, 1, false, 1),
+            new(3, "Salmonella spp.", null, 1, false, 2)
+        };
+        var g = new Dictionary<int, VoceGlossarioParametro>
+        {
+            [1] = new(1, "Listeria monocytogenes", CategorieParametro.Patogeni, 20),
+            [2] = new(2, "listeria monocytogenes", CategorieParametro.Patogeni, 25),
+            [3] = new(3, "Salmonella", CategorieParametro.Patogeni, 10)
+        };
+        var p = RegoleTitoliCliente.Prepara(new DatiControlloTitolo(9, "Gastronomia patogeni", righe, 100, "gastronomia", 0.95, 100), g,
+            [new VoceGlossarioMatrice(100, "Gastronomia", [])]);
+        Assert.Equal(["Salmonella", "Listeria monocytogenes"], p.Parametri.Select(x => x.Nome));
+        var t = RegoleTitoliCliente.Componi(p, "Microbiologica", [2, 1, 3]);
+        Assert.Equal("Gastronomia – Microbiologica (Listeria monocytogenes, Salmonella)", t.Titolo);
+        Assert.DoesNotContain(RegoleTitoliCliente.Verifica(t.Titolo, p, null), e => e.Gravita == GravitaVerifica.Errore);
+    }
+}

@@ -121,6 +121,9 @@ public static class RegoleTitoliCliente
             .Select(p => (p, g: glossario[p.IdParametro], limite: haLimite?.Invoke(p.IdParametro, netta) ?? false))
             .OrderBy(x => x.g.Categoria).ThenByDescending(x => x.limite).ThenBy(x => x.g.Priorita).ThenBy(x => x.p.OrdineArcLab)
             .Select(x => new ParametroOrdinato(x.p.IdParametro, x.g.NomeCliente.Trim(), x.g.Categoria, x.limite))
+            // 15/12/2026: due parametri ArcLab con lo stesso nome per il cliente (es. ricerca e conta di Listeria
+            // monocytogenes) si citano una volta sola; prima mandava in errore il salvataggio dell'invio n. 6.
+            .DistinctBy(x => x.Nome, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
         var micro = ordinati.Any(p => CategorieParametro.Microbiologico(p.Categoria));
@@ -226,7 +229,7 @@ public static class RegoleTitoliCliente
         if (p.Parametri.Count == 1)
             return new TitoloComposto(matrice + Trattino + p.Parametri[0].Nome + suffisso, "A", [p.Parametri[0].IdParametro]);
 
-        var perId = p.Parametri.ToDictionary(x => x.IdParametro);
+        var perId = p.Parametri.GroupBy(x => x.IdParametro).ToDictionary(g => g.Key, g => g.First());
         var ordine = (preferiti ?? []).Where(perId.ContainsKey).Distinct()
             .Concat(p.Parametri.Select(x => x.IdParametro)).Distinct().Select(id => perId[id]).ToList();
 
@@ -331,7 +334,7 @@ public static class RegoleTitoliCliente
         }
         else if (u.Success) Errore("Il controllo non ha unità campionarie: togli «su … unità».");
 
-        var nomi = p.Parametri.ToDictionary(x => x.Nome, x => x, StringComparer.Ordinal);
+        var nomi = p.Parametri.GroupBy(x => x.Nome, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         var nomiSenzaMaiuscole = p.Parametri.GroupBy(x => x.Nome, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
         var aperta = resto.IndexOf('(');
