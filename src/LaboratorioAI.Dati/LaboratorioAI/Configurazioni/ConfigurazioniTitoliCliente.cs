@@ -17,6 +17,7 @@ public class ConfigurazioneTitoloPerCliente : IEntityTypeConfiguration<TitoloPer
         e.Property(x => x.Stile).HasMaxLength(1).IsFixedLength();
         e.Property(x => x.Origine).HasMaxLength(30).IsRequired();
         e.Property(x => x.TitoloArcLabAllaConferma).HasMaxLength(1000);
+        e.Property(x => x.TitoloConfermatoPrecedente).HasMaxLength(100);   // 15/12/2026, «Riproponi i selezionati»
         e.Property(x => x.AvvisiControlli).HasMaxLength(500);
         e.Property(x => x.NomeUtenteConferma).HasMaxLength(100);
         e.Property(x => x.DataCreazione).HasDefaultValueSql("SYSUTCDATETIME()");

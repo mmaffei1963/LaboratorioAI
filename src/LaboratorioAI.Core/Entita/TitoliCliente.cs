@@ -27,6 +27,11 @@ public class TitoloPerCliente
     public int? IdGenerazione { get; set; }
     /// <summary>Titolo ArcLab al momento della conferma: se in ArcLab cambia, il controllo torna «Da confermare».</summary>
     public string? TitoloArcLabAllaConferma { get; set; }
+    /// <summary>
+    /// 15/12/2026: titolo confermato che continua ad andare al cliente mentre il controllo è riproposto («Riproponi i
+    /// selezionati», es. dopo un cambio di famiglia della matrice). Si svuota alla nuova conferma.
+    /// </summary>
+    public string? TitoloConfermatoPrecedente { get; set; }
     /// <summary>Esito dei controlli automatici (righe separate da «; »).</summary>
     public string? AvvisiControlli { get; set; }
     public int? IdPropostaControllo { get; set; }
@@ -36,6 +41,12 @@ public class TitoloPerCliente
     public bool Attivo { get; set; } = true;
     public DateTime DataCreazione { get; set; } = DateTime.UtcNow;
     public DateTime DataUltimaModifica { get; set; } = DateTime.UtcNow;
+
+    /// <summary>
+    /// 15/12/2026: titolo che va al cliente da questa riga: quello confermato, oppure, se il controllo è stato riproposto e
+    /// non ancora riconfermato, quello confermato di prima. Null = nessun titolo valido (al cliente va il ripiego).
+    /// </summary>
+    public string? TitoloCheVaAlCliente() => !Attivo ? null : Confermato ? TitoloCliente : TitoloConfermatoPrecedente;
 }
 
 /// <summary>Nome per il cliente di un parametro ArcLab, con categoria e priorità per l'ordine nel titolo.</summary>

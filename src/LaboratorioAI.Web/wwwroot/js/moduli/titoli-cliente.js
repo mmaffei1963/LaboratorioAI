@@ -57,6 +57,10 @@ function parametriHtml(par) {
 function filtrati() {
     const stato = $('f-stato').value, matrice = $('f-matrice').value, motivo = $('f-motivo').value;
     const cerca = $('f-cerca').value.trim().toLowerCase(), conProposta = $('f-proposta').checked;
+    // 15/12/2026: «Matrice cambiata» = titoli confermati che non iniziano più con la matrice del glossario.
+    if (stato === 'matricecambiata') return titoli.filter(r => r.stato === 'confermato' && r.matriceCambiata
+        && (!matrice || (r.matrice || '') === matrice)
+        && (!cerca || String(r.idControllo) === cerca || (r.titoloArcLab + ' ' + (r.titoloConfermato || '')).toLowerCase().includes(cerca)));
     return titoli.filter(r => r.stato === stato
         && (!matrice || (r.matrice || '') === matrice)
         && (!motivo || r.motivi.includes(motivo))
@@ -82,6 +86,7 @@ function rigaTitolo(r) {
                 <textarea class="t-titolo" maxlength="100" rows="2" style="width:100%;font-size:1rem">${esc(testo)}</textarea>
                 <button type="button" class="pulsante pulsante-tenue t-annulla">Annulla</button></div>
             <div><span class="t-conta">${contatore(testo)}</span> <span class="sottotesto">${r.stile ? 'stile ' + esc(r.stile) : ''}${r.origine ? ' · ' + esc(r.origine) : ''}</span></div>
+            ${r.stato === 'confermato' && r.matriceCambiata ? `<div style="color:#9a6700">la matrice ora è «${esc(r.matrice || '')}»</div>` : ''}
             ${r.stato === 'confermato' ? `<div class="sottotesto">confermato da ${esc(r.confermatoDa || '')} ${r.dataConferma ? new Date(r.dataConferma).toLocaleDateString('it-IT') : ''}</div>`
               : `<div class="sottotesto">Al cliente ora: ${esc(r.titoloAlCliente)}</div>`}
             </div>${parametriHtml(r.parametri)}</div>`;
@@ -91,7 +96,7 @@ function rigaTitolo(r) {
             + (r.stato === 'confermato' || r.titoloProposto ? ' <button type="button" class="pulsante pulsante-tenue t-auto" title="La riga si disattiva: al cliente va il titolo ArcLab ripulito">Riporta all\'automatico</button>' : '');
     }
     tr.innerHTML = `
-        <td>${r.stato === 'daconfermare' && r.confermabile ? '<input type="checkbox" class="t-sel" />' : ''}</td>
+        <td>${(r.stato === 'daconfermare' && r.confermabile) || ($('f-stato').value === 'matricecambiata' && r.matriceCambiata) ? '<input type="checkbox" class="t-sel" />' : ''}</td>
         <td class="numerico">${r.idControllo}</td>
         <td style="white-space:normal">${esc(r.titoloArcLab)}${motivi}<div class="sottotesto">${esc(r.matrice || r.matriceArcLab || '')}</div></td>
         <td class="numerico">${r.campioni2Anni}</td>
@@ -149,7 +154,11 @@ function disegnaTitoli() {
     elenco.slice(0, mostrati).forEach(r => corpo.appendChild(rigaTitolo(r)));
     $('btn-altri').style.display = elenco.length > mostrati ? '' : 'none';
     const conta = s => titoli.filter(r => r.stato === s).length;
-    msg($('msg-titoli'), `${elenco.length} in questo elenco · da confermare ${conta('daconfermare')} · confermati ${conta('confermato')} · manca glossario ${conta('mancaglossario')} · ${titoli.length} controlli attivi in ArcLab`);
+    const cambiate = titoli.filter(r => r.stato === 'confermato' && r.matriceCambiata).length;
+    msg($('msg-titoli'), `${elenco.length} in questo elenco · da confermare ${conta('daconfermare')} · confermati ${conta('confermato')} · manca glossario ${conta('mancaglossario')}${cambiate ? ` · matrice cambiata ${cambiate}` : ''} · ${titoli.length} controlli attivi in ArcLab`);
+    const inCambiate = $('f-stato').value === 'matricecambiata';
+    $('btn-riproponi-sel').style.display = inCambiate ? '' : 'none';
+    $('btn-conferma-sel').style.display = inCambiate ? 'none' : '';
     $('sel-tutti').checked = false;
 }
 
@@ -178,6 +187,17 @@ async function conferma(ids) {
 $('f-cerca').addEventListener('input', () => { mostrati = PAGINA; disegnaTitoli(); });
 $('btn-altri').addEventListener('click', () => { mostrati += PAGINA; disegnaTitoli(); });
 $('sel-tutti').addEventListener('change', e => document.querySelectorAll('#corpo-titoli .t-sel').forEach(c => c.checked = e.target.checked));
+// 15/12/2026: «Riproponi i selezionati» (elenco «Matrice cambiata»).
+$('btn-riproponi-sel').addEventListener('click', async () => {
+    const ids = [...document.querySelectorAll('#corpo-titoli .t-sel:checked')].map(c => Number(c.closest('tr').dataset.id));
+    if (ids.length === 0) { msg($('msg-titoli'), 'Seleziona almeno un titolo.', true); return; }
+    if (!confirm(`Riproporre ${ids.length} titoli? Tornano «Da confermare» e si ripropongono al prossimo «Proponi titoli con l'AI». Finché non li riconfermi, al cliente resta il titolo confermato di adesso.`)) return;
+    try {
+        const r = await post('/api/titoli-cliente/riproponi', { ids });
+        await caricaTitoli(false);
+        msg($('msg-titoli'), `${r.riusciti} titoli riproposti: ora sono in «Da confermare».` + (r.errori.length ? ' Non riproposti: ' + r.errori.join(' · ') : ''), r.errori.length > 0);
+    } catch (e) { msg($('msg-titoli'), e.message, true); }
+});
 $('btn-conferma-sel').addEventListener('click', () =>
     conferma([...document.querySelectorAll('#corpo-titoli .t-sel:checked')].map(c => Number(c.closest('tr').dataset.id))));
 

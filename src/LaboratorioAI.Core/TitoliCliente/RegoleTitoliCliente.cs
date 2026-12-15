@@ -143,7 +143,10 @@ public static class RegoleTitoliCliente
         }
         else
         {
-            matrice = Famiglia(d.TitoloArcLab, matrici) ?? Famiglia(string.Join(" ", d.Parametri.Select(p => Prefisso(p.NomeArcLab))), matrici);
+            // 15/12/2026: ultimo ripiego, le stesse parole cercate nel nome della matrice ArcLab più frequente del controllo,
+            // anche sotto la soglia della matrice netta (80% / 10 campioni).
+            matrice = Famiglia(d.TitoloArcLab, matrici) ?? Famiglia(string.Join(" ", d.Parametri.Select(p => Prefisso(p.NomeArcLab))), matrici)
+                ?? Famiglia(d.NomeMatricePrevalente, matrici);
             nonTrovata = matrice is null;
         }
 
@@ -385,10 +388,17 @@ public static class RegoleTitoliCliente
         if (p.Misto && !string.Equals(tipo, "Microbiologica e chimica", StringComparison.Ordinal) && !manuale)
             Errore("Controllo microbiologico e chimico: il tipo deve essere «Microbiologica e chimica».");
         if (tipo.Length > 0 && char.IsLower(tipo[0])) Errore("Il tipo di analisi inizia con la maiuscola.");
-        if (p.Matrice is not null && !t.StartsWith(p.Matrice + Trattino, StringComparison.Ordinal) && !manuale)
+        if (MatriceCambiata(t, p, manuale))
             Errore($"La matrice deve essere «{p.Matrice}», come nel glossario.");
         return esiti;
     }
+
+    /// <summary>
+    /// 15/12/2026: il titolo non inizia con la matrice del glossario («Matrice – …»), es. dopo un cambio di famiglia
+    /// (filtro «Matrice cambiata»). I titoli scritti a mano non si segnalano, come nei controlli automatici.
+    /// </summary>
+    public static bool MatriceCambiata(string? titolo, PreparazioneTitolo p, bool manuale) =>
+        !manuale && p.Matrice is not null && !(titolo ?? "").Trim().StartsWith(p.Matrice + Trattino, StringComparison.Ordinal);
 
     /// <summary>Parola o espressione intera, maiuscole ignorate (es. «standard» ma non «standardizzato»).</summary>
     public static bool ContieneParola(string testo, string parola) =>

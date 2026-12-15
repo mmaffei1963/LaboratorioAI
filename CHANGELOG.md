@@ -2301,3 +2301,36 @@ background riprovava ogni minuto senza scriverlo nella pagina; «Controlla ora»
 - Test: 889 (nuovo `ParametriConLoStessoNomeTest`). Nessuna migrazione.
 - File: Core/TitoliCliente/RegoleTitoliCliente.cs, Web/Servizi/ServizioTitoliCliente.cs, Web/Servizi/ServizioLottiTitoli.cs,
   Web/Controllers/TitoliClienteController.cs, Web/wwwroot/js/moduli/titoli-cliente.js, tests/RegoleTitoliClienteTest.cs.
+
+
+## 15/12/2026 – Titoli per il cliente: famiglia riconosciuta anche dalla matrice ArcLab più frequente
+
+127 controlli erano in «Manca glossario» con «matrice non riconosciuta» (titolo ArcLab senza parole di famiglia e nessuna
+matrice netta). Ora, se il titolo e i prefissi dei parametri non contengono parole di famiglia, il programma cerca le stesse
+parole nel nome della matrice ArcLab più frequente del controllo, anche sotto la soglia 80% / 10 campioni.
+- Simulazione in sola lettura sui dati di produzione, con le famiglie corrette e nuove (elenco dato a Mirko, le inserisce lui
+  dalla pagina; «conserve» e «della pesca» per non prendere «conservanti» e il frutto): da 127 a 42 controlli non riconosciuti; ne resta 1 con campioni negli ultimi 2 anni (10 campioni). Gli altri
+  41 sono di prova, «Controllo Qualità» (circuiti SENATE/LGC) o senza campioni.
+- Con le nuove parole circa 75 controlli «Acque reflue…», finora riconosciuti come «Acqua» (la parola «reflui» non trovava
+  «reflue»), passano ad «Acque reflue». I titoli già confermati non cambiano.
+- Testo della scheda Glossario matrici e guida aggiornati.
+- Test: 892 (nuovo `FamigliaDallaMatricePrevalenteTest`). Nessuna migrazione.
+- File: Core/TitoliCliente/RegoleTitoliCliente.cs, Web/Views/TitoliCliente/Index.cshtml, Web/Views/Guide/_TitoliCliente.cshtml,
+  tests/RegoleTitoliClienteTest.cs.
+
+**Matrice cambiata e «Riproponi i selezionati»** (stesso giorno). Con le nuove famiglie 76 titoli confermati (quasi tutti acque
+reflue, più 2 ghiaccio e 1 sterilità commerciale) non iniziano più con la matrice del glossario.
+- Scheda Titoli, elenco nuovo **«Matrice cambiata»**: i titoli confermati (non scritti a mano) che non iniziano con
+  «Matrice – » del glossario; nella riga è scritta la matrice nuova.
+- Azione in blocco **«Riproponi i selezionati»**: tornano «Da confermare» (motivo «riproposto») e il prossimo «Proponi titoli con
+  l'AI» li ripropone, se sono tra i controlli scelti. Finché non si riconfermano, al cliente (pagina e documenti) va il titolo
+  confermato di prima. Registrato nell'audit (`controlli.titolo.riproposto`).
+- Controllato in sola lettura: un solo controllo ha «aceto» (3146 «alimenti chimico Acidità (acido acetico)», matrice più
+  frequente «aceto bianco», titolo confermato): resta nella famiglia «Alimenti», nessun cambio.
+- **Migrazione `TitoliRiproposti`**: tabella `controlli.TitoliPerCliente`, colonna nuova `TitoloConfermatoPrecedente`
+  nvarchar(100) vuota; nessun indice, nessun dato modificato. Applicata su LaboratorioAI_Test; in produzione alla pubblicazione.
+- Test: 894 (nuovo `MatriceCambiataERiproposteTest`).
+- File: Core/Entita/TitoliCliente.cs, Core/TitoliCliente/RegoleTitoliCliente.cs, Dati/LaboratorioAI/Configurazioni/
+  ConfigurazioniTitoliCliente.cs, Dati/LaboratorioAI/FonteLaboratoriPerCliente.cs, Dati/Migrations/*_TitoliRiproposti.cs,
+  Web/Servizi/ServizioTitoliCliente.cs, Web/Controllers/TitoliClienteController.cs, Web/Views/TitoliCliente/Index.cshtml,
+  Web/Views/Guide/_TitoliCliente.cshtml, Web/wwwroot/js/moduli/titoli-cliente.js, tests/RegoleTitoliClienteTest.cs.

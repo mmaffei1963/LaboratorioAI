@@ -28,8 +28,9 @@ public class FonteLaboratoriPerCliente : IFonteLaboratoriPerCliente
         var labs = await _arcLab.LaboratoriConFraseAsync(ct);
         var parole = (await _sigle.ElencoAttiveAsync(ct)).SelectMany(s => s.ElencoParole());
         // 11/12/2026: titoli dei controlli confermati (Commerciale › Titoli per il cliente), per i documenti del cliente.
-        var titoli = await _db.TitoliPerCliente.AsNoTracking().Where(t => t.Confermato && t.Attivo)
-            .Select(t => new TitoloConfermatoCliente(t.IdControlloArcLab, t.TitoloCliente, t.TitoloArcLabAllaConferma)).ToListAsync(ct);
+        // 15/12/2026: un titolo riproposto non ancora riconfermato manda al cliente il titolo confermato di prima.
+        var titoli = await _db.TitoliPerCliente.AsNoTracking().Where(t => t.Attivo && (t.Confermato || t.TitoloConfermatoPrecedente != null))
+            .Select(t => new TitoloConfermatoCliente(t.IdControlloArcLab, t.Confermato ? t.TitoloCliente : t.TitoloConfermatoPrecedente!, t.TitoloArcLabAllaConferma)).ToListAsync(ct);
         return _caricati = new LaboratoriEsterniPerCliente(labs, parole, titoli);
     }
 }

@@ -12124,6 +12124,10 @@ namespace LaboratorioAI.Dati.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("TitoloConfermatoPrecedente")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.HasKey("IdTitoloPerCliente");
 
                     b.HasIndex("IdControlloArcLab")

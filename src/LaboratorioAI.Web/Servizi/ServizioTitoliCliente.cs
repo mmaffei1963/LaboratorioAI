@@ -142,7 +142,8 @@ public sealed class ServizioTitoliCliente
         int IdControllo, string TitoloArcLab, int Campioni2Anni, string? MatriceArcLab, string? Matrice,
         string Stato, IReadOnlyList<string> Motivi, string? TitoloProposto, string? Stile, string? Origine,
         IReadOnlyList<EsitoVerifica> Esiti, bool Confermabile, string? TitoloConfermato, string? ConfermatoDa, DateTime? DataConferma,
-        IReadOnlyList<string> MancaGlossario, string TitoloAlCliente, ParametriDaRivedere Parametri);
+        IReadOnlyList<string> MancaGlossario, string TitoloAlCliente, ParametriDaRivedere Parametri,
+        bool MatriceCambiata = false, string? TitoloPrecedente = null);
 
     public const string StatoDaConfermare = "daconfermare", StatoConfermato = "confermato", StatoMancaGlossario = "mancaglossario";
 
@@ -165,6 +166,7 @@ public sealed class ServizioTitoliCliente
             if (c.Laboratori.Contiene(ctrl.Titolo)) motivi.Add("nome laboratorio");
             if (LaboratoriEsterniPerCliente.ContieneAccreditamento(ctrl.Titolo) || ctrl.Titolo.Contains("accredit", StringComparison.OrdinalIgnoreCase)) motivi.Add("accredit");
             if (t is null) motivi.Add("nuovo");
+            else if (t.TitoloConfermatoPrecedente is not null && !t.Confermato) motivi.Add("riproposto");
             else if (!t.Confermato && t.TitoloArcLabAllaConferma is not null) motivi.Add("titolo ArcLab cambiato");
             if (t?.Origine == OriginiTitolo.PropostaControlli && !t.Confermato) motivi.Add("da Proposta controlli");
 
@@ -182,14 +184,19 @@ public sealed class ServizioTitoliCliente
                 t?.Confermato == false ? t.TitoloCliente : null, t?.Stile, t?.Origine, esiti, confermabile,
                 t?.Confermato == true ? t.TitoloCliente : null, t?.NomeUtenteConferma, t?.DataConferma, manca,
                 TitoloAlCliente(t, ctrl.Titolo, c.Laboratori),
-                RegoleTitoliCliente.PerRevisione(p, Dati(c.Quadro, ctrl).Parametri.Count, t?.TitoloCliente)));
+                RegoleTitoliCliente.PerRevisione(p, Dati(c.Quadro, ctrl).Parametri.Count, t?.TitoloCliente),
+                t?.Confermato == true && RegoleTitoliCliente.MatriceCambiata(t.TitoloCliente, p, t.Origine == OriginiTitolo.Manuale),
+                t?.Confermato == false ? t.TitoloConfermatoPrecedente : null));
         }
         return righe;
     }
 
-    /// <summary>Titolo che va oggi al cliente: confermato (ripulito) oppure il ripiego, titolo ArcLab ripulito (§0, priorità).</summary>
+    /// <summary>
+    /// Titolo che va oggi al cliente: confermato (ripulito), oppure quello confermato prima di «Riproponi» (15/12/2026),
+    /// oppure il ripiego, titolo ArcLab ripulito (§0, priorità).
+    /// </summary>
     public static string TitoloAlCliente(TitoloPerCliente? t, string titoloArcLab, LaboratoriEsterniPerCliente lab) =>
-        t is { Confermato: true, Attivo: true } ? lab.Pulisci(t.TitoloCliente) ?? t.TitoloCliente : Ripiego(titoloArcLab, lab);
+        t?.TitoloCheVaAlCliente() is { } valido ? lab.Pulisci(valido) ?? valido : Ripiego(titoloArcLab, lab);
 
     /// <summary>Ripiego: titolo ArcLab senza nomi di laboratori né «accredit…», e senza parentesi rimaste con «nostro» o «tutto».</summary>
     public static string Ripiego(string titoloArcLab, LaboratoriEsterniPerCliente lab)
@@ -295,6 +302,7 @@ public sealed class ServizioTitoliCliente
         if (t is null) return false;
         t.Attivo = false;
         t.Confermato = false;
+        t.TitoloConfermatoPrecedente = null;
         t.DataUltimaModifica = DateTime.UtcNow;
         await _ctx.SaveChangesAsync(ct);
         await _audit.RegistraAsync(AreaFunzionale.Controlli, "controlli.titolo.automatico", EsitoOperazione.Successo, "TitoloPerCliente",
@@ -302,9 +310,33 @@ public sealed class ServizioTitoliCliente
         return true;
     }
 
+    /// <summary>
+    /// 15/12/2026: «Riproponi i selezionati». I titoli confermati tornano «Da confermare» e il prossimo «Proponi titoli con
+    /// l'AI» li ripropone; finché non si riconfermano, al cliente va il titolo confermato di prima.
+    /// </summary>
+    public async Task<EsitoOperazioneTitoli> RiproponiAsync(IReadOnlyCollection<int> idControlli, CancellationToken ct)
+    {
+        var lista = idControlli.ToList();
+        var titoli = await _ctx.TitoliPerCliente.Where(t => t.Attivo && t.Confermato && lista.Contains(t.IdControlloArcLab)).ToListAsync(ct);
+        foreach (var t in titoli)
+        {
+            t.TitoloConfermatoPrecedente = t.TitoloCliente;
+            t.Confermato = false;
+            t.AvvisiControlli = "Riproposto: finché non si riconferma, al cliente va il titolo confermato di prima.";
+            t.DataUltimaModifica = DateTime.UtcNow;
+        }
+        await _ctx.SaveChangesAsync(ct);
+        foreach (var t in titoli)
+            await _audit.RegistraAsync(AreaFunzionale.Controlli, "controlli.titolo.riproposto", EsitoOperazione.Successo, "TitoloPerCliente",
+                t.IdControlloArcLab.ToString(), new { t.TitoloCliente }, ct);
+        var nonTrovati = lista.Except(titoli.Select(t => t.IdControlloArcLab)).Select(id => $"{id}: non ha un titolo confermato.").ToList();
+        return new EsitoOperazioneTitoli(titoli.Count, nonTrovati);
+    }
+
     private void Conferma(TitoloPerCliente t, string titoloArcLab, IReadOnlyList<EsitoVerifica> esiti)
     {
         t.Confermato = true;
+        t.TitoloConfermatoPrecedente = null;
         t.TitoloArcLabAllaConferma = Taglia(titoloArcLab, 1000);
         t.AvvisiControlli = RegoleTitoliCliente.Testo(esiti);
         t.IdUtenteConferma = _utente.IdUtente;
@@ -332,7 +364,7 @@ public sealed class ServizioTitoliCliente
         t.Origine = OriginiTitolo.PropostaControlli;
         t.IdPropostaControllo = idProposta;
         t.DataProposta = DateTime.UtcNow;
-        t.TitoloArcLabAllaConferma = null;
+        if (t.TitoloConfermatoPrecedente is null) t.TitoloArcLabAllaConferma = null;   // riproposto: serve ai documenti
         t.AvvisiControlli = null;
         t.DataUltimaModifica = DateTime.UtcNow;
         await _ctx.SaveChangesAsync(ct);
@@ -773,7 +805,7 @@ public sealed class ServizioTitoliCliente
         riga.Origine = origine;
         riga.IdGenerazione = idGenerazione;
         riga.DataProposta = DateTime.UtcNow;
-        riga.TitoloArcLabAllaConferma = null;
+        if (riga.TitoloConfermatoPrecedente is null) riga.TitoloArcLabAllaConferma = null;   // riproposto: serve ai documenti
         riga.AvvisiControlli = Taglia(string.Join("; ", new[] { avvisoInPiu, RegoleTitoliCliente.Testo(esiti) }.Where(s => !string.IsNullOrEmpty(s))), 500) is { Length: > 0 } a ? a : null;
         riga.DataUltimaModifica = DateTime.UtcNow;
         return true;

@@ -44,7 +44,8 @@ public class TitoliClienteController : Controller
         {
             r.IdControllo, r.TitoloArcLab, r.Campioni2Anni, r.MatriceArcLab, r.Matrice, r.Stato, r.Motivi, r.TitoloProposto, r.Stile, r.Origine,
             Esiti = Esiti(r.Esiti), r.Confermabile, r.TitoloConfermato, r.ConfermatoDa, DataConferma = Utc(r.DataConferma), r.MancaGlossario, r.TitoloAlCliente,
-            r.Parametri   // 14/12/2026: parametri accanto al titolo
+            r.Parametri,   // 14/12/2026: parametri accanto al titolo
+            r.MatriceCambiata, r.TitoloPrecedente   // 15/12/2026: filtro «Matrice cambiata» e titoli riproposti
         }));
     }
 
@@ -57,6 +58,16 @@ public class TitoliClienteController : Controller
         var ids = req.Ids ?? [];
         if (ids.Count == 0) return BadRequest(new { messaggio = "Nessun controllo selezionato." });
         var e = await _servizio.ConfermaAsync(ids, ct);
+        return Json(new { riusciti = e.Riusciti, errori = e.Errori });
+    }
+
+    // 15/12/2026: «Riproponi i selezionati» (titoli confermati con la matrice cambiata).
+    [HttpPost("api/titoli-cliente/riproponi")]
+    public async Task<IActionResult> Riproponi([FromBody] RichiestaIds req, CancellationToken ct)
+    {
+        var ids = req.Ids ?? [];
+        if (ids.Count == 0) return BadRequest(new { messaggio = "Nessun controllo selezionato." });
+        var e = await _servizio.RiproponiAsync(ids, ct);
         return Json(new { riusciti = e.Riusciti, errori = e.Errori });
     }
 

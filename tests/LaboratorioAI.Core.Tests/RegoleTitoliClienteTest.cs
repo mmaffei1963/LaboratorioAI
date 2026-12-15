@@ -1,3 +1,4 @@
+using LaboratorioAI.Core.Entita;
 using LaboratorioAI.Core.Offerte;
 using LaboratorioAI.Core.TitoliCliente;
 using Xunit;
@@ -242,5 +243,81 @@ public class ParametriConLoStessoNomeTest
         var t = RegoleTitoliCliente.Componi(p, "Microbiologica", [2, 1, 3]);
         Assert.Equal("Gastronomia – Microbiologica (Listeria monocytogenes, Salmonella)", t.Titolo);
         Assert.DoesNotContain(RegoleTitoliCliente.Verifica(t.Titolo, p, null), e => e.Gravita == GravitaVerifica.Errore);
+    }
+}
+
+// 15/12/2026: ripiego sulla matrice ArcLab più frequente quando il titolo non ha parole di famiglia.
+public class FamigliaDallaMatricePrevalenteTest
+{
+    private static readonly Dictionary<int, VoceGlossarioParametro> Glossario = new() { [1] = new(1, "Salmonella", CategorieParametro.Patogeni, 10) };
+    private static readonly List<ParametroControllo> Righe = [new(1, "Salmonella spp.", null, 1, false, 0)];
+    private static readonly List<VoceGlossarioMatrice> Famiglie =
+    [
+        new(null, "Prodotti a base di carne", ["carne", "salsicc"]),
+        new(null, "Conserve", ["sterilit", "conserv"]),
+        new(null, "Prodotti della pesca", ["ittic", "pesca"])
+    ];
+
+    [Fact]
+    public void Titolo_senza_parole_usa_la_matrice_piu_frequente_anche_sotto_soglia()
+    {
+        // 55% su 139 campioni: non è una matrice netta, ma il nome «prodotto a base di carne» contiene «carne».
+        var p = RegoleTitoliCliente.Prepara(new DatiControlloTitolo(3581, "Microbiologico (COL, Lric_1, S1-25)", Righe, 50, "prodotto a base di carne", 0.55, 139), Glossario, Famiglie);
+        Assert.Equal("Prodotti a base di carne", p.Matrice);
+        Assert.False(p.MatriceNonTrovata);
+    }
+
+    [Fact]
+    public void Il_titolo_vince_sulla_matrice_e_nella_matrice_vince_la_parola_piu_lunga()
+    {
+        var dalTitolo = RegoleTitoliCliente.Prepara(new DatiControlloTitolo(1, "Sterilità commerciale", Righe, 7, "prodotti della pesca - conserve ittiche", 0.5, 20), Glossario, Famiglie);
+        Assert.Equal("Conserve", dalTitolo.Matrice);
+        var dallaMatrice = RegoleTitoliCliente.Prepara(new DatiControlloTitolo(2, "Analisi microbiologico (EC-1)", Righe, 7, "prodotti della pesca - conserve ittiche", 0.5, 20), Glossario, Famiglie);
+        Assert.Equal("Conserve", dallaMatrice.Matrice); // «conserv» (7) batte «pesca» e «ittic» (5)
+    }
+
+    [Fact]
+    public void Senza_campioni_resta_non_riconosciuta()
+    {
+        var p = RegoleTitoliCliente.Prepara(new DatiControlloTitolo(3, "prova1", Righe), Glossario, Famiglie);
+        Assert.Null(p.Matrice);
+        Assert.True(p.MatriceNonTrovata);
+    }
+}
+
+// 15/12/2026: filtro «Matrice cambiata» e «Riproponi i selezionati».
+public class MatriceCambiataERiproposteTest
+{
+    private static PreparazioneTitolo Prepara(string famiglia, string titoloArcLab)
+    {
+        var g = new Dictionary<int, VoceGlossarioParametro>
+        {
+            [1] = new(1, "pH", CategorieParametro.ChimicoFisici, 10), [2] = new(2, "COD", CategorieParametro.ChimicoFisici, 20)
+        };
+        List<ParametroControllo> righe = [new(1, "pH", null, 1, false, 0), new(2, "COD", null, 1, false, 1)];
+        return RegoleTitoliCliente.Prepara(new DatiControlloTitolo(2845, titoloArcLab, righe), g,
+            [new(null, "Acqua", ["acqua", "acque"]), new(null, famiglia, ["acque reflue"])]);
+    }
+
+    [Fact]
+    public void Titolo_confermato_con_la_vecchia_famiglia_ha_la_matrice_cambiata()
+    {
+        var p = Prepara("Acque reflue", "Acque Reflue (Profilo HERA + Azoto Totale)");
+        Assert.Equal("Acque reflue", p.Matrice);
+        Assert.True(RegoleTitoliCliente.MatriceCambiata("Acqua – Chimica (pH, COD)", p, manuale: false));
+        Assert.False(RegoleTitoliCliente.MatriceCambiata("Acque reflue – Chimica (pH, COD)", p, manuale: false));
+        Assert.False(RegoleTitoliCliente.MatriceCambiata("Acqua – Chimica (pH, COD)", p, manuale: true));   // scritto a mano: non si segnala
+        Assert.Contains(RegoleTitoliCliente.Verifica("Acqua – Chimica (pH, COD)", p, null), e => e.Messaggio.Contains("Acque reflue"));
+    }
+
+    [Fact]
+    public void Riproposto_al_cliente_resta_il_titolo_confermato_di_prima()
+    {
+        var t = new TitoloPerCliente { TitoloCliente = "Acque reflue – Chimica (pH, COD)", Confermato = false, TitoloConfermatoPrecedente = "Acqua – Chimica (pH, COD)" };
+        Assert.Equal("Acqua – Chimica (pH, COD)", t.TitoloCheVaAlCliente());
+        t.Confermato = true;   // riconfermato: va il nuovo
+        Assert.Equal("Acque reflue – Chimica (pH, COD)", t.TitoloCheVaAlCliente());
+        Assert.Null(new TitoloPerCliente { TitoloCliente = "proposta", Confermato = false }.TitoloCheVaAlCliente());   // mai confermato: ripiego
+        Assert.Null(new TitoloPerCliente { TitoloCliente = "x", Confermato = true, Attivo = false }.TitoloCheVaAlCliente());
     }
 }

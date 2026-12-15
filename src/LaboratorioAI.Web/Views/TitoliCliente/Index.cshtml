@@ -50,6 +50,7 @@
                 <option value="daconfermare">Da confermare</option>
                 <option value="confermato">Confermati</option>
                 <option value="mancaglossario">Manca glossario</option>
+                <option value="matricecambiata">Matrice cambiata</option>
             </select>
         </label>
         <label>Matrice <select id="f-matrice"><option value="">tutte</option></select></label>
@@ -57,6 +58,8 @@
         <label><input type="checkbox" id="f-proposta" checked /> solo con una proposta</label>
         <label>Cerca <input type="search" id="f-cerca" placeholder="codice o parola" /></label>
         <button type="button" class="pulsante" id="btn-conferma-sel">Conferma i selezionati</button>
+        <button type="button" class="pulsante" id="btn-riproponi-sel" style="display:none"
+                title="Tornano «Da confermare» e si ripropongono al prossimo «Proponi titoli con l'AI»; intanto al cliente resta il titolo confermato">Riproponi i selezionati</button>
     </div>
     <p class="sottotesto" id="msg-titoli"></p>
     <div class="tabella-scorrevole">
@@ -101,7 +104,7 @@
 </section>
 
 <section class="riquadro pannello" id="pannello-matrici" style="display:none">
-    <p class="sottotesto">Nomi <strong>brevi</strong> (es. «Acqua di piscina»), così il titolo sta in 80 caratteri. Le <strong>famiglie</strong> servono quando il controllo non ha una matrice prevalente netta (almeno 80% dei campioni su almeno 10): si riconoscono dalle parole nel titolo ArcLab (separate da «;»), vince la parola più lunga trovata.</p>
+    <p class="sottotesto">Nomi <strong>brevi</strong> (es. «Acqua di piscina»), così il titolo sta in 80 caratteri. Le <strong>famiglie</strong> servono quando il controllo non ha una matrice prevalente netta (almeno 80% dei campioni su almeno 10): si riconoscono dalle parole nel titolo ArcLab (separate da «;»), vince la parola più lunga trovata. Se il titolo non ne ha, si cercano le stesse parole nel nome della matrice ArcLab più frequente del controllo.</p>
     <div style="display:flex;gap:1rem;align-items:end;margin-bottom:.6rem">
         <button type="button" class="pulsante" id="btn-conferma-mat">Conferma i selezionati</button>
         <button type="button" class="pulsante pulsante-tenue" id="btn-nuova-famiglia">Aggiungi famiglia</button>
