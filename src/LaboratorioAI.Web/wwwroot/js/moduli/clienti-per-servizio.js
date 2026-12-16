@@ -52,12 +52,14 @@ $('f-macrosettore').addEventListener('change', aggiornaSettori);
 // ── Elenco ──
 $('f-macro').innerHTML = MACRO.map(m => `<label style="margin-right:.6rem"><input type="checkbox" class="f-macro" value="${m}" /> ${m}</label>`).join('');
 let righe = [], mostrati = PAGINA, opzioniCaricate = false;
+let clienteScelto = null;   // 16/12/2026: cliente scelto dai suggerimenti del filtro «Cliente»
 
 function parametri() {
     const p = new URLSearchParams();
     p.set('mesi', $('f-mesi').value);
     const v = (k, el) => { if ($(el).value.trim()) p.set(k, $(el).value.trim()); };
-    v('testo', 'f-testo'); v('esecutore', 'f-esecutore'); v('responsabile', 'f-responsabile'); v('idMacrosettore', 'f-macrosettore');
+    if (clienteScelto) p.set('idCliente', clienteScelto); else v('testo', 'f-testo');
+    v('esecutore', 'f-esecutore'); v('responsabile', 'f-responsabile'); v('idMacrosettore', 'f-macrosettore');
     v('idSettore', 'f-settore'); v('provincia', 'f-provincia'); v('comune', 'f-comune');
     const macro = [...document.querySelectorAll('.f-macro:checked')].map(x => x.value);
     if (macro.length) p.set('macro', macro.join(','));
@@ -123,7 +125,43 @@ function disegnaElenco() {
 $('btn-altri').addEventListener('click', () => { mostrati += PAGINA; disegnaElenco(); });
 $('btn-cerca').addEventListener('click', () => caricaElenco().catch(e => msg($('riepilogo'), e.message, true)));
 $('f-mesi').addEventListener('change', () => caricaElenco().catch(e => msg($('riepilogo'), e.message, true)));
-['f-testo', 'f-comune'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-cerca').click(); }));
+['f-testo', 'f-comune'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { chiudiSuggerimenti(); $('btn-cerca').click(); } }));
+
+// ── Filtro «Cliente» con suggerimenti (16/12/2026, stesso motore di «Codice cliente portale») ──
+// Scegliendo un suggerimento si filtra quel cliente; premendo «Cerca» senza sceglierne uno, il filtro vale come testo.
+let timerSugg = null, nSugg = 0;
+function chiudiSuggerimenti() { $('f-suggerimenti').style.display = 'none'; nSugg++; }
+$('f-testo').addEventListener('input', () => {
+    clienteScelto = null;
+    clearTimeout(timerSugg);
+    timerSugg = setTimeout(suggerisci, 250);
+});
+$('f-testo').addEventListener('blur', () => setTimeout(chiudiSuggerimenti, 200));
+$('btn-cerca').addEventListener('click', chiudiSuggerimenti);
+async function suggerisci() {
+    const q = $('f-testo').value.trim(), box = $('f-suggerimenti'), n = ++nSugg;
+    if (q.replace(/[^\p{L}\p{N}]/gu, '').length < 3) { box.style.display = 'none'; return; }
+    try {
+        const r = await api(`/api/clienti-servizio/clienti?mesi=${$('f-mesi').value}&q=${encodeURIComponent(q)}`);
+        if (n !== nSugg) return;
+        if (r.length === 0) { box.style.display = 'none'; return; }
+        box.innerHTML = r.map(c => `<div class="sugg" data-id="${c.idCliente}" data-nome="${esc(c.ragioneSociale)}" style="padding:.25rem .4rem;cursor:pointer">
+            <strong>${esc(c.ragioneSociale)}</strong> <span class="sottotesto">${esc(c.codiceCliente || '')}${c.comuni ? ' · ' + esc(c.comuni) : ''}</span></div>`).join('')
+            + `<div class="sottotesto" style="padding:.25rem .4rem">${r.length >= 20 ? 'Primi 20. ' : ''}Oppure premi «Cerca» per tutti i clienti con queste parole.</div>`;
+        box.querySelectorAll('.sugg').forEach(d => {
+            d.addEventListener('mouseenter', () => d.style.background = '#eef3fb');
+            d.addEventListener('mouseleave', () => d.style.background = '');
+            d.addEventListener('mousedown', ev => {
+                ev.preventDefault();
+                clienteScelto = d.dataset.id;
+                $('f-testo').value = d.dataset.nome;
+                chiudiSuggerimenti();
+                caricaElenco().catch(e => msg($('riepilogo'), e.message, true));
+            });
+        });
+        box.style.display = '';
+    } catch { box.style.display = 'none'; }
+}
 
 // ── Macrosettori dei clienti ──
 let macroClienti = [], mostratiMacro = PAGINA;

@@ -37,31 +37,29 @@ public static class RicercaClientiPortale
     }
 
     /// <summary>
-    /// Parole del testo da cercare, normalizzate, senza forme societarie. Le sigle con i punti si uniscono prima
-    /// («s.r.l.» → «srl», «S.N.C.» → «snc»), così si riconoscono e si tolgono.
+    /// Parole del testo da cercare, normalizzate, senza forme societarie. Le sigle con i punti attaccati si uniscono prima
+    /// («s.r.l.» → «srl», «S.N.C.» → «snc»), così si riconoscono e si tolgono. 16/12/2026: le lettere singole rimaste
+    /// («& C.», «s. r. l.» con gli spazi, «F.lli») non contano; i numeri di una cifra sì («Bagno 7»).
     /// </summary>
     public static IReadOnlyList<string> Parole(string? testo)
     {
         var unito = UnisciSigle(testo ?? "");
-        return Normalizza(unito).Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(p => !Ignorate.Contains(p)).ToList();
+        return Normalizza(unito).Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Where(p => !Ignorate.Contains(p) && !(p.Length == 1 && char.IsLetter(p[0]))).ToList();
     }
 
-    /// <summary>Toglie i punti tra lettere singole: «s.r.l.» → «srl», «s. n. c.» → «snc».</summary>
+    /// <summary>Toglie i punti tra lettere singole attaccate: «s.r.l.» → «srl.», «s.a.s» → «sas».</summary>
     private static string UnisciSigle(string testo)
     {
         var sb = new StringBuilder(testo.Length);
         for (var i = 0; i < testo.Length; i++)
         {
             var ch = testo[i];
-            if ((ch == '.' || ch == ' ') && i > 0 && i + 1 < testo.Length)
+            if (ch == '.' && i > 0 && i + 1 < testo.Length)
             {
-                // salta punto/spazio se è tra due lettere singole di una sigla (x.y)
-                var prima = testo[i - 1];
-                var j = i + 1;
-                while (j < testo.Length && (testo[j] == ' ' || testo[j] == '.')) j++;
-                var singolaPrima = char.IsLetter(prima) && (i < 2 || !char.IsLetterOrDigit(testo[i - 2]));
-                var singolaDopo = j < testo.Length && char.IsLetter(testo[j]) && (j + 1 >= testo.Length || !char.IsLetterOrDigit(testo[j + 1]));
-                if (singolaPrima && singolaDopo && testo.AsSpan(i, j - i).Contains('.')) { i = j - 1; continue; }
+                var singolaPrima = char.IsLetter(testo[i - 1]) && (i < 2 || !char.IsLetterOrDigit(testo[i - 2]) || testo[i - 2] == '.');
+                var singolaDopo = char.IsLetter(testo[i + 1]) && (i + 2 >= testo.Length || !char.IsLetterOrDigit(testo[i + 2]));
+                if (singolaPrima && singolaDopo) continue;
             }
             sb.Append(ch);
         }
@@ -70,9 +68,19 @@ public static class RicercaClientiPortale
 
     /// <summary>Testo in cui si cerca: ragione sociale, codici, P.IVA, codice fiscale, nomi, indirizzi e comuni delle sedi.</summary>
     public static string TestoRicerca(ClientePortaleArcLab c) =>
-        " " + string.Join(' ', Parole(string.Join(' ', new[] { c.RagioneSociale, c.CodiceCliente, c.PartitaIva, c.CodiceFiscale }
-            .Concat(c.Sedi.SelectMany(s => new[] { s.Nome, s.Indirizzo, s.Comune, s.Provincia, s.Cap }))
-            .Where(x => !string.IsNullOrWhiteSpace(x))))) + " ";
+        TestoDa(new[] { c.RagioneSociale, c.CodiceCliente, c.PartitaIva, c.CodiceFiscale }
+            .Concat(c.Sedi.SelectMany(s => new[] { s.Nome, s.Indirizzo, s.Comune, s.Provincia, s.Cap })));
+
+    /// <summary>Testo normalizzato (con spazi ai lati) di più campi, per <see cref="Corrisponde"/>.</summary>
+    public static string TestoDa(IEnumerable<string?> campi) =>
+        " " + string.Join(' ', Parole(string.Join(' ', campi.Where(x => !string.IsNullOrWhiteSpace(x))))) + " ";
+
+    /// <summary>
+    /// 16/12/2026: filtro «come testo» (Clienti per servizio): vero se tutte le parole compaiono nel testo, anche a metà e in
+    /// qualunque ordine. Senza parole utili (testo vuoto o solo forme societarie) non filtra.
+    /// </summary>
+    public static bool Corrisponde(string testoIndicizzato, IReadOnlyList<string> parole) =>
+        parole.All(p => testoIndicizzato.Contains(p, StringComparison.Ordinal));
 
     /// <summary>Un indice in memoria: cliente + testo normalizzato di tutto e della sola ragione sociale.</summary>
     public sealed record Voce(ClientePortaleArcLab Cliente, string Testo, string Nome);
@@ -92,7 +100,7 @@ public static class RicercaClientiPortale
         var parole = Parole(testo);
         if (parole.Count == 0) return Array.Empty<ClientePortaleArcLab>();
         return indice
-            .Where(v => parole.All(p => v.Testo.Contains(p, StringComparison.Ordinal)))
+            .Where(v => Corrisponde(v.Testo, parole))
             .Select(v => (v.Cliente, NelNome: parole.Count(p => v.Nome.Contains(" " + p, StringComparison.Ordinal)),
                 Posizione: parole.Sum(p => v.Nome.IndexOf(" " + p, StringComparison.Ordinal) is var k and >= 0 ? k : 1000),
                 Inizi: parole.Count(p => v.Testo.Contains(" " + p, StringComparison.Ordinal))))

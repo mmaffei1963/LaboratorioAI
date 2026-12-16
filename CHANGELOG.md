@@ -2424,3 +2424,19 @@ Il portale dei clienti è quello Palomar, non il portale di LaboratorioAI.
   Web/Controllers/CodicePortaleController.cs, Web/wwwroot/js/moduli/codice-portale.js, Web/Views/Guide/_CodicePortale.cshtml,
   Core/Costanti/Permessi.cs, DatiIniziali/DatiIniziali.cs, Web/Navigazione/MenuApplicazione.cs, Web/Navigazione/Guide.cs,
   tests/RicercaClientiPortaleTest.cs.
+
+## 16/12/2026 – Clienti per servizio: filtro «Cliente» con il motore di «Codice cliente portale»
+- Il filtro «Cliente» cerca in ragione sociale, codice cliente, P.IVA, nomi e indirizzi delle sedi, comune, provincia e CAP, con
+  parole parziali in qualunque ordine; maiuscole, accenti, punteggiatura e forme societarie non contano (stesso motore di
+  «Codice cliente portale»).
+- **Suggerimenti** mentre si scrive (dopo 3 caratteri, massimo 20, tra i clienti dell'elenco del periodo): scegliendone uno si vede
+  solo quel cliente. Se non si sceglie e si preme «Cerca», il filtro vale come testo: tutti i clienti con quelle parole
+  (prova su LaboratorioAI_Test, 24 mesi: «hotel» → 530 clienti, 135 dei quali hanno «hotel» solo nel nome di una sede).
+  Vale anche per lo Scarica Excel. API nuova `api/clienti-servizio/clienti`, parametro nuovo `idCliente` per elenco ed Excel.
+- Ricerca (anche nella pagina «Codice cliente portale»): le sigle si uniscono solo con i punti attaccati («s.n.c.» → snc) e le lettere
+  singole non contano più («Rossi & C. s.n.c.» → «rossi»); prima «& C. s.n.c.» diventava «csnc» e non trovava nulla. I numeri di una cifra contano.
+- Test: 990 (nuovi `RicercaClientiServizioTest`, casi in più in `RicercaClientiPortaleTest`).
+- File: Core/ClientiPortale/RicercaClientiPortale.cs, Core/ClientiPerServizio/RicercaClientiServizio.cs (nuovo),
+  Web/Servizi/ServizioClientiPerServizio.cs, Web/Controllers/ClientiPerServizioController.cs, Web/Views/ClientiPerServizio/Index.cshtml,
+  Web/wwwroot/js/moduli/clienti-per-servizio.js, Web/Views/Guide/_ClientiPerServizio.cshtml (guida), tests/RicercaClientiServizioTest.cs,
+  tests/RicercaClientiPortaleTest.cs.

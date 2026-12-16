@@ -173,10 +173,23 @@ public sealed class ServizioClientiPerServizio
         return (e, fonte.Info, dal);
     }
 
+    // ── Suggerimenti per il filtro «Cliente» (16/12/2026) ──
+    public sealed record SuggerimentoCliente(int IdCliente, string? CodiceCliente, string RagioneSociale, string? PartitaIva, string? Comuni);
+
+    /// <summary>Clienti dell'elenco del periodo che corrispondono al testo (dopo 3 caratteri, massimo 20).</summary>
+    public async Task<IReadOnlyList<SuggerimentoCliente>> SuggerimentiAsync(int mesi, string? testo, CancellationToken ct)
+    {
+        var (esito, _, _) = await EsitoAsync(mesi, ct);
+        return RicercaClientiServizio.Suggerimenti(esito.Clienti.Select(c => c.Cliente), testo)
+            .Select(c => new SuggerimentoCliente(c.IdClienteArcLab, c.CodiceCliente, c.RagioneSociale, c.PartitaIva,
+                string.Join(", ", c.Sedi.Select(s => s.Citta?.Trim()).Where(x => !string.IsNullOrEmpty(x)).Distinct(StringComparer.OrdinalIgnoreCase).Take(3))))
+            .ToList();
+    }
+
     // ── Elenco filtrato ──
     public sealed record Filtri(int Mesi = MotoreClientiPerServizio.PeriodoPredefinito, string? Testo = null, List<string>? Macro = null,
         string? Esecutore = null, string? Responsabile = null, int? IdMacrosettore = null, int? IdSettore = null, bool AncheAggiuntivi = false,
-        string? Provincia = null, string? Comune = null, bool SoloConEmail = false);
+        string? Provincia = null, string? Comune = null, bool SoloConEmail = false, int? IdCliente = null);
 
     public sealed record SedeRiga(string? Nome, string? Indirizzo, string? Cap, string? Citta, string? Provincia, string? Email);
     public sealed record ContattoRiga(string Nome, string? Mansione, string? Telefono, string? Cellulare, string? Email);
@@ -203,14 +216,14 @@ public sealed class ServizioClientiPerServizio
                 .Select(m => new { m.IdClienteArcLab, m.IdMacrosettore, m.IdSettore, m.Principale, m.Confermato }).ToListAsync(ct))
             .ToLookup(m => m.IdClienteArcLab, m => new MacroCliente(m.IdMacrosettore, m.IdSettore, m.Principale, m.Confermato));
 
-        var testo = f.Testo?.Trim();
+        // 16/12/2026: filtro «Cliente» con il motore di «Codice cliente portale»: un cliente scelto dai suggerimenti, oppure il testo.
+        var filtroTesto = f.IdCliente is null ? RicercaClientiServizio.Filtro(f.Testo) : null;
         var macroScelte = (f.Macro ?? new()).Where(m => Macrocategorie.Tutte.Contains(m)).ToHashSet();
         var righe = new List<(ClienteConServizi C, ServizioCliente S)>();
         foreach (var c in esito.Clienti)
         {
-            if (!string.IsNullOrEmpty(testo) && !(c.Cliente.RagioneSociale.Contains(testo, StringComparison.OrdinalIgnoreCase)
-                    || (c.Cliente.PartitaIva ?? "").Contains(testo, StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(c.Cliente.CodiceCliente?.Trim(), testo, StringComparison.OrdinalIgnoreCase))) continue;
+            if (f.IdCliente is int idc && c.Cliente.IdClienteArcLab != idc) continue;
+            if (filtroTesto is not null && !filtroTesto(c.Cliente)) continue;
             if (!string.IsNullOrEmpty(f.Responsabile) && !string.Equals(c.Zona, f.Responsabile, StringComparison.OrdinalIgnoreCase)) continue;
             if (f.SoloConEmail && c.Email.Count == 0) continue;
             if (!string.IsNullOrWhiteSpace(f.Provincia) && !c.Cliente.Sedi.Any(s => string.Equals(s.Provincia?.Trim(), f.Provincia.Trim(), StringComparison.OrdinalIgnoreCase))) continue;

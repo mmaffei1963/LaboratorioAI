@@ -88,7 +88,9 @@ public class RicercaClientiPortaleTest
     {
         Assert.Equal("caffe citta di forli s a s", RicercaClientiPortale.Normalizza("Caffè Città di Forlì s.a.s."));
         Assert.Equal(new[] { "caffe", "citta", "forli" }, RicercaClientiPortale.Parole("Caffè Città di Forlì s.a.s."));
-        Assert.Equal(new[] { "f", "lli", "bianchi" }, RicercaClientiPortale.Parole("F.lli Bianchi snc"));
+        Assert.Equal(new[] { "lli", "bianchi" }, RicercaClientiPortale.Parole("F.lli Bianchi snc"));
+        Assert.Equal(new[] { "rossi" }, RicercaClientiPortale.Parole("Rossi & C. s.n.c."));
+        Assert.Equal(new[] { "bagno", "7" }, RicercaClientiPortale.Parole("Bagno 7 s.r.l."));
     }
 
     [Theory]

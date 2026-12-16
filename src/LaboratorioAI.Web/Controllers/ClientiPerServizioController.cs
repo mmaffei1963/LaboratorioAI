@@ -39,16 +39,21 @@ public class ClientiPerServizioController : Controller
 
     // ── Elenco ──
     private static ServizioClientiPerServizio.Filtri Filtri(int? mesi, string? testo, string? macro, string? esecutore, string? responsabile,
-        int? idMacrosettore, int? idSettore, bool aggiuntivi, string? provincia, string? comune, bool soloEmail) =>
+        int? idMacrosettore, int? idSettore, bool aggiuntivi, string? provincia, string? comune, bool soloEmail, int? idCliente) =>
         new(MotoreClientiPerServizio.PeriodoValido(mesi), testo,
             (macro ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList(),
-            esecutore, responsabile, idMacrosettore, idSettore, aggiuntivi, provincia, comune, soloEmail);
+            esecutore, responsabile, idMacrosettore, idSettore, aggiuntivi, provincia, comune, soloEmail, idCliente);
+
+    // 16/12/2026: suggerimenti del filtro «Cliente» (stesso motore di «Codice cliente portale»).
+    [HttpGet("api/clienti-servizio/clienti")]
+    public async Task<IActionResult> Clienti(int? mesi, string? q, CancellationToken ct) =>
+        Json(await _servizio.SuggerimentiAsync(MotoreClientiPerServizio.PeriodoValido(mesi), q, ct));
 
     [HttpGet("api/clienti-servizio/elenco")]
     public async Task<IActionResult> Elenco(int? mesi, string? testo, string? macro, string? esecutore, string? responsabile, int? idMacrosettore,
-        int? idSettore, bool aggiuntivi, string? provincia, string? comune, bool soloEmail, CancellationToken ct)
+        int? idSettore, bool aggiuntivi, string? provincia, string? comune, bool soloEmail, int? idCliente, CancellationToken ct)
     {
-        var f = Filtri(mesi, testo, macro, esecutore, responsabile, idMacrosettore, idSettore, aggiuntivi, provincia, comune, soloEmail);
+        var f = Filtri(mesi, testo, macro, esecutore, responsabile, idMacrosettore, idSettore, aggiuntivi, provincia, comune, soloEmail, idCliente);
         var e = await _servizio.ElencoAsync(f, ct);
         return Json(new
         {
@@ -75,9 +80,9 @@ public class ClientiPerServizioController : Controller
 
     [HttpGet("/ClientiPerServizio/Excel")]
     public async Task<IActionResult> Excel(int? mesi, string? testo, string? macro, string? esecutore, string? responsabile, int? idMacrosettore,
-        int? idSettore, bool aggiuntivi, string? provincia, string? comune, bool soloEmail, CancellationToken ct)
+        int? idSettore, bool aggiuntivi, string? provincia, string? comune, bool soloEmail, int? idCliente, CancellationToken ct)
     {
-        var f = Filtri(mesi, testo, macro, esecutore, responsabile, idMacrosettore, idSettore, aggiuntivi, provincia, comune, soloEmail);
+        var f = Filtri(mesi, testo, macro, esecutore, responsabile, idMacrosettore, idSettore, aggiuntivi, provincia, comune, soloEmail, idCliente);
         var e = await _servizio.ElencoAsync(f, ct);
         var righe = e.Righe.Select(r => new RigaExcelClientiPerServizio(r.CodiceCliente, r.RagioneSociale, r.PartitaIva, r.Macrocategoria,
             r.Esecutori, r.Responsabile, r.UltimaFattura, r.UltimaAttivitaArcLab, r.Incongruenza, r.Macrosettore, r.Settore, r.AltriMacrosettori,

@@ -36,7 +36,9 @@
                 <option value="48">ultimi 48 mesi</option>
             </select>
         </label>
-        <label>Cliente <input type="search" id="f-testo" placeholder="ragione sociale, P.IVA o codice" /></label>
+        <label style="position:relative">Cliente <input type="search" id="f-testo" autocomplete="off" placeholder="nome, sede, indirizzo, comune, P.IVA, codice" style="width:18rem" />
+            <div id="f-suggerimenti" class="riquadro" style="display:none;position:absolute;z-index:20;left:0;top:100%;width:28rem;max-height:22rem;overflow:auto;padding:.2rem;margin:0"></div>
+        </label>
         <fieldset style="border:none;padding:0;margin:0">
             <legend class="sottotesto">Servizi (nessuno = tutti)</legend>
             <span id="f-macro"></span>
