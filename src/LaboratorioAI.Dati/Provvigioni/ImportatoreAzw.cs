@@ -7,6 +7,8 @@ using LaboratorioAI.Core.Entita;
 using LaboratorioAI.Dati.LaboratorioAI;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using LaboratorioAI.Core.ClientiPerServizio;
 
 namespace LaboratorioAI.Dati.Provvigioni;
 
@@ -29,12 +31,14 @@ public sealed class ImportatoreAzw
     private readonly ContestoLaboratorioAI _db;
     private readonly IConfiguration _config;
     private readonly IFabbricaConnessioniArcLab _arcLab;
+    private readonly ILogger<ImportatoreAzw>? _log;
 
-    public ImportatoreAzw(ContestoLaboratorioAI db, IConfiguration config, IFabbricaConnessioniArcLab arcLab)
+    public ImportatoreAzw(ContestoLaboratorioAI db, IConfiguration config, IFabbricaConnessioniArcLab arcLab, ILogger<ImportatoreAzw>? log = null)
     {
         _db = db;
         _config = config;
         _arcLab = arcLab;
+        _log = log;
     }
 
     /// <summary>Una sola importazione alla volta (pagine di gestione e pagine personali, 19/10/2026).</summary>
@@ -84,7 +88,10 @@ public sealed class ImportatoreAzw
             var dati = LeggiDaAccess(copia, new DateTime(2017, 1, 1), fornitoriConsulenti);
             var commesse = await LeggiCommesseArcLabAsync(ct);
             var campioni = await LeggiCampioniMensiliArcLabAsync(ct);
-            var insediamenti = await LeggiInsediamentiArcLabAsync(ct);
+            // 16/12/2026: copie ArcLab per «Clienti per servizio» (sedi, contatti, commesse di consulenza): se una lettura
+            // fallisce o è incompleta quella tabella non si svuota e restano i dati della notte prima (richiesta di Mirko).
+            var copie = await LeggiCopieClientiPerServizioAsync(ct);
+            var insediamenti = copie.Insediamenti;
             var campioniIns = await LeggiCampioniInsediamentiArcLabAsync(ct);
             var prestazioniIns = await LeggiPrestazioniInsediamentiArcLabAsync(ct);
 
@@ -114,7 +121,9 @@ public sealed class ImportatoreAzw
                 await _db.AzwFattureConsulenti.ExecuteDeleteAsync(ct);
                 await _db.CommesseArcLab.ExecuteDeleteAsync(ct);
                 await _db.CampioniMensiliArcLab.ExecuteDeleteAsync(ct);
-                await _db.InsediamentiArcLab.ExecuteDeleteAsync(ct);
+                if (insediamenti is not null) await _db.InsediamentiArcLab.ExecuteDeleteAsync(ct);
+                if (copie.Contatti is not null) await _db.ContattiArcLab.ExecuteDeleteAsync(ct);
+                if (copie.Commesse is not null) await _db.CommesseServizioArcLab.ExecuteDeleteAsync(ct);
                 await _db.CampioniInsediamentiArcLab.ExecuteDeleteAsync(ct);
                 await _db.PrestazioniInsediamentiArcLab.ExecuteDeleteAsync(ct);
                 await _db.AzwClienti.ExecuteDeleteAsync(ct);
@@ -146,7 +155,9 @@ public sealed class ImportatoreAzw
                 _db.AzwFattureConsulenti.AddRange(dati.FattureConsulenti);
                 _db.CommesseArcLab.AddRange(commesse);
                 _db.CampioniMensiliArcLab.AddRange(campioni);
-                _db.InsediamentiArcLab.AddRange(insediamenti);
+                if (insediamenti is not null) _db.InsediamentiArcLab.AddRange(insediamenti);
+                if (copie.Contatti is not null) _db.ContattiArcLab.AddRange(copie.Contatti);
+                if (copie.Commesse is not null) _db.CommesseServizioArcLab.AddRange(copie.Commesse);
                 _db.CampioniInsediamentiArcLab.AddRange(campioniIns);
                 _db.PrestazioniInsediamentiArcLab.AddRange(prestazioniIns);
                 _db.AzwClienti.AddRange(dati.Anagrafiche);
@@ -178,6 +189,9 @@ public sealed class ImportatoreAzw
                     esito.Messaggio = ((esito.Messaggio ?? "Importazione riuscita") + "; fornitori dei costi (ricerca per descrizione) non letti: " + direzione.ErroreControparti) is var m3 && m3.Length > 1900 ? m3[..1900] : m3;
                 if (dati.ErroreVociVendita is not null)
                     esito.Messaggio = ((esito.Messaggio ?? "Importazione riuscita") + "; righe delle fatture (ricerca per descrizione) non lette: " + dati.ErroreVociVendita) is var m2 && m2.Length > 1900 ? m2[..1900] : m2;
+                if (copie.Motivi.Count > 0)
+                    esito.Messaggio = ((esito.Messaggio ?? "Importazione riuscita") + "; copie ArcLab NON aggiornate (restano i dati della notte prima): "
+                        + string.Join("; ", copie.Motivi)) is var m4 && m4.Length > 1900 ? m4[..1900] : m4;
                 _db.ImportazioniAzw.Add(esito);
                 await _db.SaveChangesAsync(ct);
                 await tx.CommitAsync(ct);
@@ -273,13 +287,106 @@ public sealed class ImportatoreAzw
                    NULLIF(LEFT(LTRIM(RTRIM(CAST(cl.PIVA AS nvarchar(50)))), 30), '')        AS PartitaIva,
                    LEFT(CAST(i.NomeInsed AS nvarchar(400)), 255)                           AS NomeInsediamento,
                    LEFT(CAST(i.IndirizzoInsed AS nvarchar(400)), 255)                      AS Indirizzo,
-                   LEFT(CAST(i.[CittàInsed] AS nvarchar(200)), 100)                        AS Citta
+                   LEFT(CAST(i.[CittàInsed] AS nvarchar(200)), 100)                        AS Citta,
+                   NULLIF(LEFT(LTRIM(RTRIM(CAST(i.CapInsed AS nvarchar(50)))), 10), '')     AS Cap,
+                   NULLIF(LEFT(LTRIM(RTRIM(CAST(i.ProvinciaInsed AS nvarchar(50)))), 20), '') AS Provincia,
+                   NULLIF(LEFT(LTRIM(RTRIM(CAST(i.Email AS nvarchar(300)))), 250), '')      AS EmailSede,
+                   CAST(ISNULL(i.NonInUso, 0) AS bit)                                      AS NonInUso,
+                   CAST(ISNULL(cl.Attivo, 0) AS bit)                                       AS ClienteAttivo,
+                   NULLIF(LEFT(LTRIM(RTRIM(CAST(cl.email AS nvarchar(300)))), 250), '')     AS EmailCliente
             FROM dbo.Insediamento i
             JOIN dbo.Clienti cl ON cl.IDCliente = i.IDCliente
             """;
         using var cn = await _arcLab.ApriAsync(ct);
         var righe = await cn.QueryAsync<InsediamentoArcLab>(new CommandDefinition(sql, cancellationToken: ct, commandTimeout: 300));
         return righe.ToList();
+    }
+
+    /// <summary>Copie ArcLab per «Clienti per servizio»: null = non aggiornare quella tabella (motivo in <c>Motivi</c>).</summary>
+    private sealed record CopieClientiPerServizio(List<InsediamentoArcLab>? Insediamenti, List<ContattoSedeArcLab>? Contatti,
+        List<CommessaServizioArcLab>? Commesse, List<string> Motivi);
+
+    /// <summary>
+    /// 16/12/2026: legge sedi (con cliente attivo, email, «non in uso»), contatti e commesse di consulenza e formazione con
+    /// data. Ogni lettura fallita o incompleta (molte meno righe della notte prima) lascia la tabella com'è e va nel log.
+    /// </summary>
+    private async Task<CopieClientiPerServizio> LeggiCopieClientiPerServizioAsync(CancellationToken ct)
+    {
+        var motivi = new List<string>();
+        async Task<List<T>?> Leggi<T>(string tabella, Func<Task<List<T>>> lettura, Func<Task<int>> attuali)
+        {
+            try
+            {
+                var righe = await lettura();
+                if (ControlloCopieArcLab.Motivo(tabella, await attuali(), righe.Count) is { } motivo)
+                {
+                    motivi.Add(motivo);
+                    _log?.LogWarning("Import notturno, copie ArcLab: {Motivo}. Restano i dati della notte prima.", motivo);
+                    return null;
+                }
+                return righe;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                motivi.Add($"{tabella}: lettura da ArcLab non riuscita ({ex.Message})");
+                _log?.LogError(ex, "Import notturno: lettura da ArcLab di {Tabella} non riuscita. Restano i dati della notte prima.", tabella);
+                return null;
+            }
+        }
+        var ins = await Leggi("sedi", () => LeggiInsediamentiArcLabAsync(ct), () => _db.InsediamentiArcLab.CountAsync(ct));
+        var con = await Leggi("contatti", () => LeggiContattiArcLabAsync(ct), () => _db.ContattiArcLab.CountAsync(ct));
+        var com = await Leggi("commesse di consulenza", () => LeggiCommesseServizioArcLabAsync(ct), () => _db.CommesseServizioArcLab.CountAsync(ct));
+        return new CopieClientiPerServizio(ins, con, com, motivi);
+    }
+
+    /// <summary>Contatti delle sedi (solo per la pagina e l'Excel: mai all'AI). ArcLab è letto, mai scritto.</summary>
+    private async Task<List<ContattoSedeArcLab>> LeggiContattiArcLabAsync(CancellationToken ct)
+    {
+        const string sql = """
+            SELECT cc.IDContatto AS IdContatto, cc.IDInsediamento AS IdInsediamento,
+                   NULLIF(LTRIM(RTRIM(cc.NomeContatto)), '')       AS Nome,
+                   NULLIF(LTRIM(RTRIM(cc.CognomeContatto)), '')    AS Cognome,
+                   NULLIF(LTRIM(RTRIM(cc.MansioneContatto)), '')   AS Mansione,
+                   NULLIF(LTRIM(RTRIM(cc.TelContatto)), '')        AS Telefono,
+                   NULLIF(LTRIM(RTRIM(cc.CellulareContatto)), '')  AS Cellulare,
+                   NULLIF(LEFT(LTRIM(RTRIM(cc.Email)), 100), '')   AS Email
+            FROM dbo.ContattoCliente cc
+            WHERE cc.IDInsediamento IS NOT NULL
+            """;
+        using var cn = await _arcLab.ApriAsync(ct);
+        var adesso = DateTime.UtcNow;
+        var righe = (await cn.QueryAsync<ContattoSedeArcLab>(new CommandDefinition(sql, cancellationToken: ct, commandTimeout: 300))).ToList();
+        foreach (var r in righe) r.DataLettura = adesso;
+        return righe;
+    }
+
+    /// <summary>
+    /// Commesse di consulenza (5) e formazione (4) con data (niente segnaposto; il laboratorio, tipo 3, non si legge), con il tipo
+    /// di incarico (collegato per testo) e la data dell'ultima prestazione. ArcLab è letto, mai scritto.
+    /// </summary>
+    private async Task<List<CommessaServizioArcLab>> LeggiCommesseServizioArcLabAsync(CancellationToken ct)
+    {
+        const string sql = """
+            WITH TI AS (
+                SELECT DescrIncarico, MIN(ID_Tipo_Incarico) AS IdTipoIncarico FROM dbo.Tipi_Incarico GROUP BY DescrIncarico
+            ), P AS (
+                SELECT p.IdCommessa, MAX(COALESCE(p.DataFattura, p.DataFinePres, p.DataInizioPres)) AS UltimaPrestazione
+                FROM dbo.Prestazioni p GROUP BY p.IdCommessa
+            )
+            SELECT c.IdCommessa, c.IDInsediamento AS IdInsediamento, c.IdTipoCommessa, ti.IdTipoIncarico,
+                   NULLIF(LEFT(LTRIM(RTRIM(CAST(c.DescrIncarico AS nvarchar(600)))), 500), '') AS DescrizioneIncarico,
+                   c.DataCommessa, c.DataScadenzaInc AS DataScadenza, CAST(ISNULL(c.Chiuso, 0) AS bit) AS Chiusa,
+                   p.UltimaPrestazione
+            FROM dbo.commessa c
+            LEFT JOIN TI ti ON ti.DescrIncarico = c.DescrIncarico
+            LEFT JOIN P p   ON p.IdCommessa = c.IdCommessa
+            WHERE c.IdTipoCommessa IN (4, 5) AND c.DataCommessa IS NOT NULL AND c.IDInsediamento IS NOT NULL
+            """;
+        using var cn = await _arcLab.ApriAsync(ct);
+        var adesso = DateTime.UtcNow;
+        var righe = (await cn.QueryAsync<CommessaServizioArcLab>(new CommandDefinition(sql, cancellationToken: ct, commandTimeout: 300))).ToList();
+        foreach (var r in righe) r.DataLettura = adesso;
+        return righe;
     }
 
     /// <summary>Campioni di laboratorio (commesse tipo 3) per insediamento e mese, dagli ultimi quattro anni.</summary>

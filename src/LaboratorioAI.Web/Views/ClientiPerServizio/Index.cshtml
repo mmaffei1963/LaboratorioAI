@@ -1,0 +1,149 @@
+@{
+    ViewData["Titolo"] = "Clienti per servizio";
+    var prova = ViewData["Prova"] is true;
+}
+@* 16/12/2026: Clienti per servizio (docs/definizioni/definizione-clienti-per-servizio.md). *@
+
+<div class="barra-strumenti">
+    <div>
+        <h1>Clienti per servizio</h1>
+        <p class="sottotitolo">Clienti attivi con almeno un servizio nel periodo: <strong>Legionella</strong> (solo consulenza), <strong>Formazione</strong>, <strong>Sicurezza</strong>, <strong>HACCP</strong>, <strong>Privacy</strong>, <strong>Ambiente</strong>. Il laboratorio non conta. Per ogni servizio: chi esegue il lavoro (dalle fatture AZW del periodo) e il responsabile del cliente (zona AZW).</p>
+        <p class="sottotitolo" id="info-dati"></p>
+    </div>
+</div>
+
+@if (prova)
+{
+    <p class="avviso-sola-lettura">Ambiente di prova (LaboratorioAI_Test): i dati sono quelli dell'ultimo import fatto qui. Le conferme fatte qui non vanno in produzione.</p>
+}
+<p class="avviso-sola-lettura" id="avviso-import" style="display:none"></p>
+
+<nav class="schede" style="display:flex;gap:.5rem;margin:1rem 0">
+    <button type="button" class="pulsante pulsante-tenue scheda" data-scheda="elenco">Elenco</button>
+    <button type="button" class="pulsante pulsante-tenue scheda" data-scheda="macroclienti">Macrosettori dei clienti</button>
+    <button type="button" class="pulsante pulsante-tenue scheda" data-scheda="abbinamenti">Abbinamenti ai servizi</button>
+    <button type="button" class="pulsante pulsante-tenue scheda" data-scheda="macrosettori">Macrosettori e settori</button>
+</nav>
+<p class="sottotesto" id="msg-generale"></p>
+
+<section class="riquadro pannello" id="pannello-elenco">
+    <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:end;margin-bottom:.6rem">
+        <label>Periodo
+            <select id="f-mesi">
+                <option value="12">ultimi 12 mesi</option>
+                <option value="24" selected>ultimi 24 mesi</option>
+                <option value="36">ultimi 36 mesi</option>
+                <option value="48">ultimi 48 mesi</option>
+            </select>
+        </label>
+        <label>Cliente <input type="search" id="f-testo" placeholder="ragione sociale, P.IVA o codice" /></label>
+        <fieldset style="border:none;padding:0;margin:0">
+            <legend class="sottotesto">Servizi (nessuno = tutti)</legend>
+            <span id="f-macro"></span>
+        </fieldset>
+        <label>Chi esegue <select id="f-esecutore"><option value="">tutti</option></select></label>
+        <label>Responsabile <select id="f-responsabile"><option value="">tutti</option></select></label>
+        <label>Macrosettore <select id="f-macrosettore"><option value="">tutti</option></select></label>
+        <label>Settore <select id="f-settore"><option value="">tutti</option></select></label>
+        <label><input type="checkbox" id="f-aggiuntivi" /> anche aggiuntivi</label>
+        <label>Provincia <select id="f-provincia"><option value="">tutte</option></select></label>
+        <label>Comune <input type="search" id="f-comune" style="width:9rem" /></label>
+        <label><input type="checkbox" id="f-email" /> solo con email</label>
+        <button type="button" class="pulsante" id="btn-cerca">Cerca</button>
+        <a class="pulsante pulsante-tenue" id="btn-excel" href="#">Scarica Excel</a>
+    </div>
+    <p class="sottotesto" id="riepilogo"></p>
+    <div class="tabella-scorrevole">
+        <table class="tabella">
+            <thead><tr>
+                <th>Cliente</th><th style="width:7rem">Servizio</th><th>Chi esegue il lavoro</th><th>Responsabile</th>
+                <th style="width:7rem">Ultima fattura</th><th style="width:7rem">Ultima attività ArcLab</th><th>Macrosettore</th><th>Email da usare</th>
+            </tr></thead>
+            <tbody id="corpo-elenco"></tbody>
+        </table>
+    </div>
+    <button type="button" class="pulsante pulsante-tenue" id="btn-altri" style="display:none">Mostra altri</button>
+    <details style="margin-top:1rem" id="det-abbinare">
+        <summary>Righe e commesse senza servizio riconosciuto (da abbinare) <span id="n-abbinare"></span></summary>
+        <p class="sottotesto">Non contano in nessun servizio. Se servono, aggiungi un abbinamento nella scheda «Abbinamenti ai servizi».</p>
+        <table class="tabella"><thead><tr><th>Fonte</th><th>Valore</th><th>Esempio</th><th class="numerico">Quante</th></tr></thead><tbody id="corpo-abbinare"></tbody></table>
+    </details>
+</section>
+
+<section class="riquadro pannello" id="pannello-macroclienti" style="display:none">
+    <p class="sottotesto">Il macrosettore serve per le circolari mirate. Uno <strong>principale</strong> per cliente (con il settore, se si sa) e, se serve, altri aggiuntivi. Le proposte (dalle regole o dall'AI) <strong>non valgono</strong> nei filtri finché non le conferma una persona. Ordine di lavoro: <strong>1.</strong> «Proponi con le regole» (gratis) → <strong>2.</strong> «Proponi con l'AI» per i clienti rimasti → <strong>3.</strong> conferma.</p>
+    <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:end;margin-bottom:.6rem">
+        <label>Elenco
+            <select id="m-stato">
+                <option value="daconfermare">Proposti, da confermare</option>
+                <option value="senza">Senza macrosettore</option>
+                <option value="confermati">Confermati</option>
+                <option value="">Tutti</option>
+            </select>
+        </label>
+        <label>Origine <select id="m-origine"><option value="">tutte</option><option>Regole</option><option>AI</option><option>Manuale</option></select></label>
+        <label>Sicurezza <select id="m-sicurezza"><option value="">tutte</option><option>alta</option><option>media</option><option>bassa</option></select></label>
+        <label>Cerca <input type="search" id="m-cerca" /></label>
+        <button type="button" class="pulsante" id="btn-conferma-macro">Conferma i selezionati</button>
+        <button type="button" class="pulsante pulsante-tenue" id="btn-regole">Proponi con le regole</button>
+        <label>Clienti da mandare <input type="number" id="ai-massimo" value="0" min="0" step="50" style="width:6rem" /> <span class="sottotesto">(0 = tutti)</span></label>
+        <button type="button" class="pulsante pulsante-tenue" id="btn-stima">Proponi con l'AI…</button>
+    </div>
+    <div id="stima" class="riquadro" style="display:none;background:#fffbe6">
+        <p id="stima-testo"></p>
+        <ul id="stima-note" class="sottotesto"></ul>
+        <button type="button" class="pulsante" id="btn-invia">Invia all'AI</button>
+        <button type="button" class="pulsante pulsante-tenue" id="btn-annulla-stima">Annulla</button>
+    </div>
+    <p class="sottotesto" id="msg-macro"></p>
+    <div class="tabella-scorrevole">
+        <table class="tabella">
+            <thead><tr>
+                <th style="width:2rem"><input type="checkbox" id="sel-macro" title="seleziona le proposte" /></th>
+                <th>Cliente</th><th>Servizi</th><th>Macrosettore principale</th><th>Motivazione</th><th>Aggiuntivi</th><th style="width:16rem"></th>
+            </tr></thead>
+            <tbody id="corpo-macro"></tbody>
+        </table>
+    </div>
+    <button type="button" class="pulsante pulsante-tenue" id="btn-altri-macro" style="display:none">Mostra altri</button>
+    <h3 style="margin-top:1.5rem">Invii all'AI</h3>
+    <p class="sottotesto">Anthropic risponde entro 24 ore (di solito molto prima); il sito controlla da solo ogni minuto. Le proposte arrivano «da confermare».</p>
+    <table class="tabella">
+        <thead><tr><th class="numerico">N.</th><th>Stato</th><th>Inviato</th><th class="numerico">Clienti</th><th class="numerico">Costo stimato</th><th class="numerico">Costo</th><th>Esito</th></tr></thead>
+        <tbody id="corpo-invii"></tbody>
+    </table>
+</section>
+
+<section class="riquadro pannello" id="pannello-abbinamenti" style="display:none">
+    <p class="sottotesto">Come una commessa ArcLab o una riga di fattura AZW diventa un servizio. <strong>Commessa ArcLab</strong>: tipo incarico (numero o intervallo, es. 93-111), poi le parole nella descrizione. <strong>Riga di fattura AZW</strong>: centro di costo, poi voce (prima le regole con una parola richiesta nella descrizione, es. AT con «legionell»), poi, per le righe senza voce, le parole. «Esclusa» = laboratorio, non conta. Le righe non si cancellano: si disattivano.</p>
+    <div style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:end;margin-bottom:.6rem">
+        <label>Tipo <select id="a-tipo">
+            <option value="TipoIncarico">Tipo incarico ArcLab</option><option value="VoceAzw">Voce AZW</option>
+            <option value="CentroAzw">Centro di costo AZW</option><option value="Parola">Parola nella descrizione</option></select></label>
+        <label>Valore <input id="a-valore" style="width:9rem" /></label>
+        <label>Solo se la descrizione contiene <input id="a-parole" placeholder="es. legionell;piscin" style="width:12rem" /></label>
+        <label>Servizio <select id="a-macro"></select></label>
+        <button type="button" class="pulsante" id="btn-a-aggiungi">Aggiungi</button>
+        <label><input type="checkbox" id="a-disattivi" /> mostra anche i disattivati</label>
+    </div>
+    <p class="sottotesto" id="msg-abbinamenti"></p>
+    <table class="tabella">
+        <thead><tr><th>Tipo</th><th>Valore</th><th>Condizione</th><th>Servizio</th><th>Ultima modifica</th><th style="width:12rem"></th></tr></thead>
+        <tbody id="corpo-abbinamenti"></tbody>
+    </table>
+</section>
+
+<section class="riquadro pannello" id="pannello-macrosettori" style="display:none">
+    <p class="sottotesto">Elenco a due livelli: macrosettore (per le circolari) e settore (collegato, se c'è, al pacchetto di consulenza). Le <strong>parole</strong> (separate da «;») servono alla proposta con le regole: si cercano nella ragione sociale e nei nomi delle sedi; vince la parola più lunga. Niente si cancella: si disattiva.</p>
+    <div style="display:flex;gap:.6rem;align-items:end;margin-bottom:.6rem">
+        <label>Nuovo macrosettore <input id="ms-nome" /></label>
+        <label>Parole <input id="ms-parole" style="width:20rem" /></label>
+        <button type="button" class="pulsante" id="btn-ms-aggiungi">Aggiungi</button>
+    </div>
+    <p class="sottotesto" id="msg-macrosettori"></p>
+    <div id="corpo-macrosettori"></div>
+</section>
+
+@section Script {
+    <script type="module" src="~/js/moduli/clienti-per-servizio.js" asp-append-version="true"></script>
+}

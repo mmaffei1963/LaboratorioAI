@@ -262,6 +262,7 @@ public static class Popolamento
         (Permessi.ClientiSeguire,  "Clienti da seguire: andamento, registro azioni, proposta di assegnazione", AreaFunzionale.Clienti),
         (Permessi.ClientiGestisci, "Clienti da seguire: soglie e approvazione delle assegnazioni",             AreaFunzionale.Clienti),
         (Permessi.ClientiSubentri, "Clienti da seguire: vedere e confermare i cambi di gestione (subentri)",   AreaFunzionale.Clienti),
+        (Permessi.ClientiPerServizio, "Clienti per servizio: elenco, Excel, abbinamenti, macrosettori e proposte con l'AI", AreaFunzionale.Clienti),
 
         (Permessi.DirezioneConsulta, "Direzione: indicatori economici, rendimento commerciali e territorio (riservato)", AreaFunzionale.Direzione),
         (Permessi.DirezioneGestisci, "Direzione: modificare la classificazione delle voci AZW",                       AreaFunzionale.Direzione),

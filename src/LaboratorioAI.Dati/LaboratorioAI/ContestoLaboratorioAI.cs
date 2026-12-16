@@ -250,6 +250,14 @@ public class ContestoLaboratorioAI : DbContext
     public DbSet<AssegnazioneCliente> AssegnazioniClienti => Set<AssegnazioneCliente>();
     public DbSet<AttributiCliente> AttributiClienti => Set<AttributiCliente>();
     public DbSet<ClienteTolto> ClientiTolti => Set<ClienteTolto>();
+    // 16/12/2026: Clienti per servizio (docs/definizioni/definizione-clienti-per-servizio.md).
+    public DbSet<ContattoSedeArcLab> ContattiArcLab => Set<ContattoSedeArcLab>();
+    public DbSet<CommessaServizioArcLab> CommesseServizioArcLab => Set<CommessaServizioArcLab>();
+    public DbSet<AbbinamentoMacrocategoria> AbbinamentiMacrocategoria => Set<AbbinamentoMacrocategoria>();
+    public DbSet<Macrosettore> Macrosettori => Set<Macrosettore>();
+    public DbSet<Settore> Settori => Set<Settore>();
+    public DbSet<MacrosettoreCliente> MacrosettoriClienti => Set<MacrosettoreCliente>();
+    public DbSet<InvioMacrosettoriAi> InviiMacrosettoriAi => Set<InvioMacrosettoriAi>();
     public DbSet<ResponsabileCliente> ResponsabiliCliente => Set<ResponsabileCliente>();
     public DbSet<Segnalazione> Segnalazioni => Set<Segnalazione>();
     public DbSet<EccezioneAreaCommerciale> EccezioniArea => Set<EccezioneAreaCommerciale>();

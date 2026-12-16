@@ -111,6 +111,11 @@ public class ConfigurazioneInsediamentoArcLab : IEntityTypeConfiguration<Insedia
         e.Property(x => x.Indirizzo).HasMaxLength(255);
         e.Property(x => x.Citta).HasMaxLength(100);
         e.Property(x => x.Telefono).HasMaxLength(60);
+        // 16/12/2026: Clienti per servizio.
+        e.Property(x => x.Cap).HasMaxLength(10);
+        e.Property(x => x.Provincia).HasMaxLength(20);
+        e.Property(x => x.EmailSede).HasMaxLength(250);
+        e.Property(x => x.EmailCliente).HasMaxLength(250);
         e.HasIndex(x => x.IdInsediamento).IsUnique();
         e.HasIndex(x => x.CodiceCliente);
     }

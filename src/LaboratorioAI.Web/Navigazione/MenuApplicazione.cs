@@ -72,6 +72,8 @@ public static class MenuApplicazione
         new("Commerciale", "Commerciale", "Clienti, offerte, risultati", Icone.Brief, new List<VoceMenu>
         {
             new("Clienti da seguire", "/ClientiDaSeguire", Permessi.ClientiSeguire, "Clienti in calo, Legionella da ricordare, registro delle azioni del commerciale."),
+            // 16/12/2026: Clienti per servizio (docs/definizioni/definizione-clienti-per-servizio.md).
+            new("Clienti per servizio", "/ClientiPerServizio", Permessi.ClientiPerServizio, "Clienti per servizio acquistato (Legionella, formazione, sicurezza, HACCP, privacy, ambiente), chi esegue il lavoro, responsabile e macrosettore; Excel per le circolari."),
             new("Cambi di gestione", "/ClientiDaSeguire/Subentri", Permessi.ClientiSeguire + "|" + Permessi.ClientiSubentri, "Sedi perse (Legionella, analisi, consulenza per area): nuovo gestore trovato nello stesso posto, da confermare; quelle da ricontattare."),
             new("Preventivi analisi", "/Preventivi", Permessi.PreventiviGestione, "Componi le offerte dai controlli e metodi in archivio, su carta intestata."),
             // 12/10/2026: anche qui per i commerciali (Ludo, Andrea); resta pure in Consulenza per i consulenti.

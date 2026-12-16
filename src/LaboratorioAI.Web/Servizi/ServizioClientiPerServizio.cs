@@ -1,0 +1,407 @@
+using LaboratorioAI.Core.ClientiPerServizio;
+using LaboratorioAI.Core.Entita;
+using LaboratorioAI.Core.Enumerazioni;
+using LaboratorioAI.Core.Servizi;
+using LaboratorioAI.Dati.LaboratorioAI;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
+
+namespace LaboratorioAI.Web.Servizi;
+
+/// <summary>
+/// Clienti per servizio (16/12/2026, docs/definizioni/definizione-clienti-per-servizio.md). Legge solo dal database di LabAI
+/// (copie notturne di ArcLab e AZW), applica <see cref="MotoreClientiPerServizio"/>, filtra l'elenco e gestisce le tabelle
+/// modificabili dalla pagina (abbinamenti, macrosettori e settori). Nessuna scrittura su ArcLab o AZW, nessuna email.
+/// </summary>
+public sealed class ServizioClientiPerServizio
+{
+    private static readonly TimeSpan Durata = TimeSpan.FromMinutes(10);
+    private const string ChiaveFonte = "clienti-servizio|fonte";
+    private static string ChiaveEsito(int mesi) => $"clienti-servizio|esito|{mesi}";
+
+    private readonly ContestoLaboratorioAI _ctx;
+    private readonly IMemoryCache _cache;
+    private readonly IServizioAudit _audit;
+    private readonly IContestoUtente _utente;
+
+    public ServizioClientiPerServizio(ContestoLaboratorioAI ctx, IMemoryCache cache, IServizioAudit audit, IContestoUtente utente)
+    {
+        _ctx = ctx; _cache = cache; _audit = audit; _utente = utente;
+    }
+
+    private string? NomeUtente => Taglia(_utente.NomeCompleto ?? _utente.Email, 100);
+    private static string? Taglia(string? s, int n) => s is null ? null : s.Length > n ? s[..n] : s;
+
+    /// <summary>Dopo una modifica degli abbinamenti i calcoli si rifanno.</summary>
+    public void Svuota()
+    {
+        foreach (var m in MotoreClientiPerServizio.Periodi) _cache.Remove(ChiaveEsito(m));
+    }
+
+    // ── Valori iniziali (solo se le tabelle sono vuote) ──
+    public async Task AssicuraValoriInizialiAsync(CancellationToken ct)
+    {
+        if (!await _ctx.AbbinamentiMacrocategoria.AnyAsync(ct))
+        {
+            foreach (var a in ValoriInizialiClientiPerServizio.Abbinamenti())
+                _ctx.AbbinamentiMacrocategoria.Add(new AbbinamentoMacrocategoria
+                {
+                    Tipo = a.Tipo, Valore = a.Valore, Macrocategoria = a.Macrocategoria, ParoleDescrizione = a.ParoleDescrizione,
+                    NomeUtenteModifica = "Valori iniziali"
+                });
+            await _ctx.SaveChangesAsync(ct);
+        }
+        if (!await _ctx.Macrosettori.AnyAsync(ct))
+        {
+            var pacchetti = await _ctx.PacchettiConsulenza.AsNoTracking().Select(p => new { p.IdPacchettoConsulenza, p.Nome }).ToListAsync(ct);
+            var ordine = 0;
+            foreach (var m in ValoriInizialiClientiPerServizio.Macrosettori())
+            {
+                var ms = new Macrosettore { Nome = m.Nome, Parole = m.Parole, Ordine = ordine += 10, NomeUtenteModifica = "Valori iniziali" };
+                _ctx.Macrosettori.Add(ms);
+                await _ctx.SaveChangesAsync(ct);
+                var os = 0;
+                foreach (var s in m.Settori)
+                    _ctx.Settori.Add(new Settore
+                    {
+                        IdMacrosettore = ms.IdMacrosettore, Nome = s.Nome, Parole = s.Parole, Ordine = os += 10, NomeUtenteModifica = "Valori iniziali",
+                        IdPacchettoConsulenza = pacchetti.FirstOrDefault(p => string.Equals(p.Nome.Trim(), s.Pacchetto, StringComparison.OrdinalIgnoreCase))?.IdPacchettoConsulenza
+                    });
+                await _ctx.SaveChangesAsync(ct);
+            }
+        }
+    }
+
+    // ── Dati di partenza (copie notturne), tenuti in memoria 10 minuti ──
+    private sealed record Fonte(
+        IReadOnlyList<ClienteServizi> Clienti,
+        IReadOnlyList<CommessaServizio> Commesse,
+        IReadOnlyList<RigaFatturaServizio> Righe48Mesi,
+        IReadOnlyDictionary<string, List<(string Centro, string Commessa)>> Analitica,
+        IReadOnlyDictionary<string, string> NomiCommesseAzw,
+        IReadOnlyDictionary<string, (string? Zona, string? Email)> Azw,
+        IReadOnlyDictionary<string, string> Responsabili,
+        InfoDati Info);
+
+    /// <summary>Da quando ci sono i dati e quando sono stati aggiornati (mostrato nella pagina).</summary>
+    public sealed record InfoDati(DateTime? ArcLabAggiornatoUtc, DateTime? AzwAggiornatoUtc, DateTime? PrimaFatturaAzw,
+        DateTime? PrestazioniRegolariDal, string? AvvisoImport);
+
+    private async Task<Fonte> FonteAsync(CancellationToken ct)
+    {
+        if (_cache.TryGetValue(ChiaveFonte, out Fonte? f) && f is not null) return f;
+        var oggi = DateTime.Today;
+        var dal48 = oggi.AddMonths(-MotoreClientiPerServizio.Periodi.Max());
+
+        var sedi = await _ctx.InsediamentiArcLab.AsNoTracking().Where(i => i.ClienteAttivo).ToListAsync(ct);
+        var clienti = sedi.GroupBy(i => i.IdClienteArcLab)
+            .Select(g =>
+            {
+                var attive = g.Where(i => !i.NonInUso).OrderBy(i => i.IdInsediamento)
+                    .Select(i => new SedeCliente(i.IdInsediamento, i.NomeInsediamento, i.Indirizzo, i.Cap, i.Citta, i.Provincia, i.EmailSede)).ToList();
+                var p = g.First();
+                return new ClienteServizi(g.Key, p.CodiceCliente, p.RagioneSociale, p.PartitaIva, p.EmailCliente, attive);
+            })
+            .Where(c => c.Sedi.Count > 0).ToList();
+
+        var commesse = (await _ctx.CommesseServizioArcLab.AsNoTracking().ToListAsync(ct))
+            .Select(c => new CommessaServizio(c.IdCommessa, c.IdInsediamento, c.IdTipoCommessa, c.IdTipoIncarico, c.DescrizioneIncarico,
+                c.DataCommessa, c.DataScadenza, c.Chiusa, c.UltimaPrestazione)).ToList();
+
+        var righe = (await _ctx.VociDocumentiVenditaAzw.AsNoTracking()
+                .Where(v => v.TipoDocumento == "FE" && v.DataDocumento >= dal48 && v.Importo != 0)
+                .Select(v => new { v.CodiceCliente, v.AnnoDocumento, v.NumeroDocumento, v.DataDocumento, v.Centro, v.Voce, v.Commessa, v.Descrizione })
+                .ToListAsync(ct))
+            .Select(v => new RigaFatturaServizio(v.CodiceCliente.Trim(), v.AnnoDocumento, v.NumeroDocumento.Trim(), v.DataDocumento, v.Centro, v.Voce, v.Commessa, v.Descrizione))
+            .ToList();
+
+        var analitica = new Dictionary<string, List<(string Centro, string Commessa)>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var r in await _ctx.AzwRigheFattura.AsNoTracking().Where(r => r.Commessa != null && r.Commessa != "")
+                     .Select(r => new { r.ChiaveFattura, r.Centro, r.Commessa }).ToListAsync(ct))
+        {
+            if (!analitica.TryGetValue(r.ChiaveFattura, out var l)) analitica[r.ChiaveFattura] = l = new();
+            l.Add((r.Centro, r.Commessa!.Trim()));
+        }
+
+        var nomiCommesse = (await _ctx.CommesseAzw.AsNoTracking().Select(c => new { c.Codice, c.Descrizione }).ToListAsync(ct))
+            .GroupBy(c => c.Codice.Trim().ToUpperInvariant()).ToDictionary(g => g.Key, g => g.First().Descrizione ?? g.Key);
+        var azw = (await _ctx.AzwClienti.AsNoTracking().Select(c => new { c.CodiceCliente, c.Zona, c.Email }).ToListAsync(ct))
+            .GroupBy(c => c.CodiceCliente.Trim(), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => (g.First().Zona, g.First().Email), StringComparer.OrdinalIgnoreCase);
+        var resp = (await _ctx.ResponsabiliCliente.AsNoTracking().Where(r => r.Attivo).Select(r => new { r.Sigla, r.Nome }).ToListAsync(ct))
+            .GroupBy(r => r.Sigla.Trim().ToUpperInvariant()).ToDictionary(g => g.Key, g => g.First().Nome ?? g.Key);
+
+        f = new Fonte(clienti, commesse, righe, analitica, nomiCommesse, azw, resp, await InfoAsync(ct));
+        _cache.Set(ChiaveFonte, f, Durata);
+        return f;
+    }
+
+    private async Task<InfoDati> InfoAsync(CancellationToken ct)
+    {
+        var arclab = await _ctx.CommesseServizioArcLab.MaxAsync(c => (DateTime?)c.DataLettura, ct);
+        var ultima = await _ctx.ImportazioniAzw.AsNoTracking().Where(i => i.Riuscita).OrderByDescending(i => i.DataOra).FirstOrDefaultAsync(ct);
+        var primaFattura = await _ctx.VociDocumentiVenditaAzw.Where(v => v.TipoDocumento == "FE").MinAsync(v => (DateTime?)v.DataDocumento, ct);
+        var mesi = await _ctx.PrestazioniInsediamentiArcLab.Where(p => p.IdTipoCommessa == 4 || p.IdTipoCommessa == 5)
+            .GroupBy(p => new { p.Anno, p.Mese }).Select(g => new { g.Key.Anno, g.Key.Mese, N = g.Sum(x => x.Prestazioni) }).ToListAsync(ct);
+        var regolari = MotoreClientiPerServizio.PrimoMeseRegolare(mesi.Select(m => (m.Anno, m.Mese, m.N)));
+        // Se il primo mese «regolare» è il primo della tabella, non si sa da quando: si considera coperto.
+        if (regolari is DateTime r && mesi.Count > 0 && mesi.Min(m => new DateTime(m.Anno, m.Mese, 1)) >= r) regolari = null;
+        string? avviso = null;
+        if (ultima?.Messaggio is { } msg && msg.Contains("copie ArcLab NON aggiornate", StringComparison.Ordinal))
+            avviso = msg[msg.IndexOf("copie ArcLab NON aggiornate", StringComparison.Ordinal)..];
+        var ultimoTentativo = await _ctx.ImportazioniAzw.AsNoTracking().OrderByDescending(i => i.DataOra).FirstOrDefaultAsync(ct);
+        if (ultimoTentativo is { Riuscita: false })
+            avviso = $"L'ultimo aggiornamento notturno ({ultimoTentativo.DataOra.ToLocalTime():dd/MM/yyyy HH:mm}) non è riuscito: si vedono i dati precedenti. {ultimoTentativo.Messaggio}";
+        return new InfoDati(arclab, ultima?.DataOra, primaFattura, regolari, Taglia(avviso, 600));
+    }
+
+    public async Task<(EsitoClientiPerServizio Esito, InfoDati Info, DateTime Dal)> EsitoAsync(int mesi, CancellationToken ct)
+    {
+        mesi = MotoreClientiPerServizio.PeriodoValido(mesi);
+        var fonte = await FonteAsync(ct);
+        var dal = DateTime.Today.AddMonths(-mesi);
+        if (_cache.TryGetValue(ChiaveEsito(mesi), out EsitoClientiPerServizio? e) && e is not null) return (e, fonte.Info, dal);
+        var regole = new RegoleMacrocategoria(await _ctx.AbbinamentiMacrocategoria.AsNoTracking().Where(a => a.Attivo).ToListAsync(ct));
+        e = MotoreClientiPerServizio.Calcola(new DatiClientiPerServizio
+        {
+            Clienti = fonte.Clienti, Commesse = fonte.Commesse,
+            Righe = fonte.Righe48Mesi.Where(r => r.Data >= dal).ToList(),
+            Analitica = fonte.Analitica, NomiCommesseAzw = fonte.NomiCommesseAzw, AnagraficaAzw = fonte.Azw, NomiResponsabili = fonte.Responsabili,
+            Oggi = DateTime.Today, Dal = dal
+        }, regole);
+        _cache.Set(ChiaveEsito(mesi), e, Durata);
+        return (e, fonte.Info, dal);
+    }
+
+    // ── Elenco filtrato ──
+    public sealed record Filtri(int Mesi = MotoreClientiPerServizio.PeriodoPredefinito, string? Testo = null, List<string>? Macro = null,
+        string? Esecutore = null, string? Responsabile = null, int? IdMacrosettore = null, int? IdSettore = null, bool AncheAggiuntivi = false,
+        string? Provincia = null, string? Comune = null, bool SoloConEmail = false);
+
+    public sealed record SedeRiga(string? Nome, string? Indirizzo, string? Cap, string? Citta, string? Provincia, string? Email);
+    public sealed record ContattoRiga(string Nome, string? Mansione, string? Telefono, string? Cellulare, string? Email);
+
+    public sealed record RigaElenco(int IdCliente, string? CodiceCliente, string RagioneSociale, string? PartitaIva, string Macrocategoria,
+        string Esecutori, string? Zona, string? Responsabile, DateTime? UltimaFattura, DateTime? UltimaAttivitaArcLab, string? Incongruenza,
+        string? Macrosettore, string? Settore, string? AltriMacrosettori, string? MacrosettoreProposto, string Email,
+        IReadOnlyList<SedeRiga> Sedi, IReadOnlyList<ContattoRiga> Contatti);
+
+    public sealed record OpzioniFiltri(IReadOnlyList<(string Codice, string Nome)> Esecutori, IReadOnlyList<(string Sigla, string Nome)> Responsabili,
+        IReadOnlyList<string> Province);
+
+    public sealed record ElencoClienti(IReadOnlyList<RigaElenco> Righe, int Clienti, IReadOnlyDictionary<string, int> PerMacro,
+        IReadOnlyDictionary<string, int> Contatori, IReadOnlyList<DaAbbinare> DaAbbinare, InfoDati Info, DateTime Dal, OpzioniFiltri Opzioni);
+
+    private sealed record MacroCliente(int IdMacrosettore, int? IdSettore, bool Principale, bool Confermato);
+
+    public async Task<ElencoClienti> ElencoAsync(Filtri f, CancellationToken ct)
+    {
+        var (esito, info, dal) = await EsitoAsync(f.Mesi, ct);
+        var nomiMacro = await _ctx.Macrosettori.AsNoTracking().ToDictionaryAsync(m => m.IdMacrosettore, m => m.Nome, ct);
+        var nomiSett = await _ctx.Settori.AsNoTracking().ToDictionaryAsync(s => s.IdSettore, s => s.Nome, ct);
+        var macroClienti = (await _ctx.MacrosettoriClienti.AsNoTracking().Where(m => m.Attivo)
+                .Select(m => new { m.IdClienteArcLab, m.IdMacrosettore, m.IdSettore, m.Principale, m.Confermato }).ToListAsync(ct))
+            .ToLookup(m => m.IdClienteArcLab, m => new MacroCliente(m.IdMacrosettore, m.IdSettore, m.Principale, m.Confermato));
+
+        var testo = f.Testo?.Trim();
+        var macroScelte = (f.Macro ?? new()).Where(m => Macrocategorie.Tutte.Contains(m)).ToHashSet();
+        var righe = new List<(ClienteConServizi C, ServizioCliente S)>();
+        foreach (var c in esito.Clienti)
+        {
+            if (!string.IsNullOrEmpty(testo) && !(c.Cliente.RagioneSociale.Contains(testo, StringComparison.OrdinalIgnoreCase)
+                    || (c.Cliente.PartitaIva ?? "").Contains(testo, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(c.Cliente.CodiceCliente?.Trim(), testo, StringComparison.OrdinalIgnoreCase))) continue;
+            if (!string.IsNullOrEmpty(f.Responsabile) && !string.Equals(c.Zona, f.Responsabile, StringComparison.OrdinalIgnoreCase)) continue;
+            if (f.SoloConEmail && c.Email.Count == 0) continue;
+            if (!string.IsNullOrWhiteSpace(f.Provincia) && !c.Cliente.Sedi.Any(s => string.Equals(s.Provincia?.Trim(), f.Provincia.Trim(), StringComparison.OrdinalIgnoreCase))) continue;
+            if (!string.IsNullOrWhiteSpace(f.Comune) && !c.Cliente.Sedi.Any(s => (s.Citta ?? "").Contains(f.Comune.Trim(), StringComparison.OrdinalIgnoreCase))) continue;
+            if (f.IdMacrosettore is not null || f.IdSettore is not null)
+            {
+                var conf = macroClienti[c.Cliente.IdClienteArcLab].Where(m => m.Confermato && (f.AncheAggiuntivi || m.Principale));
+                if (f.IdMacrosettore is int idm && !conf.Any(m => m.IdMacrosettore == idm)) continue;
+                if (f.IdSettore is int ids && !conf.Any(m => m.IdSettore == ids)) continue;
+            }
+            foreach (var s in c.Servizi)
+            {
+                if (macroScelte.Count > 0 && !macroScelte.Contains(s.Macrocategoria)) continue;
+                if (!string.IsNullOrEmpty(f.Esecutore))
+                {
+                    var ok = f.Esecutore == MotoreClientiPerServizio.UfficioFormazione
+                        ? s.Macrocategoria == Macrocategorie.Formazione
+                        : s.Esecutori.Any(e => string.Equals(e.Codice, f.Esecutore, StringComparison.OrdinalIgnoreCase));
+                    if (!ok) continue;
+                }
+                righe.Add((c, s));
+            }
+        }
+
+        var idSedi = righe.SelectMany(r => r.C.Cliente.Sedi.Select(s => s.IdInsediamento)).Distinct().ToList();
+        var contatti = (idSedi.Count == 0 ? new List<ContattoSedeArcLab>()
+                : await _ctx.ContattiArcLab.AsNoTracking().Where(x => idSedi.Contains(x.IdInsediamento)).ToListAsync(ct))
+            .ToLookup(x => x.IdInsediamento);
+
+        string? Nome(int? id, Dictionary<int, string> d) => id is int i && d.TryGetValue(i, out var n) ? n : null;
+        var elenco = righe.Select(r =>
+        {
+            var mc = macroClienti[r.C.Cliente.IdClienteArcLab].ToList();
+            var principale = mc.FirstOrDefault(m => m.Principale && m.Confermato);
+            var proposto = mc.FirstOrDefault(m => m.Principale && !m.Confermato);
+            var altri = string.Join("; ", mc.Where(m => !m.Principale && m.Confermato).Select(m => Nome(m.IdMacrosettore, nomiMacro)).Where(n => n is not null));
+            var cont = r.C.Cliente.Sedi.SelectMany(s => contatti[s.IdInsediamento])
+                .Select(x => new ContattoRiga(string.Join(' ', new[] { x.Nome, x.Cognome }.Where(n => !string.IsNullOrWhiteSpace(n))), x.Mansione, x.Telefono, x.Cellulare, x.Email))
+                .Where(x => x.Nome.Length > 0 || x.Telefono is not null || x.Cellulare is not null || x.Email is not null).ToList();
+            return new RigaElenco(r.C.Cliente.IdClienteArcLab, r.C.Cliente.CodiceCliente, r.C.Cliente.RagioneSociale, r.C.Cliente.PartitaIva,
+                r.S.Macrocategoria,
+                string.Join("; ", r.S.Esecutori.Select(e => e.Nome)),
+                r.C.Zona, r.C.Responsabile ?? r.C.Zona, r.S.UltimaFattura, r.S.UltimaAttivitaArcLab, r.S.Incongruenza,
+                Nome(principale?.IdMacrosettore, nomiMacro), Nome(principale?.IdSettore, nomiSett), altri.Length > 0 ? altri : null,
+                proposto is null ? null : Nome(proposto.IdMacrosettore, nomiMacro),
+                string.Join("; ", r.C.Email),
+                r.C.Cliente.Sedi.Select(s => new SedeRiga(s.Nome, s.Indirizzo, s.Cap, s.Citta, s.Provincia, s.Email)).ToList(), cont);
+        }).ToList();
+
+        var perMacro = Macrocategorie.Tutte.ToDictionary(m => m, m => elenco.Where(r => r.Macrocategoria == m).Select(r => r.IdCliente).Distinct().Count());
+        var tutti = esito.Clienti;
+        var opzioni = new OpzioniFiltri(
+            tutti.SelectMany(c => c.Servizi).SelectMany(s => s.Esecutori).Where(e => e.Codice.Length > 0)
+                .GroupBy(e => e.Codice, StringComparer.OrdinalIgnoreCase).Select(g => (g.Key, g.First().Nome)).OrderBy(x => x.Item2)
+                .Prepend(("", MotoreClientiPerServizio.UfficioFormazione)).ToList(),
+            tutti.Where(c => c.Zona is not null).GroupBy(c => c.Zona!).Select(g => (g.Key, g.First().Responsabile ?? g.Key)).OrderBy(x => x.Item2).ToList(),
+            tutti.SelectMany(c => c.Cliente.Sedi).Select(s => s.Provincia?.Trim().ToUpperInvariant()).Where(p => !string.IsNullOrEmpty(p))
+                .Distinct().OrderBy(p => p).ToList()!);
+        return new ElencoClienti(elenco, elenco.Select(r => r.IdCliente).Distinct().Count(), perMacro, esito.Contatori, esito.DaAbbinare, info, dal, opzioni);
+    }
+
+    // ── Abbinamenti ──
+    public Task<List<AbbinamentoMacrocategoria>> AbbinamentiAsync(CancellationToken ct) =>
+        _ctx.AbbinamentiMacrocategoria.AsNoTracking().OrderBy(a => a.Tipo).ThenBy(a => a.Valore).ThenBy(a => a.ParoleDescrizione == null).ToListAsync(ct);
+
+    public sealed record DatiAbbinamento(string? Tipo, string? Valore, string? ParoleDescrizione, string? Macrocategoria);
+
+    /// <summary>Crea (id null) o modifica un abbinamento. Restituisce il messaggio di errore, o null se è andato bene.</summary>
+    public async Task<string?> SalvaAbbinamentoAsync(int? id, DatiAbbinamento d, CancellationToken ct)
+    {
+        var tipo = d.Tipo?.Trim() ?? "";
+        var valore = (d.Valore ?? "").Trim();
+        var macro = d.Macrocategoria?.Trim() ?? "";
+        if (!TipiAbbinamento.Tutti.Contains(tipo)) return "Tipo non valido.";
+        if (!Macrocategorie.Scelte.Contains(macro)) return "Macrocategoria non valida.";
+        if (valore.Length == 0 || valore.Length > 100) return "Scrivi il valore (al massimo 100 caratteri).";
+        if (tipo == TipiAbbinamento.TipoIncarico && RegoleMacrocategoria.Intervallo(valore) is null) return "Tipo incarico: un numero (es. 117) o un intervallo (es. 93-111).";
+        if (tipo is TipiAbbinamento.VoceAzw or TipiAbbinamento.CentroAzw) valore = valore.ToUpperInvariant();
+        var parole = string.IsNullOrWhiteSpace(d.ParoleDescrizione) || tipo != TipiAbbinamento.VoceAzw ? null : Taglia(d.ParoleDescrizione.Trim(), 200);
+        AbbinamentoMacrocategoria a;
+        if (id is int i)
+        {
+            a = await _ctx.AbbinamentiMacrocategoria.FirstOrDefaultAsync(x => x.IdAbbinamentoMacrocategoria == i, ct) ?? throw new KeyNotFoundException();
+        }
+        else _ctx.AbbinamentiMacrocategoria.Add(a = new AbbinamentoMacrocategoria());
+        var prima = id is null ? null : new { a.Tipo, a.Valore, a.ParoleDescrizione, a.Macrocategoria };
+        a.Tipo = tipo; a.Valore = valore; a.ParoleDescrizione = parole; a.Macrocategoria = macro;
+        a.IdUtenteModifica = _utente.IdUtente; a.NomeUtenteModifica = NomeUtente; a.DataUltimaModifica = DateTime.UtcNow;
+        await _ctx.SaveChangesAsync(ct);
+        await _audit.RegistraAsync(AreaFunzionale.Clienti, id is null ? "clienti.perservizio.abbinamento.nuovo" : "clienti.perservizio.abbinamento.modifica",
+            EsitoOperazione.Successo, "AbbinamentoMacrocategoria", a.IdAbbinamentoMacrocategoria.ToString(),
+            new { Prima = prima, Dopo = new { a.Tipo, a.Valore, a.ParoleDescrizione, a.Macrocategoria } }, ct);
+        Svuota();
+        return null;
+    }
+
+    public async Task<bool> AttivaAbbinamentoAsync(int id, bool attivo, CancellationToken ct)
+    {
+        var a = await _ctx.AbbinamentiMacrocategoria.FirstOrDefaultAsync(x => x.IdAbbinamentoMacrocategoria == id, ct);
+        if (a is null) return false;
+        a.Attivo = attivo; a.IdUtenteModifica = _utente.IdUtente; a.NomeUtenteModifica = NomeUtente; a.DataUltimaModifica = DateTime.UtcNow;
+        await _ctx.SaveChangesAsync(ct);
+        await _audit.RegistraAsync(AreaFunzionale.Clienti, attivo ? "clienti.perservizio.abbinamento.riattivato" : "clienti.perservizio.abbinamento.disattivato",
+            EsitoOperazione.Successo, "AbbinamentoMacrocategoria", id.ToString(), new { a.Tipo, a.Valore, a.Macrocategoria }, ct);
+        Svuota();
+        return true;
+    }
+
+    // ── Macrosettori e settori ──
+    public sealed record SettoreVista(int IdSettore, int IdMacrosettore, string Nome, string? Parole, int Ordine, bool Attivo, int? IdPacchetto, string? Pacchetto);
+    public sealed record MacrosettoreVista(int IdMacrosettore, string Nome, string? Parole, int Ordine, bool Attivo, IReadOnlyList<SettoreVista> Settori);
+
+    public async Task<List<MacrosettoreVista>> MacrosettoriAsync(CancellationToken ct)
+    {
+        var pacchetti = await _ctx.PacchettiConsulenza.AsNoTracking().ToDictionaryAsync(p => p.IdPacchettoConsulenza, p => p.Nome, ct);
+        var settori = await _ctx.Settori.AsNoTracking().OrderBy(s => s.Ordine).ThenBy(s => s.Nome).ToListAsync(ct);
+        return (await _ctx.Macrosettori.AsNoTracking().OrderBy(m => m.Ordine).ThenBy(m => m.Nome).ToListAsync(ct))
+            .Select(m => new MacrosettoreVista(m.IdMacrosettore, m.Nome, m.Parole, m.Ordine, m.Attivo,
+                settori.Where(s => s.IdMacrosettore == m.IdMacrosettore)
+                    .Select(s => new SettoreVista(s.IdSettore, s.IdMacrosettore, s.Nome, s.Parole, s.Ordine, s.Attivo, s.IdPacchettoConsulenza,
+                        s.IdPacchettoConsulenza is int ip && pacchetti.TryGetValue(ip, out var n) ? n : null)).ToList()))
+            .ToList();
+    }
+
+    public async Task<List<(int Id, string Nome)>> PacchettiAsync(CancellationToken ct) =>
+        (await _ctx.PacchettiConsulenza.AsNoTracking().Where(p => p.Attivo).OrderBy(p => p.Nome).Select(p => new { p.IdPacchettoConsulenza, p.Nome }).ToListAsync(ct))
+        .Select(p => (p.IdPacchettoConsulenza, p.Nome)).ToList();
+
+    public sealed record DatiMacrosettore(string? Nome, string? Parole, int? Ordine);
+    public sealed record DatiSettore(int IdMacrosettore, string? Nome, string? Parole, int? Ordine, int? IdPacchetto);
+
+    public async Task<string?> SalvaMacrosettoreAsync(int? id, DatiMacrosettore d, CancellationToken ct)
+    {
+        var nome = (d.Nome ?? "").Trim();
+        if (nome.Length == 0 || nome.Length > 100) return "Scrivi il nome (al massimo 100 caratteri).";
+        if (await _ctx.Macrosettori.AnyAsync(m => m.Nome == nome && m.IdMacrosettore != (id ?? 0), ct)) return "Esiste già un macrosettore con questo nome.";
+        Macrosettore m;
+        if (id is int i) m = await _ctx.Macrosettori.FirstOrDefaultAsync(x => x.IdMacrosettore == i, ct) ?? throw new KeyNotFoundException();
+        else _ctx.Macrosettori.Add(m = new Macrosettore { Ordine = (await _ctx.Macrosettori.MaxAsync(x => (int?)x.Ordine, ct) ?? 0) + 10 });
+        var prima = id is null ? null : new { m.Nome, m.Parole, m.Ordine };
+        m.Nome = nome; m.Parole = Taglia(d.Parole?.Trim(), 500); if (d.Ordine is int o) m.Ordine = o;
+        m.IdUtenteModifica = _utente.IdUtente; m.NomeUtenteModifica = NomeUtente; m.DataUltimaModifica = DateTime.UtcNow;
+        await _ctx.SaveChangesAsync(ct);
+        await _audit.RegistraAsync(AreaFunzionale.Clienti, id is null ? "clienti.perservizio.macrosettore.nuovo" : "clienti.perservizio.macrosettore.modifica",
+            EsitoOperazione.Successo, "Macrosettore", m.IdMacrosettore.ToString(), new { Prima = prima, Dopo = new { m.Nome, m.Parole, m.Ordine } }, ct);
+        return null;
+    }
+
+    public async Task<string?> SalvaSettoreAsync(int? id, DatiSettore d, CancellationToken ct)
+    {
+        var nome = (d.Nome ?? "").Trim();
+        if (nome.Length == 0 || nome.Length > 100) return "Scrivi il nome (al massimo 100 caratteri).";
+        if (!await _ctx.Macrosettori.AnyAsync(m => m.IdMacrosettore == d.IdMacrosettore, ct)) return "Macrosettore non trovato.";
+        if (await _ctx.Settori.AnyAsync(s => s.IdMacrosettore == d.IdMacrosettore && s.Nome == nome && s.IdSettore != (id ?? 0), ct))
+            return "In questo macrosettore esiste già un settore con questo nome.";
+        Settore s;
+        if (id is int i) s = await _ctx.Settori.FirstOrDefaultAsync(x => x.IdSettore == i, ct) ?? throw new KeyNotFoundException();
+        else _ctx.Settori.Add(s = new Settore { Ordine = (await _ctx.Settori.Where(x => x.IdMacrosettore == d.IdMacrosettore).MaxAsync(x => (int?)x.Ordine, ct) ?? 0) + 10 });
+        if (id is not null && s.IdMacrosettore != d.IdMacrosettore
+            && await _ctx.MacrosettoriClienti.AnyAsync(m => m.Attivo && m.IdSettore == s.IdSettore, ct))
+            return "Il settore è già usato per dei clienti: non si può spostare in un altro macrosettore.";
+        var prima = id is null ? null : new { s.IdMacrosettore, s.Nome, s.Parole, s.Ordine, s.IdPacchettoConsulenza };
+        s.IdMacrosettore = d.IdMacrosettore; s.Nome = nome; s.Parole = Taglia(d.Parole?.Trim(), 500); if (d.Ordine is int o) s.Ordine = o;
+        s.IdPacchettoConsulenza = d.IdPacchetto;
+        s.IdUtenteModifica = _utente.IdUtente; s.NomeUtenteModifica = NomeUtente; s.DataUltimaModifica = DateTime.UtcNow;
+        await _ctx.SaveChangesAsync(ct);
+        await _audit.RegistraAsync(AreaFunzionale.Clienti, id is null ? "clienti.perservizio.settore.nuovo" : "clienti.perservizio.settore.modifica",
+            EsitoOperazione.Successo, "Settore", s.IdSettore.ToString(),
+            new { Prima = prima, Dopo = new { s.IdMacrosettore, s.Nome, s.Parole, s.Ordine, s.IdPacchettoConsulenza } }, ct);
+        return null;
+    }
+
+    public async Task<bool> AttivaMacrosettoreAsync(int id, bool attivo, CancellationToken ct)
+    {
+        var m = await _ctx.Macrosettori.FirstOrDefaultAsync(x => x.IdMacrosettore == id, ct);
+        if (m is null) return false;
+        m.Attivo = attivo; m.IdUtenteModifica = _utente.IdUtente; m.NomeUtenteModifica = NomeUtente; m.DataUltimaModifica = DateTime.UtcNow;
+        await _ctx.SaveChangesAsync(ct);
+        await _audit.RegistraAsync(AreaFunzionale.Clienti, attivo ? "clienti.perservizio.macrosettore.riattivato" : "clienti.perservizio.macrosettore.disattivato",
+            EsitoOperazione.Successo, "Macrosettore", id.ToString(), new { m.Nome }, ct);
+        return true;
+    }
+
+    public async Task<bool> AttivaSettoreAsync(int id, bool attivo, CancellationToken ct)
+    {
+        var s = await _ctx.Settori.FirstOrDefaultAsync(x => x.IdSettore == id, ct);
+        if (s is null) return false;
+        s.Attivo = attivo; s.IdUtenteModifica = _utente.IdUtente; s.NomeUtenteModifica = NomeUtente; s.DataUltimaModifica = DateTime.UtcNow;
+        await _ctx.SaveChangesAsync(ct);
+        await _audit.RegistraAsync(AreaFunzionale.Clienti, attivo ? "clienti.perservizio.settore.riattivato" : "clienti.perservizio.settore.disattivato",
+            EsitoOperazione.Successo, "Settore", id.ToString(), new { s.Nome }, ct);
+        return true;
+    }
+}

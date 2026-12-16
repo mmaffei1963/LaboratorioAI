@@ -167,6 +167,11 @@ public static class Permessi
     public const string ClientiGestisci = "clienti.gestisci";
     /// <summary>Cambi di gestione (12/10/2026): vedere e confermare i subentri (stesso posto, nuovo cliente). Senza importi.</summary>
     public const string ClientiSubentri = "clienti.subentri";
+    /// <summary>
+    /// 16/12/2026: Clienti per servizio (docs/definizioni/definizione-clienti-per-servizio.md): elenco per servizio, chi esegue,
+    /// responsabile e macrosettore; Excel; abbinamenti, macrosettori e proposte con l'AI. Non assegnato a nessun ruolo: lo assegna Mirko.
+    /// </summary>
+    public const string ClientiPerServizio = "clienti.perservizio";
 
     // 13/10/2026: cruscotto Direzione (soci e direzione di laboratorio): costi, margini, rendimento commerciali, territorio.
     public const string DirezioneConsulta = "direzione.consulta";
@@ -256,7 +261,7 @@ public static class Permessi
         StatisticheVisualizza,
         ProvvigioniGestisci, ProvvigioniProprie, ProvvigioniChiudi, ProvvigioniConsulta, SpettanzeProprie,
         RapportiniCompila, RapportiniGestione,
-        ClientiSeguire, ClientiGestisci, ClientiSubentri,
+        ClientiSeguire, ClientiGestisci, ClientiSubentri, ClientiPerServizio,
         DirezioneConsulta, DirezioneGestisci, ConsuntiviConsulta, RicercaFattureConsulta, CompensiSociConsulta, CompensiSociGestisci,
         PresenzeTimbra, PresenzeGestisci,
         LimitiConsulta, LimitiValida,

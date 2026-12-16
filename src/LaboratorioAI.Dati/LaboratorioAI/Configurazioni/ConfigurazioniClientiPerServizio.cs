@@ -1,0 +1,112 @@
+using LaboratorioAI.Core.Entita;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace LaboratorioAI.Dati.LaboratorioAI.Configurazioni;
+
+// 16/12/2026: Clienti per servizio (schema "clienti", docs/definizioni/definizione-clienti-per-servizio.md).
+// ArcLab e AZW restano in sola lettura: gli Id sono solo riferimenti.
+
+public class ConfigurazioneContattoArcLab : IEntityTypeConfiguration<ContattoSedeArcLab>
+{
+    public void Configure(EntityTypeBuilder<ContattoSedeArcLab> e)
+    {
+        e.ToTable("ContattiArcLab", "clienti");
+        e.HasKey(x => x.IdContattoArcLab);
+        e.Property(x => x.Nome).HasMaxLength(50);
+        e.Property(x => x.Cognome).HasMaxLength(50);
+        e.Property(x => x.Mansione).HasMaxLength(50);
+        e.Property(x => x.Telefono).HasMaxLength(30);
+        e.Property(x => x.Cellulare).HasMaxLength(30);
+        e.Property(x => x.Email).HasMaxLength(100);
+        e.HasIndex(x => x.IdInsediamento);
+    }
+}
+
+public class ConfigurazioneCommessaServizioArcLab : IEntityTypeConfiguration<CommessaServizioArcLab>
+{
+    public void Configure(EntityTypeBuilder<CommessaServizioArcLab> e)
+    {
+        e.ToTable("CommesseServizioArcLab", "clienti");
+        e.HasKey(x => x.IdCommessaServizioArcLab);
+        e.Property(x => x.DescrizioneIncarico).HasMaxLength(500);
+        e.HasIndex(x => x.IdInsediamento);
+    }
+}
+
+public class ConfigurazioneAbbinamentoMacrocategoria : IEntityTypeConfiguration<AbbinamentoMacrocategoria>
+{
+    public void Configure(EntityTypeBuilder<AbbinamentoMacrocategoria> e)
+    {
+        e.ToTable("AbbinamentiMacrocategoria", "clienti");
+        e.HasKey(x => x.IdAbbinamentoMacrocategoria);
+        e.Property(x => x.Tipo).HasMaxLength(20).IsRequired();
+        e.Property(x => x.Valore).HasMaxLength(100).IsRequired();
+        e.Property(x => x.ParoleDescrizione).HasMaxLength(200);
+        e.Property(x => x.Macrocategoria).HasMaxLength(20).IsRequired();
+        e.Property(x => x.NomeUtenteModifica).HasMaxLength(100);
+        e.HasIndex(x => new { x.Tipo, x.Valore });
+    }
+}
+
+public class ConfigurazioneMacrosettore : IEntityTypeConfiguration<Macrosettore>
+{
+    public void Configure(EntityTypeBuilder<Macrosettore> e)
+    {
+        e.ToTable("Macrosettori", "clienti");
+        e.HasKey(x => x.IdMacrosettore);
+        e.Property(x => x.Nome).HasMaxLength(100).IsRequired();
+        e.Property(x => x.Parole).HasMaxLength(500);
+        e.Property(x => x.NomeUtenteModifica).HasMaxLength(100);
+        e.HasIndex(x => x.Nome).IsUnique();
+    }
+}
+
+public class ConfigurazioneSettore : IEntityTypeConfiguration<Settore>
+{
+    public void Configure(EntityTypeBuilder<Settore> e)
+    {
+        e.ToTable("Settori", "clienti");
+        e.HasKey(x => x.IdSettore);
+        e.Property(x => x.Nome).HasMaxLength(100).IsRequired();
+        e.Property(x => x.Parole).HasMaxLength(500);
+        e.Property(x => x.NomeUtenteModifica).HasMaxLength(100);
+        e.HasIndex(x => new { x.IdMacrosettore, x.Nome }).IsUnique();
+        e.HasOne<Macrosettore>().WithMany().HasForeignKey(x => x.IdMacrosettore).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public class ConfigurazioneMacrosettoreCliente : IEntityTypeConfiguration<MacrosettoreCliente>
+{
+    public void Configure(EntityTypeBuilder<MacrosettoreCliente> e)
+    {
+        e.ToTable("MacrosettoriClienti", "clienti");
+        e.HasKey(x => x.IdMacrosettoreCliente);
+        e.Property(x => x.Origine).HasMaxLength(20).IsRequired();
+        e.Property(x => x.Sicurezza).HasMaxLength(10);
+        e.Property(x => x.Motivazione).HasMaxLength(500);
+        e.Property(x => x.NomeUtenteConferma).HasMaxLength(100);
+        // Un cliente non ha due volte lo stesso macrosettore attivo, e ha un solo principale attivo.
+        e.HasIndex(x => new { x.IdClienteArcLab, x.IdMacrosettore }).IsUnique().HasFilter("[Attivo] = 1");
+        e.HasIndex(x => x.IdClienteArcLab).IsUnique().HasFilter("[Attivo] = 1 AND [Principale] = 1")
+            .HasDatabaseName("IX_MacrosettoriClienti_UnPrincipale");
+        e.HasOne<Macrosettore>().WithMany().HasForeignKey(x => x.IdMacrosettore).OnDelete(DeleteBehavior.Restrict);
+        e.HasOne<Settore>().WithMany().HasForeignKey(x => x.IdSettore).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public class ConfigurazioneInvioMacrosettoriAi : IEntityTypeConfiguration<InvioMacrosettoriAi>
+{
+    public void Configure(EntityTypeBuilder<InvioMacrosettoriAi> e)
+    {
+        e.ToTable("InviiMacrosettoriAi", "clienti");
+        e.HasKey(x => x.IdInvio);
+        e.Property(x => x.IdLottoAnthropic).HasMaxLength(100);
+        e.Property(x => x.Modello).HasMaxLength(100).IsRequired();
+        e.Property(x => x.Stato).HasConversion<byte>();
+        e.Property(x => x.CostoStimatoUsd).HasPrecision(10, 4);
+        e.Property(x => x.CostoUsd).HasPrecision(10, 4);
+        e.Property(x => x.Esito).HasMaxLength(2000);
+        e.Property(x => x.NomeUtente).HasMaxLength(100);
+    }
+}

@@ -192,6 +192,16 @@ public class InsediamentoArcLab
     public string? Indirizzo { get; set; }
     public string? Citta { get; set; }
     public string? Telefono { get; set; }
+
+    // 16/12/2026: Clienti per servizio (docs/definizioni/definizione-clienti-per-servizio.md).
+    public string? Cap { get; set; }
+    public string? Provincia { get; set; }
+    public string? EmailSede { get; set; }
+    /// <summary><c>Insediamento.NonInUso</c> di ArcLab: sede non attiva.</summary>
+    public bool NonInUso { get; set; }
+    /// <summary><c>Clienti.Attivo</c> di ArcLab.</summary>
+    public bool ClienteAttivo { get; set; }
+    public string? EmailCliente { get; set; }
 }
 
 /// <summary>Campioni di laboratorio (commesse tipo 3) per insediamento e mese, ultimi quattro anni. Copia di lavoro.</summary>

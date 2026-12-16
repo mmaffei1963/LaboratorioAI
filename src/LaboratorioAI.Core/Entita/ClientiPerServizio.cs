@@ -1,0 +1,175 @@
+namespace LaboratorioAI.Core.Entita;
+
+// 16/12/2026: Clienti per servizio (docs/definizioni/definizione-clienti-per-servizio.md).
+// Le copie di ArcLab (contatti, commesse di servizio) si riscrivono a ogni import notturno; le altre tabelle si
+// modificano dalla pagina, senza cancellazioni (si disattiva).
+
+/// <summary>Le sei macrocategorie di servizio (fisse) e «Esclusa» (laboratorio).</summary>
+public static class Macrocategorie
+{
+    public const string Legionella = "Legionella";
+    public const string Formazione = "Formazione";
+    public const string Sicurezza = "Sicurezza";
+    public const string Haccp = "HACCP";
+    public const string Privacy = "Privacy";
+    public const string Ambiente = "Ambiente";
+    /// <summary>Riga di laboratorio: non è un servizio della pagina.</summary>
+    public const string Esclusa = "Esclusa";
+
+    public static readonly IReadOnlyList<string> Tutte = new[] { Legionella, Formazione, Sicurezza, Haccp, Privacy, Ambiente };
+    public static readonly IReadOnlyList<string> Scelte = new[] { Legionella, Formazione, Sicurezza, Haccp, Privacy, Ambiente, Esclusa };
+}
+
+/// <summary>Tipi di riga dell'abbinamento alla macrocategoria.</summary>
+public static class TipiAbbinamento
+{
+    /// <summary>Tipi_Incarico di ArcLab: un numero o un intervallo «93-111».</summary>
+    public const string TipoIncarico = "TipoIncarico";
+    /// <summary>Voce AZW della riga di fattura (es. 626, HAC, AT).</summary>
+    public const string VoceAzw = "VoceAzw";
+    /// <summary>Centro di costo AZW della riga di fattura (es. FOR).</summary>
+    public const string CentroAzw = "CentroAzw";
+    /// <summary>Parola nella descrizione (commesse scritte a mano, righe di fattura senza voce).</summary>
+    public const string Parola = "Parola";
+
+    public static readonly IReadOnlyList<string> Tutti = new[] { TipoIncarico, VoceAzw, CentroAzw, Parola };
+}
+
+/// <summary>Regola: tipo incarico, voce, centro o parola → macrocategoria (o «Esclusa»). Modificabile dalla pagina.</summary>
+public class AbbinamentoMacrocategoria
+{
+    public int IdAbbinamentoMacrocategoria { get; set; }
+    public string Tipo { get; set; } = TipiAbbinamento.VoceAzw;
+    public string Valore { get; set; } = "";
+    /// <summary>Facoltativa: la regola vale solo se la descrizione contiene una di queste parole (separate da «;»).</summary>
+    public string? ParoleDescrizione { get; set; }
+    public string Macrocategoria { get; set; } = Macrocategorie.Sicurezza;
+    public bool Attivo { get; set; } = true;
+    public int? IdUtenteModifica { get; set; }
+    public string? NomeUtenteModifica { get; set; }
+    public DateTime DataUltimaModifica { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>Macrosettore di attività del cliente (es. «Strutture ricettive»). Modificabile dalla pagina.</summary>
+public class Macrosettore
+{
+    public int IdMacrosettore { get; set; }
+    public string Nome { get; set; } = "";
+    /// <summary>Parole per la proposta con le regole (ragione sociale e nomi delle sedi), separate da «;».</summary>
+    public string? Parole { get; set; }
+    public int Ordine { get; set; }
+    public bool Attivo { get; set; } = true;
+    public int? IdUtenteModifica { get; set; }
+    public string? NomeUtenteModifica { get; set; }
+    public DateTime DataUltimaModifica { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>Settore dentro un macrosettore, collegato se c'è al pacchetto di consulenza.</summary>
+public class Settore
+{
+    public int IdSettore { get; set; }
+    public int IdMacrosettore { get; set; }
+    public string Nome { get; set; } = "";
+    public int? IdPacchettoConsulenza { get; set; }
+    public string? Parole { get; set; }
+    public int Ordine { get; set; }
+    public bool Attivo { get; set; } = true;
+    public int? IdUtenteModifica { get; set; }
+    public string? NomeUtenteModifica { get; set; }
+    public DateTime DataUltimaModifica { get; set; } = DateTime.UtcNow;
+}
+
+public static class OriginiMacrosettore
+{
+    public const string Regole = "Regole";
+    public const string Ai = "AI";
+    public const string Manuale = "Manuale";
+}
+
+/// <summary>
+/// Macrosettore di un cliente ArcLab: uno principale (con settore facoltativo) e altri aggiuntivi. Le proposte (regole o AI)
+/// non valgono nei filtri finché una persona non le conferma.
+/// </summary>
+public class MacrosettoreCliente
+{
+    public int IdMacrosettoreCliente { get; set; }
+    public int IdClienteArcLab { get; set; }
+    public int IdMacrosettore { get; set; }
+    public int? IdSettore { get; set; }
+    public bool Principale { get; set; } = true;
+    public bool Confermato { get; set; }
+    public string Origine { get; set; } = OriginiMacrosettore.Regole;
+    /// <summary>alta, media, bassa (solo per le proposte).</summary>
+    public string? Sicurezza { get; set; }
+    public string? Motivazione { get; set; }
+    public int? IdInvio { get; set; }
+    public DateTime? DataProposta { get; set; }
+    public int? IdUtenteConferma { get; set; }
+    public string? NomeUtenteConferma { get; set; }
+    public DateTime? DataConferma { get; set; }
+    public bool Attivo { get; set; } = true;
+    public DateTime DataCreazione { get; set; } = DateTime.UtcNow;
+    public DateTime DataUltimaModifica { get; set; } = DateTime.UtcNow;
+}
+
+public enum StatoInvioMacrosettori { InCorso = 1, Completato = 2, Annullato = 3, Errore = 4 }
+
+/// <summary>Un invio all'AI a lotti per proporre i macrosettori: traccia, stato e costo.</summary>
+public class InvioMacrosettoriAi
+{
+    public int IdInvio { get; set; }
+    public string? IdLottoAnthropic { get; set; }
+    public string Modello { get; set; } = "";
+    public StatoInvioMacrosettori Stato { get; set; } = StatoInvioMacrosettori.InCorso;
+    public int NumeroClienti { get; set; }
+    public int NumeroRichieste { get; set; }
+    public int NumeroRiusciti { get; set; }
+    public int NumeroScartati { get; set; }
+    public int? TokenIngresso { get; set; }
+    public int? TokenUscita { get; set; }
+    public decimal? CostoStimatoUsd { get; set; }
+    public decimal? CostoUsd { get; set; }
+    public string? Esito { get; set; }
+    public int? IdUtente { get; set; }
+    public string? NomeUtente { get; set; }
+    public DateTime DataInvio { get; set; } = DateTime.UtcNow;
+    public DateTime? DataUltimoControllo { get; set; }
+    public DateTime? DataFine { get; set; }
+}
+
+/// <summary>
+/// Copia di lavoro dei contatti delle sedi ArcLab (riscritta ogni notte). Servono solo alla pagina e all'Excel:
+/// non si mandano mai all'AI (decisione di Mirko del 16/12/2026).
+/// </summary>
+public class ContattoSedeArcLab
+{
+    public int IdContattoArcLab { get; set; }
+    public int IdContatto { get; set; }
+    public int IdInsediamento { get; set; }
+    public string? Nome { get; set; }
+    public string? Cognome { get; set; }
+    public string? Mansione { get; set; }
+    public string? Telefono { get; set; }
+    public string? Cellulare { get; set; }
+    public string? Email { get; set; }
+    public DateTime DataLettura { get; set; }
+}
+
+/// <summary>
+/// Copia di lavoro delle commesse ArcLab di consulenza (5) e formazione (4) con data (niente segnaposto, niente
+/// laboratorio), con la data dell'ultima prestazione. Riscritta ogni notte.
+/// </summary>
+public class CommessaServizioArcLab
+{
+    public int IdCommessaServizioArcLab { get; set; }
+    public int IdCommessa { get; set; }
+    public int IdInsediamento { get; set; }
+    public int IdTipoCommessa { get; set; }
+    public int? IdTipoIncarico { get; set; }
+    public string? DescrizioneIncarico { get; set; }
+    public DateTime DataCommessa { get; set; }
+    public DateTime? DataScadenza { get; set; }
+    public bool Chiusa { get; set; }
+    public DateTime? UltimaPrestazione { get; set; }
+    public DateTime DataLettura { get; set; }
+}

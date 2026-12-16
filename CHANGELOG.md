@@ -2334,3 +2334,47 @@ reflue, più 2 ghiaccio e 1 sterilità commerciale) non iniziano più con la mat
   ConfigurazioniTitoliCliente.cs, Dati/LaboratorioAI/FonteLaboratoriPerCliente.cs, Dati/Migrations/*_TitoliRiproposti.cs,
   Web/Servizi/ServizioTitoliCliente.cs, Web/Controllers/TitoliClienteController.cs, Web/Views/TitoliCliente/Index.cshtml,
   Web/Views/Guide/_TitoliCliente.cshtml, Web/wwwroot/js/moduli/titoli-cliente.js, tests/RegoleTitoliClienteTest.cs.
+
+## 16/12/2026 – Commerciale → «Clienti per servizio» (prima fase)
+Richiesta di Selene, decisioni di Mirko del 16/12/2026 (`docs/definizioni/definizione-clienti-per-servizio.md`; analisi con i
+conteggi in `analisi-clienti-per-servizio.md`).
+- **Pagina nuova** `/ClientiPerServizio` (menu Commerciale), permesso nuovo **`clienti.perservizio`**, non assegnato a nessun
+  ruolo (lo assegna Mirko). Schede: Elenco · Macrosettori dei clienti · Abbinamenti ai servizi · Macrosettori e settori. Guida.
+- **Elenco**: clienti ArcLab attivi con almeno una sede attiva e almeno un servizio nel periodo (12, 24, 36 o 48 mesi,
+  predefinito 24), una riga per cliente e servizio: Legionella (solo consulenza), Formazione, Sicurezza, HACCP, Privacy, Ambiente.
+  Laboratorio sempre escluso (commesse tipo 3, voci di laboratorio). **Chi esegue** = commessa AZW delle righe di fattura del
+  periodo (se manca, quella della contabilità analitica dello stesso documento); per la formazione «Ufficio formazione».
+  **Responsabile** = zona AZW. Commessa ArcLab attiva solo se ha la data, non è chiusa né scaduta, cliente e sede attivi e c'è
+  attività nel periodo (prestazione, data della commessa o fattura AZW dello stesso servizio). Incongruenze segnalate.
+  Filtri: cliente, servizi, chi esegue, responsabile, macrosettore/settore (anche aggiuntivi), provincia, comune, solo con email.
+- **Scarica Excel** dell'elenco filtrato, colonna «Email da usare» (cliente, sedi, AZW; senza doppioni e senza PEC). Nessuna email
+  inviata; circolari e consenso privacy rimandati a una fase successiva.
+- **Copertura dei dati** mostrata nella pagina: fatture AZW dal 10/01/2019 (i 48 mesi sono coperti); prestazioni di consulenza
+  in ArcLab registrate con regolarità solo da marzo 2023: con 48 mesi compare l'avviso.
+- **Macrosettori** (13, modificabili dalla pagina, a due livelli con i pacchetti di consulenza; «Base» non è un settore): uno
+  principale per cliente più eventuali aggiuntivi. Proposta con le regole (parole nel nome del cliente e delle sedi, pacchetto
+  dell'ultimo preventivo), poi AI a lotti per i rimasti con **costo stimato prima dell'invio**; sempre conferma umana. All'AI vanno
+  solo ragione sociale, nomi e città delle sedi, servizi, incarichi e pacchetto: mai contatti, email o importi. Controllo degli
+  invii ogni minuto (`ServizioLottiMacrosettori`). Audit di ogni proposta, conferma, modifica e disattivazione.
+- **Abbinamenti ai servizi** modificabili dalla pagina (tipo incarico, voce AZW con eventuale parola nella descrizione, centro AZW,
+  parola); valori iniziali come da definizione §1.1, inseriti al primo accesso alla pagina. Manuale piscine in Legionella.
+- **Import notturno**: nello stesso import AZW si leggono da ArcLab (solo SELECT) sedi (con cliente attivo, email, «non in uso»),
+  contatti e commesse di consulenza/formazione con data e ultima prestazione. Se una lettura fallisce o dà meno dell'80% delle
+  righe della notte prima, quella tabella **non si svuota** (restano i dati precedenti), l'errore va nel log e nell'esito
+  dell'importazione e la pagina lo mostra.
+- Prova su LaboratorioAI_Test (import di sviluppo, nessun invio all'AI): 24 mesi 1.804 clienti (Legionella 878, Formazione 925,
+  Sicurezza 825, HACCP 818, Privacy 82, Ambiente 8), 1.788 con email; regole: 1.214 proposte di macrosettore, 898 clienti
+  rimasti, stima AI circa $0,97.
+- **Migrazione `ClientiPerServizio`** (schema `clienti`): `InsediamentiArcLab` + colonne Cap, Provincia, EmailSede, NonInUso,
+  ClienteAttivo, EmailCliente; tabelle nuove `ContattiArcLab`, `CommesseServizioArcLab` (con DataLettura, per «dati aggiornati al»),
+  `AbbinamentiMacrocategoria`, `Macrosettori`, `Settori`, `MacrosettoriClienti` (un solo macrosettore attivo uguale e un solo
+  principale attivo per cliente: indici filtrati), `InviiMacrosettoriAi`. Nessuna tabella o colonna tolta. Applicata su
+  LaboratorioAI_Test; in produzione alla pubblicazione.
+- Test: 956 (nuovi `RegoleMacrocategoriaTest`, `MotoreClientiPerServizioTest`, `ControlloCopieArcLabTest`, `ProposteMacrosettoreTest`).
+- File: Core/Entita/ClientiPerServizio.cs, Core/Entita/ClientiDaSeguire.cs, Core/ClientiPerServizio/*.cs, Core/Costanti/Permessi.cs,
+  Dati/LaboratorioAI/Configurazioni/ConfigurazioniClientiPerServizio.cs, ConfigurazioniClientiDaSeguire.cs, ContestoLaboratorioAI.cs,
+  DatiIniziali/DatiIniziali.cs, Dati/Provvigioni/ImportatoreAzw.cs, Dati/Migrations/*_ClientiPerServizio.cs,
+  Documenti/EsportatoreClientiPerServizio.cs, Web/Servizi/ServizioClientiPerServizio.cs, Web/Servizi/ServizioMacrosettoriClienti.cs,
+  Web/Controllers/ClientiPerServizioController.cs, Web/Views/ClientiPerServizio/Index.cshtml, Web/Views/Guide/_ClientiPerServizio.cshtml,
+  Web/wwwroot/js/moduli/clienti-per-servizio.js, Web/Navigazione/MenuApplicazione.cs, Web/Navigazione/Guide.cs, Web/Program.cs,
+  tests/ClientiPerServizioTest.cs.

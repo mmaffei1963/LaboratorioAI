@@ -335,6 +335,11 @@ builder.Services.AddHttpClient<IClientLottiAnthropic, ClientLottiAnthropic>(http
 builder.Services.AddScoped<IRepositoryTitoliControlli, LaboratorioAI.Dati.ArcLab.Repository.RepositoryTitoliControlli>();
 builder.Services.AddScoped<LaboratorioAI.Web.Servizi.ServizioTitoliCliente>();
 builder.Services.AddHostedService<LaboratorioAI.Web.Servizi.ServizioLottiTitoli>();
+// 16/12/2026: Clienti per servizio (docs/definizioni/definizione-clienti-per-servizio.md).
+builder.Services.AddScoped<LaboratorioAI.Web.Servizi.ServizioClientiPerServizio>();
+builder.Services.AddScoped<LaboratorioAI.Web.Servizi.ServizioMacrosettoriClienti>();
+builder.Services.AddHostedService<LaboratorioAI.Web.Servizi.ServizioLottiMacrosettori>();
+builder.Services.AddSingleton<LaboratorioAI.Documenti.IEsportatoreClientiPerServizio, LaboratorioAI.Documenti.EsportatoreClientiPerServizio>();
 
 builder.Services.AddScoped<IServizioAnalisi, ServizioAnalisi>();
 builder.Services.AddScoped<IEstrattoreSchedaNutrizionale, EstrattoreSchedaNutrizionale>();

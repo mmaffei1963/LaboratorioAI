@@ -1,0 +1,75 @@
+@model LaboratorioAI.Web.Navigazione.Guida
+@* Guida «Clienti per servizio» (16/12/2026, docs/definizioni/definizione-clienti-per-servizio.md). *@
+
+<div class="guida-intro">
+    <p><strong>A cosa serve.</strong> Trovare i clienti per servizio acquistato: <strong>Legionella</strong> (solo consulenza),
+        <strong>Formazione</strong>, <strong>Sicurezza</strong>, <strong>HACCP</strong>, <strong>Privacy</strong>, <strong>Ambiente</strong>.
+        Per ogni servizio si vede <strong>chi esegue il lavoro</strong> (la commessa AZW delle fatture del periodo; per la formazione
+        «Ufficio formazione») e il <strong>responsabile del cliente</strong> (la zona AZW). Il laboratorio non conta.
+        L'elenco si scarica in Excel, con le email da usare per le circolari.</p>
+    <p>I dati arrivano ogni notte da ArcLab e da AZW, che restano <strong>in sola lettura</strong>. In alto la pagina dice quando
+        sono stati aggiornati. Se una notte ArcLab non risponde, restano i dati della notte prima e compare un avviso.</p>
+</div>
+
+<h2>Cosa devo fare?</h2>
+
+<details class="situazione">
+    <summary>Trovare i clienti di un servizio e scaricare l'Excel</summary>
+    <ol class="passi">
+        <li>Scegli il <strong>periodo</strong> (12, 24, 36 o 48 mesi; di solito 24, perché la valutazione del rischio Legionella si rinnova ogni due anni).</li>
+        <li>Spunta uno o più <strong>servizi</strong> (nessuno = tutti) e, se serve, chi esegue, responsabile, macrosettore, provincia o comune.
+            «solo con email» lascia solo i clienti a cui si può scrivere.</li>
+        <li>Premi <span class="tasto">Cerca</span>. Ogni riga è un cliente con un servizio. Apri «sedi, contatti» per vedere indirizzi e persone.</li>
+        <li>Premi <span class="tasto">Scarica Excel</span>: esce l'elenco con gli stessi filtri. La colonna «Email da usare» ha le email
+            del cliente, delle sedi e di AZW, <strong>senza doppioni e senza PEC</strong>.</li>
+    </ol>
+    <p class="dopo"><strong>Attenzione:</strong> questa pagina non manda email. Le circolari e il controllo del consenso privacy si
+        decideranno più avanti.</p>
+</details>
+
+<details class="situazione">
+    <summary>Cosa vuol dire «⚠ Commessa attiva ma nessuna fattura» o «Fatture senza commessa ArcLab attiva»</summary>
+    <p>Il servizio c'è, ma le due fonti non sono d'accordo: in ArcLab c'è un incarico aperto e in AZW nessuna fattura nel periodo,
+        o il contrario. Non è un errore della pagina: è un caso da controllare (commessa da chiudere o da aprire in ArcLab, fattura mancante).</p>
+    <p>Una commessa ArcLab conta solo se ha la data, non è chiusa né scaduta, il cliente e la sede sono attivi e c'è stata attività nel periodo
+        (una prestazione, la commessa nuova, oppure una fattura dello stesso servizio).</p>
+</details>
+
+<details class="situazione">
+    <summary>Dare il macrosettore ai clienti</summary>
+    <ol class="passi">
+        <li>Apri <em>Macrosettori dei clienti</em> e premi <span class="tasto">Proponi con le regole</span>: è gratis e usa le parole
+            nella ragione sociale e nei nomi delle sedi (es. «hotel», «ristorante») o il pacchetto dell'ultimo preventivo di consulenza.</li>
+        <li>Per i clienti rimasti premi <span class="tasto">Proponi con l'AI…</span>: prima compare il <strong>costo stimato</strong>;
+            premi <span class="tasto">Invia all'AI</span> solo se va bene. All'AI vanno solo ragione sociale, nomi e città delle sedi, servizi e
+            incarichi: <strong>mai contatti, email o importi</strong>. Le proposte arrivano di solito in pochi minuti (al massimo 24 ore).</li>
+        <li>Elenco «Proposti, da confermare»: controlla la proposta e la motivazione. Spunta quelle giuste e premi
+            <span class="tasto">Conferma i selezionati</span>. Se una è sbagliata, scegli il macrosettore (e il settore) giusto e premi
+            <span class="tasto">Modifica e conferma</span>, oppure <span class="tasto">Scarta</span>.</li>
+        <li>Un cliente con più attività (es. albergo con ristorante) può avere altri macrosettori: sceglilo e premi <span class="tasto">+ aggiuntivo</span>.</li>
+    </ol>
+    <p class="dopo"><strong>Cosa succede dopo:</strong> solo i macrosettori confermati valgono nel filtro dell'elenco e nell'Excel.</p>
+</details>
+
+<details class="situazione">
+    <summary>Una riga di fattura o una commessa non finisce nel servizio giusto</summary>
+    <ol class="passi">
+        <li>In fondo all'elenco, «Righe e commesse senza servizio riconosciuto», si vedono quelle che non contano in nessun servizio.</li>
+        <li>Apri <em>Abbinamenti ai servizi</em> e aggiungi una regola: per esempio la voce AZW, il tipo incarico ArcLab (es. 93-111)
+            o una parola della descrizione, con il servizio giusto. «Esclusa» vuol dire laboratorio: non conta.</li>
+        <li>Per la voce AZW puoi chiedere una parola nella descrizione: per esempio AT con «legionell;piscin» va in Legionella, AT senza parole in HACCP.</li>
+    </ol>
+    <p class="dopo">Le regole non si cancellano: si disattivano. Ogni modifica resta nel registro delle operazioni.</p>
+</details>
+
+<details class="situazione">
+    <summary>Cambiare l'elenco dei macrosettori e dei settori</summary>
+    <p>Nella scheda <em>Macrosettori e settori</em> puoi cambiare nomi, parole (separate da «;») e ordine, collegare un settore a un
+        pacchetto di consulenza, aggiungere o disattivare macrosettori e settori. Un pacchetto nuovo non abbinato a un settore resta senza settore.</p>
+</details>
+
+<details class="situazione">
+    <summary>Perché con 48 mesi compare un avviso sulle prestazioni</summary>
+    <p>Le fatture AZW ci sono dal 2019, ma in ArcLab le prestazioni di consulenza si registrano con regolarità solo da marzo 2023.
+        Per i periodi che iniziano prima, un servizio conta soprattutto se c'è una fattura.</p>
+</details>
