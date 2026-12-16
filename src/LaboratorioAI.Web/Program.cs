@@ -340,6 +340,9 @@ builder.Services.AddScoped<LaboratorioAI.Web.Servizi.ServizioClientiPerServizio>
 builder.Services.AddScoped<LaboratorioAI.Web.Servizi.ServizioMacrosettoriClienti>();
 builder.Services.AddHostedService<LaboratorioAI.Web.Servizi.ServizioLottiMacrosettori>();
 builder.Services.AddSingleton<LaboratorioAI.Documenti.IEsportatoreClientiPerServizio, LaboratorioAI.Documenti.EsportatoreClientiPerServizio>();
+// 16/12/2026: Ricerche → Codice cliente portale (ArcLab in sola lettura).
+builder.Services.AddScoped<LaboratorioAI.Core.Repository.IRepositoryClientiPortale, LaboratorioAI.Dati.ArcLab.Repository.RepositoryClientiPortale>();
+builder.Services.AddScoped<LaboratorioAI.Web.Servizi.ServizioCodicePortale>();
 
 builder.Services.AddScoped<IServizioAnalisi, ServizioAnalisi>();
 builder.Services.AddScoped<IEstrattoreSchedaNutrizionale, EstrattoreSchedaNutrizionale>();

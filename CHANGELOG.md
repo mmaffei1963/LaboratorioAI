@@ -2378,3 +2378,31 @@ conteggi in `analisi-clienti-per-servizio.md`).
   Web/Controllers/ClientiPerServizioController.cs, Web/Views/ClientiPerServizio/Index.cshtml, Web/Views/Guide/_ClientiPerServizio.cshtml,
   Web/wwwroot/js/moduli/clienti-per-servizio.js, Web/Navigazione/MenuApplicazione.cs, Web/Navigazione/Guide.cs, Web/Program.cs,
   tests/ClientiPerServizioTest.cs.
+
+## 16/12/2026 – Ricerche → «Codice cliente portale»
+Quando un cliente telefona e chiede il codice per entrare nel portale.
+- **Pagina nuova** `/CodicePortale` (menu Ricerche), permesso nuovo **`clienti.codiceportale`**, non assegnato a nessun ruolo
+  (lo assegna Mirko). Guida «Codice cliente portale». Nessuna migrazione.
+- **Ricerca** con un solo campo e suggerimenti dopo 3 caratteri (massimo 20, prima i clienti attivi, poi chi ha le parole
+  all'inizio della ragione sociale): ragione sociale, nomi e indirizzi delle sedi, comune, P.IVA, codice fiscale, codice cliente.
+  Più parole in qualunque ordine, anche a metà («rag pesar» → RAGANELLI S.R.L., Pesaro); maiuscole, accenti, punteggiatura e
+  forme societarie (srl, s.r.l., snc, sas, spa, di, &, c. …) non contano. Clienti e sedi letti da ArcLab (solo SELECT) ogni 10 minuti.
+  I suggerimenti non mostrano il codice.
+- **Scheda**: codice cliente, ragione sociale, P.IVA, codice fiscale, attivo/non attivo, sedi attive; stato del portale (abilitato;
+  credenziali originali o password cambiata dal cliente il …; mai la password). Segnala chi non può entrare (senza codice o P.IVA)
+  e i clienti non attivi che il portale lascia comunque entrare. Avviso: verificare chi chiama, preferire l'invio all'email.
+- **Invia il codice all'email del cliente**: email del cliente in ArcLab (senza PEC), mostrata in parte (m***@dominio.it); testo
+  breve con codice cliente, indirizzo del portale e come entrare, senza password né P.IVA. Fuori produzione passa dalla deviazione di prova.
+- **Ripristina credenziali originali** (solo se il cliente ha una password personale): stessa funzione del portale, ora in
+  `RipristinoCredenzialiPortale` (Dati) e usata da entrambi; l'evento va anche in `portale.EventiPasswordClienti` («da <nome> (LaboratorioAI)»).
+- **Audit** (`clienti.codiceportale.visualizzato` / `.invio` / `.ripristino`): ogni apertura della scheda (= codice visto), ogni
+  invio (con gli indirizzi mascherati) e ogni ripristino, con chi e quando.
+- Prova in sviluppo: ricerca sui dati della copia locale di ArcLab, scheda, invio deviato all'indirizzo di prova, ripristino
+  senza password personale («niente da ripristinare»), righe di audit su LaboratorioAI_Test. Il ripristino effettivo non è stato
+  provato dal vivo (in LaboratorioAI_Test nessun cliente ha una password personale): la logica è quella del portale, spostata.
+- Test: 981 (nuovi `RicercaClientiPortaleTest`: parole parziali, ordine diverso, forme societarie, accenti, P.IVA/CF/codice, ordinamento, email mascherata).
+- File: Core/ClientiPortale/RicercaClientiPortale.cs, Core/Repository/IRepositoryClientiPortale.cs, Core/Costanti/Permessi.cs,
+  Dati/ArcLab/Repository/RepositoryClientiPortale.cs, Dati/LaboratorioAI/RipristinoCredenzialiPortale.cs, DatiIniziali/DatiIniziali.cs,
+  Portale/Servizi/ServizioPasswordPortale.cs, Web/Servizi/ServizioCodicePortale.cs, Web/Controllers/CodicePortaleController.cs,
+  Web/Views/CodicePortale/Index.cshtml, Web/Views/Guide/_CodicePortale.cshtml, Web/wwwroot/js/moduli/codice-portale.js,
+  Web/Navigazione/MenuApplicazione.cs, Web/Navigazione/Guide.cs, Web/Program.cs, tests/RicercaClientiPortaleTest.cs.

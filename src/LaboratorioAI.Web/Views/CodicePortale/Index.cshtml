@@ -1,0 +1,28 @@
+@{
+    ViewData["Titolo"] = "Codice cliente portale";
+}
+@* 16/12/2026: Ricerche → «Codice cliente portale». *@
+
+<div class="barra-strumenti">
+    <div>
+        <h1>Codice cliente portale</h1>
+        <p class="sottotitolo">Quando un cliente telefona e chiede il codice per entrare nel portale. Cerca per nome, sede, indirizzo, comune, P.IVA, codice fiscale o codice cliente.</p>
+    </div>
+</div>
+
+<p class="avviso-sola-lettura"><strong>Prima di comunicare il codice a voce, verifica chi chiama; preferisci l'invio all'email registrata.</strong></p>
+
+<section class="riquadro">
+    <label style="display:block">Cerca il cliente
+        <input type="search" id="cerca" autocomplete="off" style="width:100%;max-width:40rem" placeholder="es. «rag pesar», una P.IVA, un indirizzo…" />
+    </label>
+    <p class="sottotesto">Scrivi almeno 3 caratteri. Le parole valgono in qualunque ordine e anche a metà; maiuscole, accenti, punti e «srl, snc, spa…» non contano.</p>
+    <p class="sottotesto" id="msg-ricerca"></p>
+    <div id="risultati"></div>
+</section>
+
+<section class="riquadro" id="scheda" style="display:none"></section>
+
+@section Script {
+    <script type="module" src="~/js/moduli/codice-portale.js" asp-append-version="true"></script>
+}

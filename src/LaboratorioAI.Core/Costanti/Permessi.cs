@@ -173,6 +173,12 @@ public static class Permessi
     /// </summary>
     public const string ClientiPerServizio = "clienti.perservizio";
 
+    /// <summary>
+    /// 16/12/2026: Ricerche → «Codice cliente portale»: vedere il codice cliente, inviarlo all'email del cliente e ripristinare
+    /// le credenziali originali del portale. Non assegnato a nessun ruolo: lo assegna Mirko.
+    /// </summary>
+    public const string ClientiCodicePortale = "clienti.codiceportale";
+
     // 13/10/2026: cruscotto Direzione (soci e direzione di laboratorio): costi, margini, rendimento commerciali, territorio.
     public const string DirezioneConsulta = "direzione.consulta";
     public const string DirezioneGestisci = "direzione.gestisci";
@@ -261,7 +267,7 @@ public static class Permessi
         StatisticheVisualizza,
         ProvvigioniGestisci, ProvvigioniProprie, ProvvigioniChiudi, ProvvigioniConsulta, SpettanzeProprie,
         RapportiniCompila, RapportiniGestione,
-        ClientiSeguire, ClientiGestisci, ClientiSubentri, ClientiPerServizio,
+        ClientiSeguire, ClientiGestisci, ClientiSubentri, ClientiPerServizio, ClientiCodicePortale,
         DirezioneConsulta, DirezioneGestisci, ConsuntiviConsulta, RicercaFattureConsulta, CompensiSociConsulta, CompensiSociGestisci,
         PresenzeTimbra, PresenzeGestisci,
         LimitiConsulta, LimitiValida,

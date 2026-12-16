@@ -189,15 +189,10 @@ public class ServizioPasswordPortale
 
     public async Task<Esito> RipristinaAsync(int idCliente, string? ip, string? ua, CancellationToken ct, string? operatore = null)
     {
-        var attive = await _ctx.Set<PasswordCliente>().Where(p => p.IdClienteArcLab == idCliente && !p.Annullata).ToListAsync(ct);
-        if (attive.Count == 0) return new(false, "Il cliente entra già con la partita IVA: non c'è niente da ripristinare.");
-        foreach (var p in attive) { p.Annullata = true; p.DataAnnullamentoUtc = DateTime.UtcNow; p.MotivoAnnullamento = "ripristino operatore"; }
-        // 18/11/2026: con la partita IVA tornano a valere le verifiche: i browser riconosciuti si revocano.
-        foreach (var d in await _ctx.Set<DispositivoFidatoPortale>().Where(d => d.IdClienteArcLab == idCliente && !d.Revocato).ToListAsync(ct))
-        { d.Revocato = true; d.DataRevocaUtc = DateTime.UtcNow; }
-        await _ctx.SaveChangesAsync(ct);
+        // 16/12/2026: logica condivisa con LaboratorioAI (pagina «Codice cliente portale»), stesso comportamento di prima.
         var dati = await _credenziali.DatiAsync(idCliente, ct);
-        await EventoAsync(idCliente, dati?.CodiceContabilita, "ripristino-operatore", ip, ua, operatore is null ? null : "da " + operatore, ct);
+        if (!await RipristinoCredenzialiPortale.EseguiAsync(_ctx, idCliente, dati?.CodiceContabilita, ip, ua, operatore, ct))
+            return new(false, "Il cliente entra già con la partita IVA: non c'è niente da ripristinare.");
         return new(true, "Credenziali originali ripristinate: il cliente entra di nuovo con la partita IVA.");
     }
 

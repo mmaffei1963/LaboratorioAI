@@ -68,6 +68,7 @@ public static class MenuApplicazione
             new("Metodi e Controlli", "/Metodi", Permessi.MetodiConsulta, "Ricerca bidirezionale, accreditamenti, subappalti e prezzi."),
             new("Commesse", "/Commesse", Permessi.CommesseConsulta, "Commesse in vigore, campioni collegati e prestazioni erogate."),
             new("Statistiche", "/Statistiche", Permessi.StatisticheVisualizza, "Ricerca trasversale per prova, con filtri ed esportazione Excel."),
+            new("Codice cliente portale", "/CodicePortale", Permessi.ClientiCodicePortale, "Quando un cliente chiede il codice per entrare nel portale: trovarlo, inviarlo all'email registrata, ripristinare le credenziali."),
         }),
         new("Commerciale", "Commerciale", "Clienti, offerte, risultati", Icone.Brief, new List<VoceMenu>
         {

@@ -1,0 +1,51 @@
+@model LaboratorioAI.Web.Navigazione.Guida
+@* Guida «Codice cliente portale» (16/12/2026). *@
+
+<div class="guida-intro">
+    <p><strong>A cosa serve.</strong> Un cliente telefona e chiede il <strong>codice cliente</strong> per entrare nel portale.
+        Qui lo trovi, glielo mandi all'email registrata in ArcLab e, se serve, gli riporti l'accesso alle credenziali originali.</p>
+    <p>Per entrare nel portale il cliente usa il <strong>codice cliente</strong> e come password la <strong>partita IVA</strong>,
+        oppure la password personale se l'ha cambiata. La password non si vede mai, nemmeno qui.</p>
+    <p><strong>Prima di comunicare il codice a voce, verifica chi chiama; preferisci l'invio all'email registrata.</strong>
+        Ogni apertura della scheda, ogni invio e ogni ripristino restano registrati (chi, quando, quale cliente).</p>
+</div>
+
+<h2>Cosa devo fare?</h2>
+
+<details class="situazione">
+    <summary>Trovare il cliente</summary>
+    <ol class="passi">
+        <li>Scrivi nel campo di ricerca almeno 3 caratteri: ragione sociale, nome o indirizzo di una sede, comune, P.IVA, codice fiscale o codice cliente.</li>
+        <li>Puoi scrivere più parole, in qualunque ordine e anche a metà: «rag pesar» trova «RAGANELLI SRL» con una sede a Pesaro.
+            Maiuscole, accenti, punti e forme come «srl», «s.n.c.», «spa», «di», «&amp;» non contano.</li>
+        <li>Compaiono al massimo 20 clienti, prima quelli attivi. Se sono troppi, aggiungi una parola.</li>
+        <li>Premi <span class="tasto">Apri</span> sul cliente giusto: vedi il codice cliente, P.IVA, codice fiscale, le sedi attive e lo stato del portale.</li>
+    </ol>
+</details>
+
+<details class="situazione">
+    <summary>Mandare il codice al cliente</summary>
+    <ol class="passi">
+        <li>Nella scheda premi <span class="tasto">Invia il codice all'email del cliente</span> e conferma.</li>
+        <li>L'email va all'indirizzo del cliente in ArcLab (le PEC sono escluse). Per riservatezza l'indirizzo si vede solo in parte (es. m***@@dominio.it).</li>
+        <li>Il cliente riceve il codice cliente, l'indirizzo del portale e come entrare. L'email non contiene mai la password né la partita IVA.</li>
+    </ol>
+    <p class="dopo">Se il pulsante non c'è, il cliente non ha un'email valida in ArcLab: chiedila al cliente e falla aggiornare in ArcLab.</p>
+</details>
+
+<details class="situazione">
+    <summary>Il cliente ha cambiato la password e non la ricorda</summary>
+    <ol class="passi">
+        <li>Nella scheda lo stato dice «password cambiata dal cliente il …».</li>
+        <li>Premi <span class="tasto">Ripristina credenziali originali</span> e conferma: il cliente torna a entrare con il codice cliente e la partita IVA.
+            Poi potrà scegliere di nuovo una password personale dal portale.</li>
+    </ol>
+</details>
+
+<details class="situazione">
+    <summary>La scheda dice «non può entrare» o «non attivo»</summary>
+    <p>Senza codice cliente o senza partita IVA in ArcLab il cliente non può entrare: va sistemato in ArcLab da chi gestisce l'anagrafica.
+        Un cliente non attivo in ArcLab può comunque entrare nel portale: valuta tu se è il caso di dargli il codice.</p>
+</details>
+
+<p class="sottotesto">I clienti si leggono da ArcLab (sola lettura) ogni 10 minuti: un cliente appena inserito compare al più tardi dopo 10 minuti.</p>
