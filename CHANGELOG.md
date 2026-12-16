@@ -2406,3 +2406,21 @@ Quando un cliente telefona e chiede il codice per entrare nel portale.
   Portale/Servizi/ServizioPasswordPortale.cs, Web/Servizi/ServizioCodicePortale.cs, Web/Controllers/CodicePortaleController.cs,
   Web/Views/CodicePortale/Index.cshtml, Web/Views/Guide/_CodicePortale.cshtml, Web/wwwroot/js/moduli/codice-portale.js,
   Web/Navigazione/MenuApplicazione.cs, Web/Navigazione/Guide.cs, Web/Program.cs, tests/RicercaClientiPortaleTest.cs.
+
+## 16/12/2026 – «Codice cliente portale»: portale clienti Palomar
+Il portale dei clienti è quello Palomar, non il portale di LaboratorioAI.
+- **Email**: indirizzo del portale `https://marea.palomar.srl/portale` e Rispondi-a `refertazione@mare-a.com` in `appsettings.json`
+  (sezione `CodicePortale`: `UrlPortale`, `RispondiA`), non nel codice; se mancano l'invio si ferma con un messaggio. Riga della
+  password sempre uguale: «Password: la partita IVA della vostra azienda. Se l'avete cambiata e non la ricordate, chiedete il
+  ripristino a refertazione@mare-a.com.». Tolta la frase col telefono; resta «Se non avete chiesto voi questo messaggio, potete ignorarlo.».
+  Testo in `Core/ClientiPortale/EmailCodicePortale.cs`.
+- **Pagina**: tolti lo stato «password personale / credenziali originali» e il pulsante «Ripristina credenziali originali» (riguardano
+  il portale di LaboratorioAI). Al loro posto: «Il ripristino della password del portale Palomar si fa su richiesta del cliente a
+  refertazione@mare-a.com.». Restano gli avvisi se in ArcLab mancano codice cliente o partita IVA. Tolta l'API `ripristina`.
+- Il ripristino nel portale di LaboratorioAI resta com'è, nella parte operatore del portale (usa `RipristinoCredenzialiPortale`, invariato).
+- Guida, permesso e menu aggiornati (il permesso `clienti.codiceportale` ora copre: vedere il codice e inviarlo).
+- Prova: email di prova inviata in sviluppo (deviata all'indirizzo di prova) per RAGANELLI S.R.L. Test: 982 (nuovo `TestoEmailPalomar`).
+- File: Web/appsettings.json, Core/ClientiPortale/EmailCodicePortale.cs, Web/Servizi/ServizioCodicePortale.cs,
+  Web/Controllers/CodicePortaleController.cs, Web/wwwroot/js/moduli/codice-portale.js, Web/Views/Guide/_CodicePortale.cshtml,
+  Core/Costanti/Permessi.cs, DatiIniziali/DatiIniziali.cs, Web/Navigazione/MenuApplicazione.cs, Web/Navigazione/Guide.cs,
+  tests/RicercaClientiPortaleTest.cs.

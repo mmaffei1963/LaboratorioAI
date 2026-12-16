@@ -1,5 +1,5 @@
-// Ricerche — Codice cliente portale (16/12/2026). Ricerca flessibile, scheda con codice e stato del portale,
-// invio del codice all'email del cliente, ripristino delle credenziali originali. La password non si vede mai.
+// Ricerche — Codice cliente portale (16/12/2026). Ricerca flessibile, scheda con il codice, invio del codice all'email
+// del cliente. Portale clienti Palomar: lo stato della password e il ripristino non si vedono qui (si chiedono a refertazione).
 const $ = id => document.getElementById(id);
 const esc = s => (s ?? '').toString().replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -42,9 +42,6 @@ async function apriScheda(id) {
         const s = await api('/api/codice-portale/' + id);
         const sedi = s.sediAttive.length === 0 ? '<p class="sottotesto">Nessuna sede attiva.</p>'
             : `<ul>${s.sediAttive.map(x => `<li>${esc(x.nome)}${x.indirizzo ? ' – ' + esc(x.indirizzo) : ''}${x.comune ? ', ' + esc([x.cap, x.comune].filter(Boolean).join(' ')) : ''}${x.provincia ? ' (' + esc(x.provincia) + ')' : ''}</li>`).join('')}</ul>`;
-        const accesso = !s.abilitato ? '<strong style="color:#b00">non può entrare</strong>'
-            : s.passwordPersonale ? `con la <strong>password cambiata dal cliente</strong>${s.passwordDal ? ' il ' + new Date(s.passwordDal).toLocaleDateString('it-IT') : ''}`
-            : 'con le <strong>credenziali originali</strong> (codice cliente + partita IVA)';
         const email = s.emailMascherate.length === 0
             ? '<p class="sottotesto">Il cliente non ha un\'email valida (non PEC) in ArcLab: non si può inviare il codice. Aggiorna l\'email in ArcLab.</p>'
             : `<p><button type="button" class="pulsante" id="btn-invia">Invia il codice all'email del cliente</button> <span class="sottotesto">a ${esc(s.emailMascherate.join(', '))}</span></p>`;
@@ -52,10 +49,11 @@ async function apriScheda(id) {
             <h2>${esc(s.ragioneSociale)} ${s.attivo ? '' : '<span style="color:#b00">(non attivo)</span>'}</h2>
             <p style="font-size:1.4rem">Codice cliente: <strong>${esc(s.codiceCliente ?? '—')}</strong></p>
             <p>P.IVA: ${esc(s.partitaIva ?? '—')} · Codice fiscale: ${esc(s.codiceFiscale ?? '—')}</p>
-            <p>Portale (${esc(s.urlPortale)}): ${s.abilitato ? 'abilitato' : 'non abilitato'}; entra ${accesso}. La password non si vede mai.</p>
-            ${s.motivoNonAbilitato ? `<p class="avviso-sola-lettura">${esc(s.motivoNonAbilitato)}</p>` : ''}
+            <p>Portale clienti: ${s.urlPortale ? `<a href="${esc(s.urlPortale)}" target="_blank" rel="noopener">${esc(s.urlPortale)}</a>` : '<span style="color:#b00">indirizzo non impostato</span>'}.
+               Password iniziale: la partita IVA.</p>
+            <p class="sottotesto">Il ripristino della password del portale Palomar si fa su richiesta del cliente a ${esc(s.rispondiA ?? 'refertazione')}.</p>
+            ${s.avviso ? `<p class="avviso-sola-lettura">${esc(s.avviso)}</p>` : ''}
             ${email}
-            ${s.passwordPersonale ? '<p><button type="button" class="pulsante pulsante-tenue" id="btn-ripristina">Ripristina credenziali originali</button></p>' : ''}
             <p class="sottotesto" id="msg-scheda"></p>
             <h3>Sedi attive</h3>${sedi}`;
         $('btn-invia')?.addEventListener('click', async () => {
@@ -64,11 +62,6 @@ async function apriScheda(id) {
             try { msg($('msg-scheda'), (await post(`/api/codice-portale/${id}/invia`)).messaggio); }
             catch (e) { msg($('msg-scheda'), e.message, true); }
             finally { $('btn-invia').disabled = false; }
-        });
-        $('btn-ripristina')?.addEventListener('click', async () => {
-            if (!confirm(`Ripristinare le credenziali originali di ${s.ragioneSociale}? Il cliente tornerà a entrare con la partita IVA e la sua password personale non varrà più.`)) return;
-            try { msg($('msg-scheda'), (await post(`/api/codice-portale/${id}/ripristina`)).messaggio); setTimeout(() => apriScheda(id), 1500); }
-            catch (e) { msg($('msg-scheda'), e.message, true); }
         });
         el.scrollIntoView({ behavior: 'smooth' });
     } catch (e) { el.innerHTML = `<p style="color:#b00">${esc(e.message)}</p>`; }

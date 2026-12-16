@@ -7,7 +7,7 @@ namespace LaboratorioAI.Web.Controllers;
 
 /// <summary>
 /// Ricerche → «Codice cliente portale» (16/12/2026): trovare il codice di un cliente che telefona, mandarglielo all'email
-/// registrata in ArcLab e, se serve, ripristinare le credenziali originali. ArcLab in sola lettura; la password non si vede mai.
+/// registrata in ArcLab (portale clienti Palomar). ArcLab in sola lettura; la password non si vede mai.
 /// </summary>
 [RichiedePermesso(Permessi.ClientiCodicePortale)]
 public class CodicePortaleController : Controller
@@ -15,9 +15,6 @@ public class CodicePortaleController : Controller
     private readonly ServizioCodicePortale _servizio;
 
     public CodicePortaleController(ServizioCodicePortale servizio) => _servizio = servizio;
-
-    private string? Ip => HttpContext.Connection.RemoteIpAddress?.ToString();
-    private string? Agente => Request.Headers.UserAgent.FirstOrDefault();
 
     [HttpGet("/CodicePortale")]
     public IActionResult Index() => View();
@@ -33,13 +30,6 @@ public class CodicePortaleController : Controller
     public async Task<IActionResult> Invia(int id, CancellationToken ct)
     {
         var (ok, messaggio) = await _servizio.InviaCodiceAsync(id, ct);
-        return ok ? Ok(new { messaggio }) : BadRequest(new { messaggio });
-    }
-
-    [HttpPost("api/codice-portale/{id:int}/ripristina")]
-    public async Task<IActionResult> Ripristina(int id, CancellationToken ct)
-    {
-        var (ok, messaggio) = await _servizio.RipristinaAsync(id, Ip, Agente, ct);
         return ok ? Ok(new { messaggio }) : BadRequest(new { messaggio });
     }
 }

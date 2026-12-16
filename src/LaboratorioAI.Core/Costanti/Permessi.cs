@@ -174,8 +174,8 @@ public static class Permessi
     public const string ClientiPerServizio = "clienti.perservizio";
 
     /// <summary>
-    /// 16/12/2026: Ricerche → «Codice cliente portale»: vedere il codice cliente, inviarlo all'email del cliente e ripristinare
-    /// le credenziali originali del portale. Non assegnato a nessun ruolo: lo assegna Mirko.
+    /// 16/12/2026: Ricerche → «Codice cliente portale»: vedere il codice cliente e inviarlo all'email del cliente
+    /// (portale clienti Palomar). Non assegnato a nessun ruolo: lo assegna Mirko.
     /// </summary>
     public const string ClientiCodicePortale = "clienti.codiceportale";
 

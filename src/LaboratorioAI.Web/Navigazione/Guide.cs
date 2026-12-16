@@ -35,7 +35,7 @@ public static class Guide
             "Sedi perse (Legionella, analisi, consulenza per area): capire se è cambiato il gestore e chi va ricontattato.",
             new[] { "/ClientiDaSeguire/Subentri" }, Permessi.ClientiSeguire + "|" + Permessi.ClientiSubentri, new DateOnly(2026, 10, 12)),
         new("CodicePortale", "Codice cliente portale",
-            "Un cliente telefona e chiede il codice per entrare nel portale: trovarlo, inviarlo all'email registrata, ripristinare le credenziali.",
+            "Un cliente telefona e chiede il codice per entrare nel portale: trovarlo e inviarlo all'email registrata.",
             new[] { "/CodicePortale" }, Permessi.ClientiCodicePortale, new DateOnly(2026, 12, 16)),
         new("ClientiPerServizio", "Clienti per servizio",
             "Trovare i clienti per servizio acquistato, chi esegue il lavoro, responsabile e macrosettore; scaricare l'Excel; confermare i macrosettori.",

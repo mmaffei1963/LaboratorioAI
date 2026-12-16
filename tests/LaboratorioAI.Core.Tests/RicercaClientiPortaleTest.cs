@@ -96,4 +96,17 @@ public class RicercaClientiPortaleTest
     [InlineData("a@b.it", "a***@b.it")]
     [InlineData("senza-chiocciola", "***")]
     public void EmailMascherata(string email, string atteso) => Assert.Equal(atteso, RicercaClientiPortale.MascheraEmail(email));
+
+    [Fact]
+    public void TestoEmailPalomar()
+    {
+        var t = EmailCodicePortale.Testo("Rossi & Figli", "7429", "https://marea.palomar.srl/portale", "refertazione@mare-a.com");
+        Assert.Contains("https://marea.palomar.srl/portale", t);
+        Assert.Contains("<strong>7429</strong>", t);
+        Assert.Contains("Password: la partita IVA della vostra azienda. Se l'avete cambiata e non la ricordate, chiedete il ripristino a", t);
+        Assert.Contains("mailto:refertazione@mare-a.com", t);
+        Assert.Contains("Se non avete chiesto voi questo messaggio, potete ignorarlo.", t);
+        Assert.DoesNotContain("chiamateci", t);
+        Assert.Contains("Rossi &amp; Figli", t);
+    }
 }
