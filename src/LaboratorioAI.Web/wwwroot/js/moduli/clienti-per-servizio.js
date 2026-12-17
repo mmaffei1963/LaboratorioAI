@@ -110,7 +110,7 @@ function disegnaElenco() {
         const macro = r.macrosettore ? esc(r.macrosettore) + (r.settore ? `<div class="sottotesto">${esc(r.settore)}</div>` : '')
             : r.macrosettoreProposto ? `<span class="sottotesto">proposto: ${esc(r.macrosettoreProposto)}</span>` : '';
         return `<tr>
-            <td><strong>${esc(r.ragioneSociale)}</strong> <span class="sottotesto">${esc(r.codiceCliente || '')}${r.partitaIva ? ' · P.IVA ' + esc(r.partitaIva) : ''}</span>
+            <td><strong>${esc(r.ragioneSociale)}</strong> <span class="sottotesto">${esc(r.codiceCliente || '')}${r.partitaIva ? ' · P.IVA ' + esc(r.partitaIva) : ''}${cfDiverso(r) ? ' · C.F. ' + esc(r.codiceFiscale) : ''}</span>
                 <details><summary class="sottotesto">${r.sedi.length} sedi, ${r.contatti.length} contatti</summary>
                 <ul style="margin:.2rem 0 0 1rem;padding:0">${sedi}</ul>${contatti ? `<div class="sottotesto">Contatti</div><ul style="margin:.2rem 0 0 1rem;padding:0">${contatti}</ul>` : ''}</details></td>
             <td>${esc(r.macrocategoria)}</td>
@@ -126,6 +126,9 @@ $('btn-altri').addEventListener('click', () => { mostrati += PAGINA; disegnaElen
 $('btn-cerca').addEventListener('click', () => caricaElenco().catch(e => msg($('riepilogo'), e.message, true)));
 $('f-mesi').addEventListener('change', () => caricaElenco().catch(e => msg($('riepilogo'), e.message, true)));
 ['f-testo', 'f-comune'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { chiudiSuggerimenti(); $('btn-cerca').click(); } }));
+
+// 17/12/2026: il C.F. si mostra quando è diverso dalla P.IVA (associazioni e A.S.D. con P.IVA «99999999999»); nell'Excel c'è sempre.
+function cfDiverso(x) { return !!x.codiceFiscale && x.codiceFiscale !== (x.partitaIva || '').trim().toUpperCase(); }
 
 // ── Filtro «Cliente» con suggerimenti (16/12/2026, stesso motore di «Codice cliente portale») ──
 // Scegliendo un suggerimento si filtra quel cliente; premendo «Cerca» senza sceglierne uno, il filtro vale come testo.
@@ -146,7 +149,7 @@ async function suggerisci() {
         if (n !== nSugg) return;
         if (r.length === 0) { box.style.display = 'none'; return; }
         box.innerHTML = r.map(c => `<div class="sugg" data-id="${c.idCliente}" data-nome="${esc(c.ragioneSociale)}" style="padding:.25rem .4rem;cursor:pointer">
-            <strong>${esc(c.ragioneSociale)}</strong> <span class="sottotesto">${esc(c.codiceCliente || '')}${c.comuni ? ' · ' + esc(c.comuni) : ''}</span></div>`).join('')
+            <strong>${esc(c.ragioneSociale)}</strong> <span class="sottotesto">${esc(c.codiceCliente || '')}${cfDiverso(c) ? ' · C.F. ' + esc(c.codiceFiscale) : ''}${c.comuni ? ' · ' + esc(c.comuni) : ''}</span></div>`).join('')
             + `<div class="sottotesto" style="padding:.25rem .4rem">${r.length >= 20 ? 'Primi 20. ' : ''}Oppure premi «Cerca» per tutti i clienti con queste parole.</div>`;
         box.querySelectorAll('.sugg').forEach(d => {
             d.addEventListener('mouseenter', () => d.style.background = '#eef3fb');

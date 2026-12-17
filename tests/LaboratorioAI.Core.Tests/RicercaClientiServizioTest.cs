@@ -52,4 +52,15 @@ public class RicercaClientiServizioTest
         var molti = Enumerable.Range(100, 50).Select(i => C(i, $"Bar Mario {i}")).ToList();
         Assert.Equal(20, RicercaClientiServizio.Suggerimenti(molti, "bar mario").Count);
     }
+
+    // 17/12/2026: associazioni e A.S.D. con P.IVA «99999999999»: si trovano anche per codice fiscale.
+    [Fact]
+    public void TrovaAncheIlCodiceFiscale()
+    {
+        var asd = new ClienteServizi(50, "C50", "A.S.D. Nuoto Riccione", "99999999999", null, Array.Empty<SedeCliente>(), "91012345678");
+        var altro = new ClienteServizi(51, "C51", "Palestra Uno", "02345678901", null, Array.Empty<SedeCliente>(), "02345678901");
+        var tutti = new[] { asd, altro };
+        Assert.Equal(new[] { 50 }, tutti.Where(RicercaClientiServizio.Filtro("91012345678")!).Select(c => c.IdClienteArcLab));
+        Assert.Equal(50, Assert.Single(RicercaClientiServizio.Suggerimenti(tutti, "910123")).IdClienteArcLab);
+    }
 }

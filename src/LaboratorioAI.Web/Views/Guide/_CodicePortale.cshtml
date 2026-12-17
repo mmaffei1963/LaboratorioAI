@@ -30,10 +30,21 @@
         <li>Nella scheda premi <span class="tasto">Invia il codice all'email del cliente</span> e conferma.</li>
         <li>L'email va all'indirizzo del cliente in ArcLab (le PEC sono escluse). Per riservatezza l'indirizzo si vede solo in parte (es. m***@@dominio.it).</li>
         <li>Il cliente riceve il codice cliente, l'indirizzo del portale e come entrare (password = partita IVA; se l'ha cambiata e non la
-            ricorda, chiede il ripristino a refertazione@@mare-a.com). L'email non contiene il numero di partita IVA.
+            ricorda, chiede il ripristino a refertazione@@mare-a.com). Con una P.IVA normale l'email non contiene il numero di partita IVA;
+            con una P.IVA «particolare» (vedi sotto) scrive il valore esatto, es. «Password: 99999999999».
             Se il cliente risponde, la risposta arriva a refertazione@@mare-a.com.</li>
     </ol>
     <p class="dopo">Se il pulsante non c'è, il cliente non ha un'email valida in ArcLab: chiedila al cliente e falla aggiornare in ArcLab.</p>
+</details>
+
+<details class="situazione">
+    <summary>Associazioni, A.S.D. e clienti esteri</summary>
+    <p>Sul portale Palomar la password iniziale è <strong>esattamente quello che c'è nel campo P.IVA di ArcLab</strong>. Molte associazioni
+        e A.S.D. non hanno la partita IVA e lì hanno «99999999999»; i clienti esteri hanno la P.IVA del loro paese (es. «SM…»).
+        In questi casi (tutti 9, tutti zeri, estera, con lettere, non di 11 cifre) la scheda mostra «Password iniziale: <em>valore</em>»
+        e il codice fiscale (da ArcLab o, se lì manca, dall'anagrafica AZW), e l'email scrive la password per esteso.</p>
+    <p>Solo se il campo P.IVA in ArcLab è <strong>vuoto</strong> il pulsante d'invio è spento e c'è l'avviso «P.IVA assente: verifica con
+        refertazione quale password usa sul portale».</p>
 </details>
 
 <details class="situazione">
@@ -44,7 +55,7 @@
 
 <details class="situazione">
     <summary>La scheda segnala un problema</summary>
-    <p>Senza codice cliente o senza partita IVA in ArcLab il cliente non riesce a entrare: va sistemato in ArcLab da chi gestisce l'anagrafica.
+    <p>Senza codice cliente o con il campo P.IVA vuoto in ArcLab il cliente non riesce a entrare: va sistemato in ArcLab da chi gestisce l'anagrafica.
         Se il cliente è «non attivo», valuta tu se è il caso di dargli il codice.</p>
 </details>
 

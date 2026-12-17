@@ -2499,3 +2499,38 @@ Decisione di Mirko: niente modifiche a IIS (che spegne l'app quando nessuno la u
 - Test: 1008 (nuovi `RegoleImportazioneNotturnaTest`). Nessuna migrazione.
 - File: Core/Provvigioni/RegoleImportazioneNotturna.cs (nuovo), Web/Servizi/ImportazioneNotturnaAzw.cs, Web/Servizi/ImportazioneAzwInBackground.cs,
   scripts/Imposta-ImportazioneNotturna.ps1, docs/istruzioni-import-notturno-produzione.md, tests/RegoleImportazioneNotturnaTest.cs.
+
+## 17/12/2026 – Codice fiscale per associazioni e A.S.D. senza P.IVA
+Osservazione di Selene: associazioni e A.S.D. non hanno la P.IVA (in ArcLab «99999999999») e hanno solo il codice fiscale.
+In ArcLab `Clienti.CodFisc` è quasi sempre vuoto (82 clienti attivi su 3.571), mentre l'anagrafica AZW (copia notturna
+`provv.AzwClienti`) lo ha per quasi tutti: il C.F. si prende da ArcLab e, se manca, da AZW (stesso codice cliente).
+- **Clienti per servizio**: colonna «C.F.» accanto alla P.IVA nell'Excel; nella pagina il C.F. compare accanto alla P.IVA (e nei
+  suggerimenti) quando è diverso dalla P.IVA. La P.IVA resta quella di ArcLab, anche «99999999999». Il campo «Cliente» trova anche
+  il codice fiscale.
+- **Codice cliente portale**: P.IVA segnaposto = vuota, tutte 9, tutte 0 o non di 11 cifre (anche le estere, SM…/DE…). Per questi
+  clienti la scheda mostra il C.F., «(assente)» accanto alla P.IVA, «Password iniziale: da verificare con refertazione» e l'avviso
+  «P.IVA assente: verifica con refertazione quale password usa sul portale». **Invio automatico sospeso**: pulsante spento con la
+  spiegazione, e il server rifiuta l'invio anche se chiamato direttamente. Il testo dell'email per loro lo decide Mirko.
+- Guide «Codice cliente portale» e «Clienti per servizio» aggiornate.
+- Conteggio in sola lettura (17/12/2026): 232 clienti attivi su 3.571 con P.IVA segnaposto (207 «99999999999», 24 non di 11 cifre
+  di cui 21 estere o con lettere, 1 vuota; nessuna tutta zeri); 167 hanno un codice fiscale (2 anche in ArcLab, gli altri solo in AZW).
+- Test: 1022 (nuovi `PartitaIvaSegnapostoTest`, ricerca per C.F. in `RicercaClientiServizioTest`). Nessuna migrazione.
+- File: Core/ClientiPortale/PartitaIvaSegnaposto.cs (nuovo), Core/ClientiPerServizio/MotoreClientiPerServizio.cs e
+  RicercaClientiServizio.cs, Documenti/EsportatoreClientiPerServizio.cs, Web/Servizi/ServizioClientiPerServizio.cs e
+  ServizioCodicePortale.cs, Web/Controllers/ClientiPerServizioController.cs, Web/Views/ClientiPerServizio/Index.cshtml,
+  wwwroot/js/moduli/clienti-per-servizio.js e codice-portale.js, guide.
+
+## 17/12/2026 – Codice cliente portale: password = valore del campo P.IVA
+Risposta di refertazione: sul portale Palomar la password iniziale è esattamente il valore del campo P.IVA di ArcLab, anche
+«99999999999» o le P.IVA estere («SM…»). Sostituisce la sospensione dell'invio decisa poco prima.
+- **Invio riattivato** per tutti i clienti con un valore nel campo P.IVA; resta spento (con avviso e spiegazione) solo se il campo
+  è vuoto.
+- **Riga della password nell'email**: P.IVA normale (11 cifre, non segnaposto) → invariata («Password: la partita IVA della vostra
+  azienda. Se l'avete cambiata…»); tutti gli altri casi (tutte 9, tutte 0, estere, con lettere, non di 11 cifre) →
+  «Password: <valore esatto del campo P.IVA>. Se l'avete cambiata…», stessa frase sul ripristino.
+- **Scheda**: per gli stessi casi «Password iniziale: <valore>» al posto dell'avviso; il codice fiscale resta visibile.
+- Guida «Codice cliente portale» aggiornata.
+- Test: 1037 (`PartitaIvaSegnapostoTest`: password da mostrare, invio spento solo se vuota, testo dell'email nei due casi).
+  Nessuna migrazione.
+- File: Core/ClientiPortale/PartitaIvaSegnaposto.cs ed EmailCodicePortale.cs, Web/Servizi/ServizioCodicePortale.cs,
+  wwwroot/js/moduli/codice-portale.js, Views/Guide/_CodicePortale.cshtml, tests/PartitaIvaSegnapostoTest.cs.

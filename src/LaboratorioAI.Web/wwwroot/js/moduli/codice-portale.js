@@ -25,7 +25,7 @@ async function cerca() {
         if (n !== ultima) return;
         msg($('msg-ricerca'), r.length === 0 ? 'Nessun cliente trovato.' : r.length >= 20 ? 'Primi 20 risultati: aggiungi una parola per restringere.' : '');
         $('risultati').innerHTML = r.length === 0 ? '' : `<table class="tabella"><thead><tr><th>Ragione sociale</th><th>Comuni</th><th>P.IVA</th><th>Stato</th><th></th></tr></thead><tbody>${
-            r.map(c => `<tr><td>${esc(c.ragioneSociale)}</td><td>${esc(c.comuni)}</td><td>${esc(c.partitaIva)}</td>
+            r.map(c => `<tr><td>${esc(c.ragioneSociale)}</td><td>${esc(c.comuni)}</td><td>${esc(c.partitaIva)}${c.partitaIvaAssente && c.codiceFiscale ? '<br><span class="sottotesto">C.F. ' + esc(c.codiceFiscale) + '</span>' : ''}</td>
                 <td>${c.attivo ? 'attivo' : '<span style="color:#b00">non attivo</span>'}</td>
                 <td><button type="button" class="pulsante pulsante-tenue" data-id="${c.idCliente}">Apri</button></td></tr>`).join('')
         }</tbody></table>`;
@@ -42,15 +42,18 @@ async function apriScheda(id) {
         const s = await api('/api/codice-portale/' + id);
         const sedi = s.sediAttive.length === 0 ? '<p class="sottotesto">Nessuna sede attiva.</p>'
             : `<ul>${s.sediAttive.map(x => `<li>${esc(x.nome)}${x.indirizzo ? ' – ' + esc(x.indirizzo) : ''}${x.comune ? ', ' + esc([x.cap, x.comune].filter(Boolean).join(' ')) : ''}${x.provincia ? ' (' + esc(x.provincia) + ')' : ''}</li>`).join('')}</ul>`;
-        const email = s.emailMascherate.length === 0
+        // 17/12/2026: campo P.IVA vuoto: pulsante spento con la spiegazione.
+        const email = s.invioSospeso
+            ? `<p><button type="button" class="pulsante" disabled>Invia il codice all'email del cliente</button></p><p class="sottotesto">${esc(s.invioSospeso)}</p>`
+            : s.emailMascherate.length === 0
             ? '<p class="sottotesto">Il cliente non ha un\'email valida (non PEC) in ArcLab: non si può inviare il codice. Aggiorna l\'email in ArcLab.</p>'
             : `<p><button type="button" class="pulsante" id="btn-invia">Invia il codice all'email del cliente</button> <span class="sottotesto">a ${esc(s.emailMascherate.join(', '))}</span></p>`;
         el.innerHTML = `
             <h2>${esc(s.ragioneSociale)} ${s.attivo ? '' : '<span style="color:#b00">(non attivo)</span>'}</h2>
             <p style="font-size:1.4rem">Codice cliente: <strong>${esc(s.codiceCliente ?? '—')}</strong></p>
-            <p>P.IVA: ${esc(s.partitaIva ?? '—')} · Codice fiscale: ${esc(s.codiceFiscale ?? '—')}</p>
+            <p>P.IVA: ${esc(s.partitaIva ?? '—')}${s.invioSospeso ? ' <span style="color:#b00">(vuota)</span>' : ''} · Codice fiscale: <strong>${esc(s.codiceFiscale ?? '—')}</strong></p>
             <p>Portale clienti: ${s.urlPortale ? `<a href="${esc(s.urlPortale)}" target="_blank" rel="noopener">${esc(s.urlPortale)}</a>` : '<span style="color:#b00">indirizzo non impostato</span>'}.
-               Password iniziale: la partita IVA.</p>
+               Password iniziale: ${s.passwordIniziale ? '<strong>' + esc(s.passwordIniziale) + '</strong>' : s.invioSospeso ? '<strong>da verificare con refertazione</strong>' : 'la partita IVA'}.</p>
             <p class="sottotesto">Il ripristino della password del portale Palomar si fa su richiesta del cliente a ${esc(s.rispondiA ?? 'refertazione')}.</p>
             ${s.avviso ? `<p class="avviso-sola-lettura">${esc(s.avviso)}</p>` : ''}
             ${email}

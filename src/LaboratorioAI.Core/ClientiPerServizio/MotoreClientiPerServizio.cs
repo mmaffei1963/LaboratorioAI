@@ -8,9 +8,10 @@ namespace LaboratorioAI.Core.ClientiPerServizio;
 
 public sealed record SedeCliente(int IdInsediamento, string? Nome, string? Indirizzo, string? Cap, string? Citta, string? Provincia, string? Email);
 
-/// <summary>Cliente ArcLab attivo con le sue sedi attive.</summary>
+/// <summary>Cliente ArcLab attivo con le sue sedi attive.
+/// 17/12/2026: CodiceFiscale (dall'anagrafica AZW: in ArcLab è quasi sempre vuoto), per associazioni e A.S.D. senza P.IVA.</summary>
 public sealed record ClienteServizi(int IdClienteArcLab, string? CodiceCliente, string RagioneSociale, string? PartitaIva, string? EmailCliente,
-    IReadOnlyList<SedeCliente> Sedi);
+    IReadOnlyList<SedeCliente> Sedi, string? CodiceFiscale = null);
 
 public sealed record CommessaServizio(int IdCommessa, int IdInsediamento, int IdTipoCommessa, int? IdTipoIncarico, string? Descrizione,
     DateTime DataCommessa, DateTime? DataScadenza, bool Chiusa, DateTime? UltimaPrestazione);

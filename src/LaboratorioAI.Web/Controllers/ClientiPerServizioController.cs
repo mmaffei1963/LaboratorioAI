@@ -84,7 +84,7 @@ public class ClientiPerServizioController : Controller
     {
         var f = Filtri(mesi, testo, macro, esecutore, responsabile, idMacrosettore, idSettore, aggiuntivi, provincia, comune, soloEmail, idCliente);
         var e = await _servizio.ElencoAsync(f, ct);
-        var righe = e.Righe.Select(r => new RigaExcelClientiPerServizio(r.CodiceCliente, r.RagioneSociale, r.PartitaIva, r.Macrocategoria,
+        var righe = e.Righe.Select(r => new RigaExcelClientiPerServizio(r.CodiceCliente, r.RagioneSociale, r.PartitaIva, r.CodiceFiscale, r.Macrocategoria,
             r.Esecutori, r.Responsabile, r.UltimaFattura, r.UltimaAttivitaArcLab, r.Incongruenza, r.Macrosettore, r.Settore, r.AltriMacrosettori,
             string.Join("\n", r.Sedi.Select(s => string.Join(", ", new[] { s.Nome, s.Indirizzo, string.Join(" ", new[] { s.Cap, s.Citta, s.Provincia is null ? null : $"({s.Provincia})" }.Where(x => !string.IsNullOrWhiteSpace(x))) }.Where(x => !string.IsNullOrWhiteSpace(x))))),
             string.Join("\n", r.Contatti.Select(c => string.Join(" · ", new[] { c.Nome, c.Mansione, c.Telefono, c.Cellulare, c.Email }.Where(x => !string.IsNullOrWhiteSpace(x))))),

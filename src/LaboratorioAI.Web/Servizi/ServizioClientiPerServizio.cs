@@ -1,4 +1,5 @@
 using LaboratorioAI.Core.ClientiPerServizio;
+using LaboratorioAI.Core.ClientiPortale;
 using LaboratorioAI.Core.Entita;
 using LaboratorioAI.Core.Enumerazioni;
 using LaboratorioAI.Core.Servizi;
@@ -94,13 +95,20 @@ public sealed class ServizioClientiPerServizio
         var dal48 = oggi.AddMonths(-MotoreClientiPerServizio.Periodi.Max());
 
         var sedi = await _ctx.InsediamentiArcLab.AsNoTracking().Where(i => i.ClienteAttivo).ToListAsync(ct);
+        // 17/12/2026: codice fiscale dall'anagrafica AZW (in ArcLab è quasi sempre vuoto), per associazioni e A.S.D. senza P.IVA.
+        var cfAzw = (await _ctx.AzwClienti.AsNoTracking().Where(c => c.CodiceFiscale != null && c.CodiceFiscale != "")
+                .Select(c => new { c.CodiceCliente, c.CodiceFiscale }).ToListAsync(ct))
+            .GroupBy(c => c.CodiceCliente.Trim(), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First().CodiceFiscale, StringComparer.OrdinalIgnoreCase);
         var clienti = sedi.GroupBy(i => i.IdClienteArcLab)
             .Select(g =>
             {
                 var attive = g.Where(i => !i.NonInUso).OrderBy(i => i.IdInsediamento)
                     .Select(i => new SedeCliente(i.IdInsediamento, i.NomeInsediamento, i.Indirizzo, i.Cap, i.Citta, i.Provincia, i.EmailSede)).ToList();
                 var p = g.First();
-                return new ClienteServizi(g.Key, p.CodiceCliente, p.RagioneSociale, p.PartitaIva, p.EmailCliente, attive);
+                var cf = p.CodiceCliente is { } cod && cfAzw.TryGetValue(cod.Trim(), out var x) ? x : null;
+                return new ClienteServizi(g.Key, p.CodiceCliente, p.RagioneSociale, p.PartitaIva, p.EmailCliente, attive,
+                    PartitaIvaSegnaposto.CodiceFiscale(null, cf));
             })
             .Where(c => c.Sedi.Count > 0).ToList();
 
@@ -174,7 +182,8 @@ public sealed class ServizioClientiPerServizio
     }
 
     // ── Suggerimenti per il filtro «Cliente» (16/12/2026) ──
-    public sealed record SuggerimentoCliente(int IdCliente, string? CodiceCliente, string RagioneSociale, string? PartitaIva, string? Comuni);
+    public sealed record SuggerimentoCliente(int IdCliente, string? CodiceCliente, string RagioneSociale, string? PartitaIva, string? Comuni,
+        string? CodiceFiscale = null);
 
     /// <summary>Clienti dell'elenco del periodo che corrispondono al testo (dopo 3 caratteri, massimo 20).</summary>
     public async Task<IReadOnlyList<SuggerimentoCliente>> SuggerimentiAsync(int mesi, string? testo, CancellationToken ct)
@@ -182,7 +191,8 @@ public sealed class ServizioClientiPerServizio
         var (esito, _, _) = await EsitoAsync(mesi, ct);
         return RicercaClientiServizio.Suggerimenti(esito.Clienti.Select(c => c.Cliente), testo)
             .Select(c => new SuggerimentoCliente(c.IdClienteArcLab, c.CodiceCliente, c.RagioneSociale, c.PartitaIva,
-                string.Join(", ", c.Sedi.Select(s => s.Citta?.Trim()).Where(x => !string.IsNullOrEmpty(x)).Distinct(StringComparer.OrdinalIgnoreCase).Take(3))))
+                string.Join(", ", c.Sedi.Select(s => s.Citta?.Trim()).Where(x => !string.IsNullOrEmpty(x)).Distinct(StringComparer.OrdinalIgnoreCase).Take(3)),
+                c.CodiceFiscale))
             .ToList();
     }
 
@@ -194,7 +204,7 @@ public sealed class ServizioClientiPerServizio
     public sealed record SedeRiga(string? Nome, string? Indirizzo, string? Cap, string? Citta, string? Provincia, string? Email);
     public sealed record ContattoRiga(string Nome, string? Mansione, string? Telefono, string? Cellulare, string? Email);
 
-    public sealed record RigaElenco(int IdCliente, string? CodiceCliente, string RagioneSociale, string? PartitaIva, string Macrocategoria,
+    public sealed record RigaElenco(int IdCliente, string? CodiceCliente, string RagioneSociale, string? PartitaIva, string? CodiceFiscale, string Macrocategoria,
         string Esecutori, string? Zona, string? Responsabile, DateTime? UltimaFattura, DateTime? UltimaAttivitaArcLab, string? Incongruenza,
         string? Macrosettore, string? Settore, string? AltriMacrosettori, string? MacrosettoreProposto, string Email,
         IReadOnlyList<SedeRiga> Sedi, IReadOnlyList<ContattoRiga> Contatti);
@@ -264,7 +274,7 @@ public sealed class ServizioClientiPerServizio
                 .Select(x => new ContattoRiga(string.Join(' ', new[] { x.Nome, x.Cognome }.Where(n => !string.IsNullOrWhiteSpace(n))), x.Mansione, x.Telefono, x.Cellulare, x.Email))
                 .Where(x => x.Nome.Length > 0 || x.Telefono is not null || x.Cellulare is not null || x.Email is not null).ToList();
             return new RigaElenco(r.C.Cliente.IdClienteArcLab, r.C.Cliente.CodiceCliente, r.C.Cliente.RagioneSociale, r.C.Cliente.PartitaIva,
-                r.S.Macrocategoria,
+                r.C.Cliente.CodiceFiscale, r.S.Macrocategoria,
                 string.Join("; ", r.S.Esecutori.Select(e => e.Nome)),
                 r.C.Zona, r.C.Responsabile ?? r.C.Zona, r.S.UltimaFattura, r.S.UltimaAttivitaArcLab, r.S.Incongruenza,
                 Nome(principale?.IdMacrosettore, nomiMacro), Nome(principale?.IdSettore, nomiSett), altri.Length > 0 ? altri : null,
