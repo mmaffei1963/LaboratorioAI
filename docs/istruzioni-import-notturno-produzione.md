@@ -1,54 +1,45 @@
-# Import notturno AZW/ArcLab in produzione — istruzioni (17/12/2026)
+# Import notturno AZW/ArcLab in produzione — istruzioni (17/12/2026, aggiornate in giornata)
 
-Perché: fino al 17/12/2026 in produzione l'import notturno era **spento** (`Provvigioni:ImportazioneNotturna` assente/false,
-il log lo dice a ogni avvio) e in più IIS **spegne l'app quando nessuno la usa** (es. 17/12: spenta alle 03:22, riaccesa alle
-07:47 al primo accesso). Servono entrambe le cose qui sotto. Si fanno **dopo** aver pubblicato la versione del 17/12/2026.
+Perché: fino al 17/12/2026 in produzione l'import notturno era **spento** (`Provvigioni:ImportazioneNotturna` assente/false) e
+IIS **spegne l'app quando nessuno la usa** (17/12: spenta alle 03:22, riaccesa alle 07:47 al primo accesso). Decisione di Mirko
+(17/12): **niente modifiche a IIS**, l'affidabilità la dà il codice:
 
-**Quando parte e quanto dura.** Alle **03:30** (ora del server), salvo che `Provvigioni:OraImportazione` dica altro: lo script del
-passo 1 mostra l'ora impostata. Dura circa **1–2 minuti** (16/12 in produzione: 45 s con la versione vecchia; 17/12 in sviluppo:
-67 s con le copie ArcLab nuove). Nel log compaiono «Importazione notturna AZW avviata.» e «… riuscita in N s …».
-Il file AZW lo prepara `Copia.bat` sul PC di Mirko: deve girare **prima delle 03:30**, altrimenti si importano i dati del giorno prima.
+- **Ora 03:05** (predefinita dal 17/12/2026): l'agente ACCREDIA sveglia l'app alle 03:00 e IIS la spegne circa 20 minuti dopo.
+- **Attesa del file AZW**: `Copia.bat` sul PC di Mirko (operazione pianificata «AZW - Aggiornamento DB Access + Power BI _ 1»)
+  parte alle **03:00** e finisce di solito tra le 03:02 e le 03:05 (dicembre 2026; l'11/12 alle 03:05:21). L'import aspetta che il
+  file sia fermo da 1 minuto, al massimo 8 minuti, poi parte.
+- **Recupero all'avvio**: quando l'app parte (con IIS, alla prima richiesta della mattina) e dopo le 03:05 di oggi non c'è nessuna
+  importazione riuscita, la lancia da sola in background, una volta. Copre le notti in cui l'app non era sveglia, l'import è fallito
+  o il PC di Mirko era spento.
+- Dura circa **1–2 minuti** (17/12 in sviluppo: 67–72 s).
 
-## 1. Accendere l'import notturno (solo la chiave, senza vedere il resto del file)
+## Accendere l'import notturno e mettere l'ora
 
-Dal PC dell'ufficio, PowerShell:
+Dal PC dell'ufficio, PowerShell, **prima** di pubblicare (la pubblicazione riavvia l'app, che così legge le chiavi nuove):
 
 ```powershell
 cd C:\Sviluppo\LaboratorioAI
 .\scripts\Imposta-ImportazioneNotturna.ps1 -SoloControlla
-.\scripts\Imposta-ImportazioneNotturna.ps1
+.\scripts\Imposta-ImportazioneNotturna.ps1 -Ora 03:05
 ```
 
-- Il primo comando mostra solo il valore attuale e l'ora. Il secondo mette `true`.
-- Lo script cambia **solo** `Provvigioni:ImportazioneNotturna` in
-  `\\SRVMAREA\marea\LaboratorioAI\Produzione\Web\appsettings.Production.json`, fa prima una copia
-  (`appsettings.Production.json.bak-AAAAMMGG-hhmmss`) e se il file non risultasse valido rimette la copia da solo.
+- Il primo comando mostra solo i due valori. Il secondo mette `ImportazioneNotturna = true` e `OraImportazione = "03:05"`.
+- Lo script cambia **solo** quelle due chiavi in `\\SRVMAREA\marea\LaboratorioAI\Produzione\Web\appsettings.Production.json`, fa prima
+  una copia (`….bak-AAAAMMGG-hhmmss`) e se il file non risultasse valido rimette la copia da solo. Il resto del file non si vede.
 - Per spegnerlo: `.\scripts\Imposta-ImportazioneNotturna.ps1 -Spegni`.
-- L'app legge la chiave **all'avvio**: dopo serve il passo 2 (riciclo del pool).
+- Se lo lanci dopo aver pubblicato, l'app lo legge al prossimo riavvio (prossima pubblicazione o riciclo del pool).
 
-## 2. IIS: tenere l'app sempre accesa
+## Cosa si vede nel log
 
-Sul server, **Gestione Internet Information Services (IIS)**:
+`\\SRVMAREA\marea\LaboratorioAI\Produzione\Web\log\laboratorioai-AAAAMMGG.log`:
 
-1. A sinistra apri il server → **Siti** → il sito di LaboratorioAI (quello di labai.mare-a.com). A destra **Impostazioni di base…**:
-   il campo **Pool di applicazioni** dice il nome del pool. Annotalo e chiudi.
-2. A sinistra **Pool di applicazioni** → clic sul pool annotato → a destra **Impostazioni avanzate…**:
-   - **Generale → Modalità di avvio**: `AlwaysRunning`.
-   - **Modello di processo → Timeout di inattività (minuti)**: `0`.
-   - (consigliato) **Riciclo → Intervallo di tempo regolare (minuti)**: `0`, e in **Orari specifici** un'ora tranquilla, es. `05:00`.
-     Il riciclo predefinito ogni 29 ore cade a orari diversi e prima o poi interromperebbe l'import delle 03:30.
-   - OK.
-3. Torna al **sito** → a destra **Impostazioni avanzate…** → **Generale → Precarica abilitata**: `True` → OK.
-   Serve perché, dopo un riciclo o una pubblicazione, l'app riparta da sola senza aspettare il primo utente.
-4. **Pool di applicazioni** → clic sul pool → a destra **Ricicla…**. L'app riparte e legge la chiave del passo 1.
+- all'avvio: «Importazione notturna AZW attiva alle 03:05; prossima: …» (non più «non attiva»);
+- 30 secondi dopo l'avvio: «Recupero all'avvio non necessario: …» oppure «Recupero all'avvio: l'import notturno di oggi … non risulta
+  fatto … Lo lancio in background.»;
+- di notte: eventualmente «Il file AZW è stato modificato alle …: aspetto che sia fermo (Copia.bat)», poi
+  «Importazione AZW avviata in background (import notturno)» e «Importazione AZW finita in N s (import notturno): Dati aggiornati …».
 
-Se «Precarica abilitata» non c'è, manca la funzione di Windows **Inizializzazione applicazioni** (Server Manager → Aggiungi
-ruoli e funzionalità → Server Web (IIS) → Server Web → Sviluppo applicazioni → Inizializzazione applicazioni).
+## IIS (facoltativo, non deciso)
 
-## 3. Controllo
-
-- Subito dopo il riciclo, nel log `\\SRVMAREA\marea\LaboratorioAI\Produzione\Web\log\laboratorioai-AAAAMMGG.log` **non** deve più
-  comparire «Importazione notturna AZW non attiva».
-- La mattina dopo: nel log «Importazione notturna AZW riuscita in N s», e nella pagina Clienti per servizio «Dati aggiornati: ArcLab
-  al …, fatture AZW al …» con la data della notte.
-- Nel log di notte non deve comparire «Application is shutting down» prima delle 03:30.
+Se un giorno si vorrà l'app sempre accesa: pool con «Modalità di avvio» = AlwaysRunning, «Timeout di inattività» = 0, riciclo a orario
+fisso (es. 05:00) e «Precarica abilitata» = True sul sito. Con il recupero all'avvio non è necessario.

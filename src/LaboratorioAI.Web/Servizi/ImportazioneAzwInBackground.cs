@@ -6,7 +6,7 @@ using LaboratorioAI.Dati.Provvigioni;
 namespace LaboratorioAI.Web.Servizi;
 
 /// <summary>
-/// 17/12/2026: l'importazione AZW lanciata col pulsante «⟳ AZW» gira in background, staccata dalla richiesta del browser: continua
+/// 17/12/2026: l'importazione AZW lanciata col pulsante «⟳ AZW» (e dal 17/12 sera anche quella notturna e il recupero all'avvio) gira in background, staccata dalla richiesta del browser: continua
 /// anche se si cambia pagina o si chiude il browser (prima si annullava, 16/12/2026). Una sola alla volta (StatoImportazioneAzw e,
 /// in più, il blocco di ImportatoreAzw condiviso con l'import notturno e le pagine personali). Si ferma solo se si ferma l'applicazione.
 /// Esito nel log, in provv.ImportazioniAzw e nell'audit («azw.aggiorna.esito»).
@@ -31,7 +31,7 @@ public sealed class ImportazioneAzwInBackground
     public bool Avvia(string? chi)
     {
         if (ImportatoreAzw.InCorso || !Stato.ProvaAInIniziare(DateTime.UtcNow, chi)) return false;
-        _log.LogInformation("Importazione AZW avviata dal pulsante da {Chi}.", chi ?? "?");
+        _log.LogInformation("Importazione AZW avviata in background ({Chi}).", chi ?? "?");
         // Senza il contesto della richiesta (HttpContext): la richiesta finisce subito, l'importazione no.
         using (ExecutionContext.SuppressFlow()) _ = Task.Run(() => EseguiAsync(chi));
         return true;
@@ -65,12 +65,12 @@ public sealed class ImportazioneAzwInBackground
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Importazione AZW dal pulsante non riuscita.");
+            _log.LogError(ex, "Importazione AZW in background non riuscita ({Chi}).", chi ?? "?");
             riuscita = false; messaggio = "Aggiornamento non riuscito: " + ex.Message;
         }
         Stato.Termina(DateTime.UtcNow, riuscita, messaggio);
         var durata = DateTime.UtcNow - inizio;
-        if (riuscita) _log.LogInformation("Importazione AZW dal pulsante finita in {Secondi:0} s (avviata da {Chi}): {Messaggio}", durata.TotalSeconds, chi ?? "?", messaggio);
-        else _log.LogWarning("Importazione AZW dal pulsante NON riuscita dopo {Secondi:0} s (avviata da {Chi}): {Messaggio}", durata.TotalSeconds, chi ?? "?", messaggio);
+        if (riuscita) _log.LogInformation("Importazione AZW finita in {Secondi:0} s ({Chi}): {Messaggio}", durata.TotalSeconds, chi ?? "?", messaggio);
+        else _log.LogWarning("Importazione AZW NON riuscita dopo {Secondi:0} s ({Chi}): {Messaggio}", durata.TotalSeconds, chi ?? "?", messaggio);
     }
 }

@@ -2479,3 +2479,23 @@ pubblicazione non copiano gli `appsettings*.json` (l'`appsettings.json` sul serv
   `EmailSviluppo` serve solo fuori dalla produzione; `Posta` è di Tracciato; nel Portale mancano `Portale:VerificaBrowserNuovi` e
   `Portale:RecuperoPasswordEmail`, che valgono già false come deciso il 09/12/2026. Nient'altro da aggiungere.
 - Provato su file finti (sezione assente, valori vecchi, già a posto, file rotto, BOM).
+
+## 17/12/2026 – Import notturno affidabile senza modifiche a IIS
+Decisione di Mirko: niente modifiche a IIS (che spegne l'app quando nessuno la usa); l'affidabilità la dà il codice.
+- **Ora predefinita 03:05** (prima 03:30): l'app è sveglia per l'agente ACCREDIA delle 03:00 (IIS la spegne verso le 03:20).
+  Impostazione `Provvigioni:OraImportazione` («HH:mm»), ora anche nello script.
+- **Attesa del file AZW**: `Copia.bat` sul PC di Mirko (operazione pianificata «AZW - Aggiornamento DB Access + Power BI _ 1») parte
+  alle 03:00 e a dicembre è finito tra le 03:01:46 e le 03:05:21; prima di leggere AZW l'import aspetta che il file sia fermo da
+  1 minuto (al massimo 8 minuti).
+- **Recupero all'avvio**: 30 secondi dopo l'avvio dell'app (con IIS, alla prima richiesta), se dopo le 03:05 di oggi non c'è nessuna
+  importazione riuscita (notturna, pulsante o recupero), la lancia in background una volta, scrivendolo nel log.
+- L'import notturno e il recupero usano lo stesso meccanismo del pulsante «⟳ AZW» (`ImportazioneAzwInBackground`): una sola
+  importazione alla volta, esito nel log («Importazione AZW finita in N s (import notturno | recupero all'avvio | nome utente)») e
+  nell'audit. Messaggi del log unificati.
+- Script `scripts/Imposta-ImportazioneNotturna.ps1`: nuovo parametro `-Ora 03:05`; mostra e cambia solo `ImportazioneNotturna` e
+  `OraImportazione` (copia di sicurezza, controllo, ripristino). Istruzioni aggiornate in `docs/istruzioni-import-notturno-produzione.md`.
+- Prova in sviluppo (import acceso solo per la prova con variabili d'ambiente): recupero all'avvio partito e finito in 72 s; al
+  riavvio successivo «non necessario»; import all'ora fissata partito e finito in 67 s. Script provato su file finti.
+- Test: 1008 (nuovi `RegoleImportazioneNotturnaTest`). Nessuna migrazione.
+- File: Core/Provvigioni/RegoleImportazioneNotturna.cs (nuovo), Web/Servizi/ImportazioneNotturnaAzw.cs, Web/Servizi/ImportazioneAzwInBackground.cs,
+  scripts/Imposta-ImportazioneNotturna.ps1, docs/istruzioni-import-notturno-produzione.md, tests/RegoleImportazioneNotturnaTest.cs.

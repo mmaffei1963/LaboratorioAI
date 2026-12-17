@@ -1,23 +1,29 @@
-﻿# 17/12/2026: accende (o spegne) l'importazione notturna AZW/ArcLab in produzione cambiando SOLO la chiave
-# Provvigioni:ImportazioneNotturna in appsettings.Production.json. Non mostra il resto del file (contiene segreti).
-# Prima fa una copia di sicurezza accanto al file; dopo controlla che il file sia ancora un JSON valido,
-# altrimenti rimette la copia. Mostra solo il valore della chiave e, se c'è, l'ora (Provvigioni:OraImportazione).
+﻿# 17/12/2026: accende (o spegne) l'importazione notturna AZW/ArcLab in produzione e ne imposta l'ora, cambiando SOLO le chiavi
+# Provvigioni:ImportazioneNotturna e Provvigioni:OraImportazione in appsettings.Production.json. Non mostra il resto del file
+# (contiene segreti). Prima fa una copia di sicurezza accanto al file; dopo controlla che il file sia ancora un JSON valido e che
+# i valori siano quelli giusti, altrimenti rimette la copia.
 #
 # Uso (PowerShell, dal PC dell'ufficio):
 #   cd C:\Sviluppo\LaboratorioAI
-#   .\scripts\Imposta-ImportazioneNotturna.ps1            # accende (true)
-#   .\scripts\Imposta-ImportazioneNotturna.ps1 -Spegni    # spegne (false)
-#   .\scripts\Imposta-ImportazioneNotturna.ps1 -SoloControlla
-# L'app legge la chiave solo all'avvio: dopo, riciclare il pool in IIS (o ripubblicare).
+#   .\scripts\Imposta-ImportazioneNotturna.ps1 -SoloControlla          # mostra solo i due valori
+#   .\scripts\Imposta-ImportazioneNotturna.ps1 -Ora 03:05              # accende (true) e mette l'ora 03:05
+#   .\scripts\Imposta-ImportazioneNotturna.ps1                         # accende, l'ora resta com'è
+#   .\scripts\Imposta-ImportazioneNotturna.ps1 -Spegni                 # spegne (false)
+# L'app legge le chiavi solo all'avvio: dopo, riciclare il pool in IIS o ripubblicare (la pubblicazione riavvia l'app).
 
 param(
     [string]$Percorso = '\\SRVMAREA\marea\LaboratorioAI\Produzione\Web\appsettings.Production.json',
+    [string]$Ora,
     [switch]$Spegni,
     [switch]$SoloControlla
 )
 
 $ErrorActionPreference = 'Stop'
 if (-not (Test-Path -LiteralPath $Percorso)) { Write-Host "File non trovato: $Percorso" -ForegroundColor Red; exit 1 }
+if ($Ora) {
+    if ($Ora -notmatch '^([01]?\d|2[0-3]):[0-5]\d$') { Write-Host "Ora non valida: $Ora (scrivila come 03:05)" -ForegroundColor Red; exit 1 }
+    $h, $m = $Ora.Split(':'); $Ora = '{0:00}:{1}' -f [int]$h, $m
+}
 
 $byte = [IO.File]::ReadAllBytes($Percorso)
 $conBom = $byte.Length -ge 3 -and $byte[0] -eq 0xEF -and $byte[1] -eq 0xBB -and $byte[2] -eq 0xBF
@@ -33,25 +39,38 @@ function Leggi-Valori([string]$t) {
     }
     [pscustomobject]@{ Notturna = $notte; Ora = $ora }
 }
+function Mostra($v) {
+    Write-Host ("Provvigioni:ImportazioneNotturna = {0}" -f $(if ($null -eq $v.Notturna) { 'assente (= false)' } else { "$($v.Notturna)".ToLower() }))
+    Write-Host ("Provvigioni:OraImportazione     = {0}" -f $(if ($v.Ora) { $v.Ora } else { 'assente (= 03:05, predefinita dal 17/12/2026)' }))
+}
+
+# Imposta una chiave dentro la sezione Provvigioni con una modifica testuale minima (il resto del file resta identico).
+function Imposta-Chiave([string]$t, [string]$chiave, [string]$valoreJson) {
+    $rxChiave = '("' + $chiave + '"\s*:\s*)("[^"]*"|true|false|-?\d+(\.\d+)?)'
+    $rxSezione = '"Provvigioni"\s*:\s*\{'
+    if ([regex]::IsMatch($t, $rxChiave)) {
+        return ([regex]$rxChiave).Replace($t, { param($x) $x.Groups[1].Value + $valoreJson }, 1)
+    }
+    if ([regex]::IsMatch($t, $rxSezione)) {
+        $vuota = [regex]::IsMatch($t, '"Provvigioni"\s*:\s*\{\s*\}')
+        $virgola = if ($vuota) { '' } else { ',' }
+        return ([regex]$rxSezione).Replace($t, { param($x) $x.Value + "`r`n    `"$chiave`": $valoreJson$virgola" }, 1)
+    }
+    return ([regex]'\{').Replace($t, { param($x) "{`r`n  `"Provvigioni`": {`r`n    `"$chiave`": $valoreJson`r`n  }," }, 1)
+}
 
 try { $prima = Leggi-Valori $testo } catch { Write-Host "Il file non è un JSON valido: non tocco nulla." -ForegroundColor Red; exit 1 }
-$oraTesto = if ($prima.Ora) { $prima.Ora } else { '03:30 (predefinita)' }
-Write-Host ("Adesso: Provvigioni:ImportazioneNotturna = {0}; ora dell'importazione = {1}" -f $(if ($null -eq $prima.Notturna) { 'assente (= false)' } else { $prima.Notturna }), $oraTesto)
+Write-Host "Adesso:"; Mostra $prima
 if ($SoloControlla) { exit 0 }
 
 $valore = if ($Spegni) { 'false' } else { 'true' }
-if ("$($prima.Notturna)" -eq $valore) { Write-Host "Già $valore`: niente da cambiare." -ForegroundColor Green; exit 0 }
+$cambiaNotte = "$($prima.Notturna)" -ne $valore
+$cambiaOra = $Ora -and "$($prima.Ora)" -ne $Ora
+if (-not $cambiaNotte -and -not $cambiaOra) { Write-Host "Già a posto: niente da cambiare." -ForegroundColor Green; exit 0 }
 
-# Modifica testuale minima, così il resto del file resta identico (spazi, ordine, commenti di testo).
-$rxChiave = '("ImportazioneNotturna"\s*:\s*)(true|false|"true"|"false")'
-$rxSezione = '"Provvigioni"\s*:\s*\{'
-if ([regex]::IsMatch($testo, $rxChiave)) {
-    $nuovo = ([regex]$rxChiave).Replace($testo, { param($m) $m.Groups[1].Value + $valore }, 1)
-} elseif ([regex]::IsMatch($testo, $rxSezione)) {
-    $nuovo = ([regex]$rxSezione).Replace($testo, { param($m) $m.Value + "`r`n    `"ImportazioneNotturna`": $valore," }, 1)
-} else {
-    $nuovo = ([regex]'\{').Replace($testo, "{`r`n  `"Provvigioni`": {`r`n    `"ImportazioneNotturna`": $valore`r`n  },", 1)
-}
+$nuovo = $testo
+if ($cambiaNotte) { $nuovo = Imposta-Chiave $nuovo 'ImportazioneNotturna' $valore }
+if ($cambiaOra) { $nuovo = Imposta-Chiave $nuovo 'OraImportazione' ('"' + $Ora + '"') }
 
 $copia = "$Percorso.bak-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
 Copy-Item -LiteralPath $Percorso -Destination $copia
@@ -62,9 +81,10 @@ catch {
     Copy-Item -LiteralPath $copia -Destination $Percorso -Force
     Write-Host "Dopo la modifica il file non era valido: ho rimesso la copia. Nessun cambiamento." -ForegroundColor Red; exit 1
 }
-if ("$($dopo.Notturna)" -ne $valore) {
+if ("$($dopo.Notturna)" -ne $valore -or ($Ora -and "$($dopo.Ora)" -ne $Ora)) {
     Copy-Item -LiteralPath $copia -Destination $Percorso -Force
-    Write-Host "La chiave non risulta cambiata: ho rimesso la copia. Nessun cambiamento." -ForegroundColor Red; exit 1
+    Write-Host "I valori non risultano cambiati: ho rimesso la copia. Nessun cambiamento." -ForegroundColor Red; exit 1
 }
-Write-Host "Fatto: Provvigioni:ImportazioneNotturna = $($dopo.Notturna). Copia di sicurezza: $copia" -ForegroundColor Green
-Write-Host "Ricorda: l'app legge la chiave all'avvio. Ricicla il pool in IIS (vedi istruzioni)."
+Write-Host "Fatto:" -ForegroundColor Green; Mostra $dopo
+Write-Host "Copia di sicurezza: $copia"
+Write-Host "L'app legge queste chiavi all'avvio: ricicla il pool in IIS o ripubblica."
