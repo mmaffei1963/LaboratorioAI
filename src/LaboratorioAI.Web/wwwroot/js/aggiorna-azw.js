@@ -58,24 +58,63 @@
         timerAvviso = setTimeout(() => { avviso.hidden = true; }, 20000);
     }
 
+    // 17/12/2026: l'importazione gira in background sul server: continua anche cambiando pagina o chiudendo il browser.
+    // Qui si controlla lo stato ogni 5 secondi; l'esito si mostra una volta, anche se nel frattempo si è cambiata pagina.
+    const ATTESA = 'labai.azwInAttesa';
+    const leggiAttesa = () => { try { return localStorage.getItem(ATTESA); } catch { return null; } };
+    const scriviAttesa = v => { try { v ? localStorage.setItem(ATTESA, v) : localStorage.removeItem(ATTESA); } catch { } };
+    let timerStato = null;
+
+    function inCorso(s) {
+        b.disabled = true; b.textContent = '⟳ AZW…';
+        b.title = 'Aggiornamento da AZW in corso' + (s?.avviataAlle ? ` dalle ${fmt(s.avviataAlle)}` : '') + ': puoi cambiare pagina, continua lo stesso.';
+        clearTimeout(timerStato);
+        timerStato = setTimeout(controlla, 5000);
+    }
+    function libero() { b.disabled = false; b.textContent = testoBase; }
+
+    function mostraEsito(e) {
+        const conAvviso = e.riuscita && /Attenzione:/.test(e.messaggio || '');
+        mostra(e.messaggio, e.riuscita && !conAvviso ? 'ok' : 'errore', e.riuscita);
+    }
+
+    async function controlla() {
+        const s = await aggiornaStato();
+        if (!s) { timerStato = setTimeout(controlla, 10000); return; }
+        if (s.inCorso) { inCorso(s); return; }
+        libero();
+        const attesa = leggiAttesa();
+        if (attesa && s.ultimoEsito && new Date(s.ultimoEsito.fine).getTime() >= Number(attesa)) {
+            scriviAttesa(null);
+            mostraEsito(s.ultimoEsito);
+        }
+    }
+
     b.addEventListener('click', async () => {
         if (b.disabled) return;
-        b.disabled = true; b.textContent = '⟳ AZW…';
-        mostra('Aggiornamento da AZW in corso: può richiedere qualche minuto, puoi continuare a lavorare in questa pagina.', 'info');
-        clearTimeout(timerAvviso);
+        b.disabled = true;
         try {
             const r = await fetch('/api/azw/aggiorna', { method: 'POST' });
-            const esito = r.ok ? await r.json() : { riuscita: false, messaggio: 'Aggiornamento non riuscito (errore ' + r.status + ').' };
-            // 22/10/2026: importazione riuscita ma con un avviso (es. contabilità analitica non aggiornata) → in evidenza.
-            const conAvviso = esito.riuscita && /Attenzione:/.test(esito.messaggio || '');
-            mostra(esito.messaggio, esito.riuscita && !conAvviso ? 'ok' : 'errore', !!esito.importato);
+            const esito = r.ok ? await r.json() : { avviata: false, inCorso: false, messaggio: 'Aggiornamento non avviato (errore ' + r.status + ').' };
+            if (esito.avviata || esito.inCorso) {
+                scriviAttesa(String(Date.now() - 60000));
+                mostra(esito.avviata
+                    ? "Aggiornamento da AZW avviato: richiede qualche minuto. Puoi cambiare pagina o chiudere il browser, continua lo stesso; l'esito comparirà qui."
+                    : esito.messaggio, 'info');
+                inCorso(null);
+            } else {
+                mostra(esito.messaggio, 'info');
+                libero();
+            }
         } catch {
-            mostra('Aggiornamento non riuscito: server non raggiungibile.', 'errore');
-        } finally {
-            b.disabled = false; b.textContent = testoBase;
-            aggiornaStato();
+            mostra('Aggiornamento non avviato: server non raggiungibile.', 'errore');
+            libero();
         }
     });
 
-    aggiornaStato().then(promemoria);
+    aggiornaStato().then(s => {
+        if (s?.inCorso) inCorso(s);
+        else if (leggiAttesa()) controlla();
+        else promemoria(s);
+    });
 })();

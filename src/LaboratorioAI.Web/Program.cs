@@ -194,6 +194,8 @@ builder.Services.AddHostedService<LaboratorioAI.Web.Servizi.ServizioEstrazioneLi
 builder.Services.AddScoped<IRepositoryRicercaErrori, RepositoryRicercaErrori>();
 builder.Services.AddScoped<IRepositoryNonFatturare, RepositoryNonFatturare>();
 builder.Services.AddScoped<LaboratorioAI.Dati.Provvigioni.ImportatoreAzw>();
+// 17/12/2026: import AZW dal pulsante in background (continua anche cambiando pagina).
+builder.Services.AddSingleton<LaboratorioAI.Web.Servizi.ImportazioneAzwInBackground>();
 builder.Services.AddHostedService<LaboratorioAI.Web.Servizi.ImportazioneNotturnaAzw>();
 builder.Services.AddScoped<LaboratorioAI.Dati.Provvigioni.ServizioProvvigioniLab>();
 builder.Services.AddScoped<LaboratorioAI.Dati.Direzione.ServizioRendimentoCommerciali>();

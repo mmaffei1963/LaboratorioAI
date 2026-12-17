@@ -2440,3 +2440,28 @@ Il portale dei clienti è quello Palomar, non il portale di LaboratorioAI.
   Web/Servizi/ServizioClientiPerServizio.cs, Web/Controllers/ClientiPerServizioController.cs, Web/Views/ClientiPerServizio/Index.cshtml,
   Web/wwwroot/js/moduli/clienti-per-servizio.js, Web/Views/Guide/_ClientiPerServizio.cshtml (guida), tests/RicercaClientiServizioTest.cs,
   tests/RicercaClientiPortaleTest.cs.
+
+## 17/12/2026 – Import AZW: il pulsante «⟳ AZW» continua in background; istruzioni per l'import notturno in produzione
+Causa del problema del 17/12 (pagina Clienti per servizio con «ArcLab mai», fatture ferme al 16/12 16:49): in produzione l'import
+notturno era spento (`Provvigioni:ImportazioneNotturna`, così dal 03/10 secondo i log) e IIS spegne l'app quando nessuno la usa;
+gli import col pulsante si annullavano se si cambiava pagina (16/12 alle 16:44 e alle 21:39). Con la versione del 16/12 sera
+nessun import era mai arrivato in fondo, quindi le copie ArcLab nuove erano vuote.
+- **Pulsante «⟳ AZW»**: l'importazione gira in background sul server (`ImportazioneAzwInBackground`, singleton) e continua anche
+  se si cambia pagina o si chiude il browser; si ferma solo se si ferma l'applicazione. Una sola alla volta (anche con l'import
+  notturno e le pagine personali): un secondo clic riceve «C'è già un aggiornamento in corso». Il pulsante mostra «⟳ AZW…» finché
+  dura, su qualunque pagina; l'esito compare in un avviso anche se nel frattempo si è cambiata pagina. Resta la regola dei 15 minuti.
+- Esito nel log («Importazione AZW dal pulsante finita in N s (avviata da …)»), in `provv.ImportazioniAzw` e nell'audit
+  (`azw.aggiorna` all'avvio con l'utente, `azw.aggiorna.esito` alla fine). `api/azw/aggiorna` ora risponde subito;
+  `api/azw/stato` dice anche se c'è un import in corso e l'esito dell'ultimo.
+- Import notturno: nel log anche «avviata» e la durata.
+- **Istruzioni** `docs/istruzioni-import-notturno-produzione.md` e script `scripts/Imposta-ImportazioneNotturna.ps1` (cambia solo
+  `Provvigioni:ImportazioneNotturna` in `appsettings.Production.json` senza mostrarne il resto, con copia di sicurezza e controllo);
+  IIS: pool AlwaysRunning, timeout di inattività 0, riciclo a orario fisso, precarica sul sito. Import notturno alle 03:30 (predefinita),
+  circa 1–2 minuti.
+- Prova in sviluppo: richiesta chiusa dopo 2 s, import finito da solo in 67 s; secondo clic respinto; audit e copie ArcLab aggiornati.
+  Script del pulsante eseguito senza errori in Edge senza finestra; script PowerShell provato su file finti (chiave presente,
+  assente, sezione assente, file rotto, BOM).
+- Test: 996 (nuovi `StatoImportazioneAzwTest`: quando si parte, una sola alla volta anche in parallelo). Nessuna migrazione.
+- File: Core/Provvigioni/StatoImportazioneAzw.cs (nuovo), Dati/Provvigioni/ImportatoreAzw.cs, Web/Servizi/ImportazioneAzwInBackground.cs
+  (nuovo), Web/Servizi/ImportazioneNotturnaAzw.cs, Web/Controllers/AzwController.cs, Web/wwwroot/js/aggiorna-azw.js, Web/Program.cs,
+  scripts/Imposta-ImportazioneNotturna.ps1 (nuovo), docs/istruzioni-import-notturno-produzione.md (nuovo), tests/StatoImportazioneAzwTest.cs.

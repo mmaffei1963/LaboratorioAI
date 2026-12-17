@@ -44,6 +44,9 @@ public sealed class ImportatoreAzw
     /// <summary>Una sola importazione alla volta (pagine di gestione e pagine personali, 19/10/2026).</summary>
     private static readonly SemaphoreSlim Blocco = new(1, 1);
 
+    /// <summary>17/12/2026: vero se un'importazione è in corso (notturna, pulsante o pagine personali).</summary>
+    public static bool InCorso => Blocco.CurrentCount == 0;
+
     /// <summary>
     /// Per le pagine personali (commerciali e consulenti): importa solo se l'ultima importazione riuscita è più vecchia di
     /// <paramref name="intervallo"/> e se non ce n'è già una in corso. Restituisce il messaggio da mostrare.
