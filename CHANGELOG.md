@@ -2465,3 +2465,17 @@ nessun import era mai arrivato in fondo, quindi le copie ArcLab nuove erano vuot
 - File: Core/Provvigioni/StatoImportazioneAzw.cs (nuovo), Dati/Provvigioni/ImportatoreAzw.cs, Web/Servizi/ImportazioneAzwInBackground.cs
   (nuovo), Web/Servizi/ImportazioneNotturnaAzw.cs, Web/Controllers/AzwController.cs, Web/wwwroot/js/aggiorna-azw.js, Web/Program.cs,
   scripts/Imposta-ImportazioneNotturna.ps1 (nuovo), docs/istruzioni-import-notturno-produzione.md (nuovo), tests/StatoImportazioneAzwTest.cs.
+
+## 17/12/2026 – Produzione: impostazioni di «Codice cliente portale» (script)
+In produzione la pagina diceva «Manca l'impostazione CodicePortale:UrlPortale o CodicePortale:RispondiA»: gli script di
+pubblicazione non copiano gli `appsettings*.json` (l'`appsettings.json` sul server è del 15/09/2026).
+- Script `scripts/Imposta-CodicePortale.ps1`: aggiunge o aggiorna **solo** la sezione `CodicePortale` (UrlPortale
+  `https://marea.palomar.srl/portale`, RispondiA `refertazione@mare-a.com`) in `appsettings.Production.json` di produzione, senza
+  mostrare il resto del file; copia di sicurezza prima, controllo del JSON e dei valori dopo (altrimenti rimette la copia);
+  `-SoloControlla` mostra solo i due valori. Non serve riciclare il pool: l'app rilegge il file da sola e la pagina legge le
+  impostazioni a ogni invio.
+- Controllo delle altre impostazioni recenti (solo i nomi delle chiavi, confronto tra progetto e `appsettings.json` sul server;
+  `appsettings.Production.json` non letto): Titoli per il cliente e Clienti per servizio non hanno impostazioni proprie;
+  `EmailSviluppo` serve solo fuori dalla produzione; `Posta` è di Tracciato; nel Portale mancano `Portale:VerificaBrowserNuovi` e
+  `Portale:RecuperoPasswordEmail`, che valgono già false come deciso il 09/12/2026. Nient'altro da aggiungere.
+- Provato su file finti (sezione assente, valori vecchi, già a posto, file rotto, BOM).
