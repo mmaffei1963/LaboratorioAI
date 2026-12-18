@@ -2602,3 +2602,15 @@ Autorizzato da Mirko: le 7 ricette collegabili si collegano una sola volta alla 
   mano»: la sistema Mirko (in ArcLab il cliente è «LACOTTA FOOD SRLS»).
 - Provato su LaboratorioAI_Test: 6 su 6 collegate, audit corretto, tarature non ripetute.
 - File: Web/Servizi/CollegamentoClientiTarature.cs. Nessuna migrazione.
+
+## 18/12/2026 – Casella «Cliente»: tre ritocchi grafici
+Tarature (termometri, incubatori, mappatura, bilance), Ricette, Codice cliente portale, Clienti per servizio.
+- **Un solo «×»** per svuotare il campo: si nasconde quello nativo del browser nei campi di ricerca che hanno già il nostro
+  (vale per tutte le caselle di ricerca del programma, che avevano lo stesso doppione).
+- **Scritta rossa «non collegato ad ArcLab»** solo quando si esce dal campo senza aver scelto un suggerimento (o aprendo un
+  dato salvato scritto a mano), non più mentre si scrive.
+- **Suggerimenti**: ragione sociale in grassetto, codice e comuni in grigio e testo normale (prima prendevano il maiuscolo
+  grassetto dell'etichetta). Il riquadro si apre subito sotto il campo.
+- Provato con una pagina di prova nel browser (Edge): un «×», nessuna nota mentre si scrive, nota all'uscita, stile corretto.
+- File: wwwroot/css/sito.css, wwwroot/js/moduli/committente-taratura.js, Views/ClientiPerServizio/Index.cshtml.
+  Nessuna migrazione.

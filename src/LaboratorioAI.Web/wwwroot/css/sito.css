@@ -745,6 +745,15 @@ details summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 .campo-azzerabile > input[type=date] ~ .azzera-campo { right: 34px; }
 .campo-azzerabile.pieno .azzera-campo { display: block; }
 .azzera-campo:hover { color: var(--rosso); }
+/* 18/12/2026: un solo «×» — si nasconde quello nativo del browser dove c'è già il nostro. */
+.campo-azzerabile > input[type=search]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
+
+/* 18/12/2026: suggerimenti della casella «Cliente» (tarature, ricette, clienti per servizio): testo normale,
+   non il maiuscolo grassetto dell'etichetta; ragione sociale in grassetto, codice e comuni in grigio. */
+.suggerimenti-cliente { font-size: .88rem; font-weight: 400; text-transform: none; letter-spacing: normal; color: var(--grigio-900); }
+.suggerimenti-cliente strong { font-weight: 700; }
+.suggerimenti-cliente .sottotesto { font-size: .8rem; font-weight: 400; color: var(--grigio-500); }
+.nota-cliente { font-weight: 400; text-transform: none; letter-spacing: normal; }
 
 /* ── Pagina principale a cartelle (08/10/2026) ───────────── */
 .home-testata { margin-bottom: 18px; }

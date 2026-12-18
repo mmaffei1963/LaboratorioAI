@@ -28,6 +28,7 @@ export function creaCommittente(base, p = 'c', alCambio = null, opzioni = {}) {
         return { nome, id: scelto && scelto.nome === nome ? scelto.id : null };
     }
 
+    // 18/12/2026: la nota rossa si mostra solo uscendo dal campo (o aprendo un dato salvato), non mentre si scrive.
     function aggiornaNota() {
         if (!nota) return;
         const c = cliente();
@@ -61,7 +62,7 @@ export function creaCommittente(base, p = 'c', alCambio = null, opzioni = {}) {
     }
 
     async function cambiato(idSede = null, nomeSede = null) {
-        aggiornaNota();
+        if (document.activeElement !== $(idCampo)) aggiornaNota();
         const c = cliente();
         const chiave = c.id ?? c.nome;
         if (chiave === ultimoCliente && !idSede) return;
@@ -73,8 +74,16 @@ export function creaCommittente(base, p = 'c', alCambio = null, opzioni = {}) {
     // ── Suggerimenti ──
     function chiudi() { if (box) box.style.display = 'none'; nRichiesta++; }
 
+    // Il riquadro sta nell'etichetta ma si apre subito sotto il campo, anche se l'etichetta è più alta.
+    function posiziona(input) {
+        const r = input.getBoundingClientRect(), c = box.parentElement.getBoundingClientRect();
+        box.style.top = (r.bottom - c.top) + 'px';
+        box.style.left = (r.left - c.left) + 'px';
+    }
+
     async function suggerisci() {
         const input = $(idCampo);
+        posiziona(input);
         const q = input.value.trim(), n = ++nRichiesta;
         if (q.replace(/[^\p{L}\p{N}]/gu, '').length < 3) { box.style.display = 'none'; return; }
         let r = [];
@@ -111,23 +120,25 @@ export function creaCommittente(base, p = 'c', alCambio = null, opzioni = {}) {
         if (!input || box) return;
         input.removeAttribute('list');
         input.setAttribute('autocomplete', 'off');
-        const contenitore = input.parentElement;
+        // 18/12/2026: riquadro e nota nell'etichetta, non nell'involucro del «×» (campi-azzerabili.js),
+        // altrimenti la nota sposterebbe in basso il «×».
+        const contenitore = input.closest('label') ?? input.parentElement;
         contenitore.style.position = 'relative';
         box = document.createElement('div');
-        box.className = 'riquadro';
+        box.className = 'riquadro suggerimenti-cliente';   // 18/12/2026: stile proprio (sito.css), non quello dell'etichetta
         box.style.cssText = 'display:none;position:absolute;z-index:20;left:0;top:100%;width:30rem;max-width:90vw;max-height:22rem;overflow:auto;padding:.2rem;margin:0;background:#fff';
         contenitore.appendChild(box);
         nota = document.createElement('span');
-        nota.className = 'sottotesto';
+        nota.className = 'sottotesto nota-cliente';
         nota.style.cssText = 'display:block;color:#b00';
         contenitore.appendChild(nota);
         input.addEventListener('input', () => {
-            aggiornaNota();
+            nota.textContent = '';
             clearTimeout(attesa);
             attesa = setTimeout(suggerisci, 250);
         });
         input.addEventListener('change', () => cambiato());
-        input.addEventListener('blur', () => { setTimeout(chiudi, 150); cambiato(); });
+        input.addEventListener('blur', () => { setTimeout(chiudi, 150); aggiornaNota(); cambiato(); });
         input.addEventListener('keydown', ev => { if (ev.key === 'Escape') chiudi(); });
     }
 
