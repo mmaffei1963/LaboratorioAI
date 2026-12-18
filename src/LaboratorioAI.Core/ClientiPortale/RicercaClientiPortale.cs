@@ -91,7 +91,7 @@ public static class RicercaClientiPortale
     /// <summary>
     /// Ogni parola cercata deve comparire (anche come inizio o pezzo di una parola) in un qualunque ordine. Prima i clienti
     /// attivi, poi quelli in cui le parole iniziano una parola della ragione sociale (prima chi le ha più all'inizio del nome),
-    /// poi di sedi e codici, poi per ragione sociale. Massimo <paramref name="massimo"/>.
+    /// poi di sedi e codici, poi il nome più corto (18/12/2026), poi per ragione sociale. Massimo <paramref name="massimo"/>.
     /// </summary>
     public static IReadOnlyList<ClientePortaleArcLab> Cerca(IReadOnlyList<Voce> indice, string? testo, int massimo = RisultatiMassimi)
     {
@@ -103,11 +103,13 @@ public static class RicercaClientiPortale
             .Where(v => Corrisponde(v.Testo, parole))
             .Select(v => (v.Cliente, NelNome: parole.Count(p => v.Nome.Contains(" " + p, StringComparison.Ordinal)),
                 Posizione: parole.Sum(p => v.Nome.IndexOf(" " + p, StringComparison.Ordinal) is var k and >= 0 ? k : 1000),
-                Inizi: parole.Count(p => v.Testo.Contains(" " + p, StringComparison.Ordinal))))
+                Inizi: parole.Count(p => v.Testo.Contains(" " + p, StringComparison.Ordinal)),
+                Parole: v.Nome.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length))
             .OrderByDescending(x => x.Cliente.Attivo)
             .ThenByDescending(x => x.NelNome)
             .ThenBy(x => x.Posizione)
             .ThenByDescending(x => x.Inizi)
+            .ThenBy(x => x.Parole)   // 18/12/2026: a parità, prima il nome più corto («riccione srl» → «RICCIONE S.R.L.»)
             .ThenBy(x => x.Cliente.RagioneSociale, StringComparer.CurrentCultureIgnoreCase)
             .Take(massimo)
             .Select(x => x.Cliente)

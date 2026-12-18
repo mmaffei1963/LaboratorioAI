@@ -133,8 +133,7 @@
             <datalist id="lista-strumenti-tar"></datalist></label>
         <label>Codice strumento<input type="text" id="t-codice" /></label>
         <label>Risoluzione strumento (°C)<input type="number" step="0.001" id="t-risoluzione" value="0.1" /></label>
-        <label>Cliente (committente)<input type="text" id="c-cliente" list="lista-c-clienti" placeholder="anagrafica ArcLab (vuoto = interno)" />
-            <datalist id="lista-c-clienti"></datalist></label>
+        <label>Cliente (committente)<input type="search" id="c-cliente" autocomplete="off" placeholder="nome, sede, comune, P.IVA, codice (vuoto = interno)" /></label>
         <label>Insediamento<select id="c-insediamento" disabled><option value="">—</option></select></label>
         <label>Tipo di termometro<select id="t-tipo"><option value="0">—</option><option value="1">a sonda</option><option value="2">a gabbia</option><option value="3">pirometro</option><option value="4">datalogger</option><option value="5">altro</option></select></label>
         <label>Servizio<select id="t-servizio"><option value="1">solo taratura</option><option value="2">termometro nuovo fornito da noi + taratura</option></select></label>

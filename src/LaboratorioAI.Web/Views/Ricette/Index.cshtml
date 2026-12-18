@@ -39,8 +39,7 @@
     <input type="hidden" id="r-id" />
     <div class="griglia-filtri">
         <label>Denominazione<input type="text" id="r-denominazione" /></label>
-        <label>Committente<input type="text" id="r-committente" list="lista-clienti" placeholder="anagrafica ArcLab" />
-            <datalist id="lista-clienti"></datalist>
+        <label>Committente<input type="search" id="r-committente" autocomplete="off" placeholder="nome, sede, comune, P.IVA, codice" />
         </label>
         <label>Lotto<input type="text" id="r-lotto" /></label>
         <label>Unità di consumo (g)<input type="number" step="0.1" id="r-unita" value="100" /></label>

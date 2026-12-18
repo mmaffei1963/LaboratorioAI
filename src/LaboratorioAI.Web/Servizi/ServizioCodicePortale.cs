@@ -1,11 +1,7 @@
 using LaboratorioAI.Core.ClientiPerServizio;
 using LaboratorioAI.Core.ClientiPortale;
 using LaboratorioAI.Core.Enumerazioni;
-using LaboratorioAI.Core.Repository;
 using LaboratorioAI.Core.Servizi;
-using LaboratorioAI.Dati.LaboratorioAI;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Memory;
 
 namespace LaboratorioAI.Web.Servizi;
 
@@ -21,20 +17,15 @@ namespace LaboratorioAI.Web.Servizi;
 /// </summary>
 public sealed class ServizioCodicePortale
 {
-    private static readonly TimeSpan Durata = TimeSpan.FromMinutes(10);
-    private const string Chiave = "codice-portale|indice";
-
-    private readonly IRepositoryClientiPortale _arclab;
-    private readonly IMemoryCache _cache;
+    private readonly IndiceClientiArcLab _indice;
     private readonly IServizioAudit _audit;
     private readonly IServizioEmail _email;
     private readonly IConfiguration _config;
-    private readonly ContestoLaboratorioAI _ctx;
 
-    public ServizioCodicePortale(IRepositoryClientiPortale arclab, IMemoryCache cache, IServizioAudit audit, IServizioEmail email, IConfiguration config,
-        ContestoLaboratorioAI ctx)
+    // 18/12/2026: l'indice dei clienti ArcLab è passato in IndiceClientiArcLab (lo usano anche i moduli di taratura).
+    public ServizioCodicePortale(IndiceClientiArcLab indice, IServizioAudit audit, IServizioEmail email, IConfiguration config)
     {
-        _arclab = arclab; _cache = cache; _audit = audit; _email = email; _config = config; _ctx = ctx;
+        _indice = indice; _audit = audit; _email = email; _config = config;
     }
 
     /// <summary>Indirizzo del portale clienti Palomar (appsettings CodicePortale:UrlPortale); null se manca.</summary>
@@ -43,23 +34,7 @@ public sealed class ServizioCodicePortale
     /// <summary>Indirizzo per le risposte e per le richieste di ripristino (appsettings CodicePortale:RispondiA); null se manca.</summary>
     public string? RispondiA => _config["CodicePortale:RispondiA"] is { Length: > 0 } r ? r.Trim() : null;
 
-    private async Task<IReadOnlyList<RicercaClientiPortale.Voce>> IndiceAsync(CancellationToken ct)
-    {
-        if (_cache.TryGetValue(Chiave, out IReadOnlyList<RicercaClientiPortale.Voce>? i) && i is not null) return i;
-        // 17/12/2026: il C.F. in ArcLab è quasi sempre vuoto: se manca si prende dall'anagrafica AZW (copia notturna, stesso codice cliente).
-        var cfAzw = (await _ctx.AzwClienti.AsNoTracking().Where(c => c.CodiceFiscale != null && c.CodiceFiscale != "")
-                .Select(c => new { c.CodiceCliente, c.CodiceFiscale }).ToListAsync(ct))
-            .GroupBy(c => c.CodiceCliente.Trim(), StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.First().CodiceFiscale, StringComparer.OrdinalIgnoreCase);
-        var clienti = (await _arclab.TuttiAsync(ct)).Select(c => c with
-        {
-            CodiceFiscale = PartitaIvaSegnaposto.CodiceFiscale(c.CodiceFiscale,
-                c.CodiceCliente is { } cod && cfAzw.TryGetValue(cod.Trim(), out var x) ? x : null)
-        });
-        i = RicercaClientiPortale.Indicizza(clienti);
-        _cache.Set(Chiave, i, Durata);
-        return i;
-    }
+    private Task<IReadOnlyList<RicercaClientiPortale.Voce>> IndiceAsync(CancellationToken ct) => _indice.VociAsync(ct);
 
     /// <summary>Suggerimento: senza codice cliente (il codice si vede solo aprendo la scheda, che va nell'audit).</summary>
     public sealed record Suggerimento(int IdCliente, string RagioneSociale, string? PartitaIva, bool Attivo, string? Comuni,
@@ -78,8 +53,7 @@ public sealed class ServizioCodicePortale
 
     private static IReadOnlyList<string> EmailUtili(ClientePortaleArcLab c) => MotoreClientiPerServizio.EmailUtilizzabili(new[] { c.Email });
 
-    private async Task<ClientePortaleArcLab?> ClienteAsync(int id, CancellationToken ct) =>
-        (await IndiceAsync(ct)).FirstOrDefault(v => v.Cliente.IdCliente == id)?.Cliente;
+    private Task<ClientePortaleArcLab?> ClienteAsync(int id, CancellationToken ct) => _indice.ClienteAsync(id, ct);
 
     /// <summary>Scheda del cliente: mostra il codice, quindi ogni apertura va nell'audit.</summary>
     public async Task<Scheda?> SchedaAsync(int id, CancellationToken ct)

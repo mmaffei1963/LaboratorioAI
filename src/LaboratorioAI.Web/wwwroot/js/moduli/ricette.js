@@ -2,6 +2,7 @@
 // e anteprima della dichiarazione (per 100 g / porzione / %RI) via motore.
 
 import { chiamaApi, inviaJson, testo, avvisa, occupa } from '../comune.js';
+import { creaCommittente } from './committente-taratura.js';
 
 const $ = (id) => document.getElementById(id);
 const numN = (id) => { const t = $(id).value.trim(); if (t === '') return null; const v = parseFloat(t.replace(',', '.')); return isNaN(v) ? null : v; };
@@ -10,7 +11,9 @@ const gi = (x) => (x == null ? '—' : Math.round(Number(x)).toLocaleString('it-
 const pct = (x) => (x == null ? '' : (Number(x) * 100).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' %');
 
 let elenco = [];
-let clienti = [];
+// 18/12/2026: committente con la casella dei moduli di taratura (motore di «Codice cliente portale»): il cliente si
+// riconosce dalla scelta, non dal testo (le ragioni sociali ArcLab con spazi in coda lo perdevano).
+const committente = creaCommittente('/api/ricette', 'r', null, { campo: 'r-committente', strumenti: false });
 let righe = [];   // { idMateriaPrima, denominazione, quantitaKg }
 
 // ── Elenco ricette ─────────────────────────────────────────────
@@ -36,17 +39,13 @@ function renderElenco() {
         t.addEventListener('click', () => apri(Number(t.dataset.id))));
 }
 
-async function caricaClienti() {
-    try {
-        clienti = await chiamaApi('/api/ricette/clienti');
-        $('lista-clienti').innerHTML = clienti.map(c => `<option value="${testo(c.nome)}">`).join('');
-    } catch { /* non bloccante */ }
-}
+async function caricaClienti() { await committente.carica(); }
 
 // ── Apertura form ──────────────────────────────────────────────
 function pulisci() {
     ['r-id','r-denominazione','r-committente','r-lotto','r-pezzi','r-calo','r-peso-cotto','r-redatto','r-porzione-desc'].forEach(id => $(id).value = '');
     $('r-unita').value = '100';
+    committente.svuota();
     righe = [];
     renderRighe();
     $('tabella-risultati').querySelector('tbody').innerHTML = '';
@@ -71,7 +70,7 @@ async function apri(id) {
         pulisci();
         $('r-id').value = r.idRicetta;
         $('r-denominazione').value = r.denominazione ?? '';
-        $('r-committente').value = r.committente ?? '';
+        await committente.imposta(r);
         $('r-lotto').value = r.lotto ?? '';
         $('r-unita').value = r.unitaConsumoG ?? 100;
         $('r-pezzi').value = r.unitaConsumoPezzi ?? '';
@@ -189,13 +188,12 @@ async function salva(pulsante) {
     const denom = $('r-denominazione').value.trim();
     if (!denom) { avvisa('La denominazione è obbligatoria.', 'errore'); return; }
 
-    const nomeComm = $('r-committente').value.trim();
-    const cliente = clienti.find(c => c.nome.toLowerCase() === nomeComm.toLowerCase());
+    const comm = committente.leggi();
     const corpo = {
         id: $('r-id').value ? Number($('r-id').value) : null,
         denominazione: denom,
-        idClienteArcLab: cliente ? cliente.id : null,
-        committente: nomeComm || null,
+        idClienteArcLab: comm.idClienteArcLab,
+        committente: comm.committente,
         lotto: $('r-lotto').value,
         unitaConsumoG: numN('r-unita') ?? 100,
         unitaConsumoPezzi: numN('r-pezzi'),

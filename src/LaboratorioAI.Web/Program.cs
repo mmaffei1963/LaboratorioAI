@@ -344,7 +344,10 @@ builder.Services.AddHostedService<LaboratorioAI.Web.Servizi.ServizioLottiMacrose
 builder.Services.AddSingleton<LaboratorioAI.Documenti.IEsportatoreClientiPerServizio, LaboratorioAI.Documenti.EsportatoreClientiPerServizio>();
 // 16/12/2026: Ricerche → Codice cliente portale (ArcLab in sola lettura).
 builder.Services.AddScoped<LaboratorioAI.Core.Repository.IRepositoryClientiPortale, LaboratorioAI.Dati.ArcLab.Repository.RepositoryClientiPortale>();
+builder.Services.AddScoped<LaboratorioAI.Web.Servizi.IndiceClientiArcLab>();          // 18/12/2026: indice clienti ArcLab condiviso
 builder.Services.AddScoped<LaboratorioAI.Web.Servizi.ServizioCodicePortale>();
+builder.Services.AddScoped<LaboratorioAI.Web.Servizi.ServizioClientiTarature>();      // 18/12/2026: casella «Cliente» delle tarature
+builder.Services.AddHostedService<LaboratorioAI.Web.Servizi.CollegamentoClientiTarature>();   // 18/12/2026: una sola volta
 
 builder.Services.AddScoped<IServizioAnalisi, ServizioAnalisi>();
 builder.Services.AddScoped<IEstrattoreSchedaNutrizionale, EstrattoreSchedaNutrizionale>();

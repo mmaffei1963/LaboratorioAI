@@ -60,8 +60,10 @@ public class RepositoryAnagrafiche : IRepositoryAnagrafiche
             """;
 
         using var cn = await _fabbrica.ApriAsync(ct);
+        // 18/12/2026: 2.597 ragioni sociali ArcLab finiscono con spazi: si tolgono alla lettura (le pagine che riconoscevano
+        // il cliente dal testo lo perdevano).
         return (await cn.QueryAsync<VoceAnagrafica>(
-            new CommandDefinition(sql, cancellationToken: ct))).ToList();
+            new CommandDefinition(sql, cancellationToken: ct))).Select(c => c with { Nome = (c.Nome ?? "").Trim() }).ToList();
     }
 
     /// <inheritdoc />
@@ -102,7 +104,8 @@ public class RepositoryAnagrafiche : IRepositoryAnagrafiche
 
         using var cn = await _fabbrica.ApriAsync(ct);
         return (await cn.QueryAsync<ClienteDistinto>(
-            new CommandDefinition(sql, cancellationToken: ct))).ToList();
+            new CommandDefinition(sql, cancellationToken: ct)))
+            .Select(c => c with { Nome = (c.Nome ?? "").Trim(), PartitaIva = c.PartitaIva?.Trim(), Comune = c.Comune?.Trim() }).ToList();   // 18/12/2026
     }
 
     public async Task<IReadOnlyList<VoceInsediamento>> InsediamentiAsync(
@@ -122,7 +125,9 @@ public class RepositoryAnagrafiche : IRepositoryAnagrafiche
             new CommandDefinition(sql, new { IdCliente = idCliente }, cancellationToken: ct));
         return righe.Select(r =>
         {
-            string nome = (string?)r.Nome ?? "";
+            // 18/12/2026: 399 nomi di sede ArcLab finiscono con spazi: senza Trim l'etichetta era «NOME␣␣␣ - CITTÀ», e il testo
+            // finiva così nei rapporti di taratura.
+            string nome = ((string?)r.Nome ?? "").Trim();
             string citta = ((string?)r.Citta ?? "").Trim();
             return new VoceInsediamento((int)r.Id, citta.Length > 0 ? $"{nome} - {citta}" : nome, (int)r.IDCliente);
         }).ToList();

@@ -61,9 +61,10 @@ public class MappaturaController : Controller
         return View();
     }
 
-    [HttpGet("api/mappatura/clienti")]
-    public async Task<IActionResult> Clienti(CancellationToken ct) =>
-        Json((await _anagrafiche.ClientiAsync(ct)).Select(c => new { c.Id, c.Nome }));
+    // 18/12/2026: ricerca dei clienti con il motore di «Codice cliente portale» (sostituisce l'elenco completo nella datalist).
+    [HttpGet("api/mappatura/clienti/cerca")]
+    public async Task<IActionResult> CercaClienti(string? q, [FromServices] LaboratorioAI.Web.Servizi.ServizioClientiTarature clienti,
+        CancellationToken ct) => Json(await clienti.CercaAsync(q, ct));
 
     // 03/11/2026: insediamenti del cliente e strumenti del cliente già tarati (per riproporli)
     [HttpGet("api/mappatura/insediamenti/{idCliente:int}")]

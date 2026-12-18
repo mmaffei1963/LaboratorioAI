@@ -29,7 +29,7 @@ public class RepositoryAccettazione : IRepositoryAccettazione
             new CommandDefinition(sql, new { IdCliente = idCliente }, cancellationToken: ct));
         return righe.Select(r =>
         {
-            string nome = (string?)r.Nome ?? "";
+            string nome = ((string?)r.Nome ?? "").Trim();   // 18/12/2026: nomi di sede ArcLab con spazi in coda
             string citta = ((string?)r.Citta ?? "").Trim();
             return new VoceAnagrafica((int)r.Id, citta.Length > 0 ? $"{nome} - {citta}" : nome);
         }).ToList();

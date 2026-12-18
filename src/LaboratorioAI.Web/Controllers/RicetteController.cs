@@ -158,12 +158,10 @@ public class RicetteController : Controller
     }
 
     // ── Committenti (anagrafica ArcLab, sola lettura) ──────────────
-    [HttpGet("api/ricette/clienti")]
-    public async Task<IActionResult> Clienti(CancellationToken ct)
-    {
-        var clienti = await _anagrafiche.ClientiAsync(ct);
-        return Json(clienti.Select(c => new { c.Id, c.Nome }));
-    }
+    // 18/12/2026: ricerca con il motore di «Codice cliente portale» (come nei moduli di taratura), al posto dell'elenco completo.
+    [HttpGet("api/ricette/clienti/cerca")]
+    public async Task<IActionResult> CercaClienti(string? q, [FromServices] LaboratorioAI.Web.Servizi.ServizioClientiTarature clienti,
+        CancellationToken ct) => Json(await clienti.CercaAsync(q, ct));
 
     // ── Calcolo (anteprima, senza salvare) ─────────────────────────
     [HttpPost("api/ricette/calcola")]

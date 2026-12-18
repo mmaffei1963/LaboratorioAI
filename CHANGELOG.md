@@ -2534,3 +2534,71 @@ Risposta di refertazione: sul portale Palomar la password iniziale è esattament
   Nessuna migrazione.
 - File: Core/ClientiPortale/PartitaIvaSegnaposto.cs ed EmailCodicePortale.cs, Web/Servizi/ServizioCodicePortale.cs,
   wwwroot/js/moduli/codice-portale.js, Views/Guide/_CodicePortale.cshtml, tests/PartitaIvaSegnapostoTest.cs.
+
+## 18/12/2026 – Tarature: ricerca del cliente come in «Codice cliente portale» e collegamento delle tarature vecchie
+Segnalazione dei colleghi: in Taratura termometri non si trovano tutti i clienti. Analisi (sola lettura):
+- l'elenco era una datalist con tutti i clienti ArcLab che hanno almeno una sede (anche i non attivi); il browser cerca solo
+  testo attaccato nella ragione sociale: niente nomi di sede/struttura (175 clienti attivi con una sede «Hotel…» che non è nel
+  nome), niente parole in altro ordine, «srl» ≠ «S.R.L.»;
+- difetto: 2.597 ragioni sociali ArcLab finiscono con spazi; scegliendo uno di questi clienti il programma non lo riconosceva
+  più (confronto del testo): sedi vuote e taratura salvata senza collegamento al cliente (38 tarature su 40 in produzione).
+Cosa cambia (termometri, incubatori, mappatura, bilance; casella comune `committente-taratura.js`):
+- **Casella «Cliente» con il motore di «Codice cliente portale»**: suggerimenti dopo 3 caratteri (massimo 20, prima gli
+  attivi, i non attivi con «(non attivo)»), parole parziali in qualunque ordine su ragione sociale, nomi e indirizzi delle sedi,
+  comune, P.IVA, codice fiscale, codice cliente; senza maiuscole, accenti, punteggiatura e forme societarie. Ci sono anche i
+  clienti senza sedi (insediamento vuoto). Sotto il cliente compaiono le sedi trovate dalla ricerca (es. «pioppa» → «HOTEL LA
+  PIOPPA»): scegliendone una si imposta anche l'insediamento. L'elenco «Insediamento» resta come prima.
+- Il cliente si riconosce dalla scelta (id), non più dal testo; il nome salvato è senza spazi in coda. Un nome scritto a mano
+  resta possibile, con la scritta «non collegato ad ArcLab».
+- Ricerca (anche per «Codice cliente portale» e «Clienti per servizio»): a parità, prima il nome più corto
+  («riccione srl» → «RICCIONE S.R.L.»).
+- **Collegamento una tantum** (autorizzato da Mirko) `CollegamentoClientiTarature`: 60 s dopo il primo avvio collega al cliente
+  ArcLab le tarature attive salvate solo col nome, **solo se il nome senza spazi corrisponde a un solo cliente ArcLab**. Scrive
+  solo `IdClienteArcLab` e, se univoca (una sola sede in uso, o una sola sede in tutto) e non già indicata,
+  `IdInsediamentoArcLab`; risultati, date, firme e nomi stampati nei rapporti non cambiano. Ogni collegamento nell'audit
+  («tarature.collega-cliente», prima/dopo); riepilogo nel log (avviso «Collegamento tarature al cliente ArcLab») e nell'audit
+  («tarature.collega-clienti.riepilogo», che fa da segno «già fatto»). Se ArcLab non risponde riprova all'avvio successivo.
+  Simulazione in sola lettura sui dati di produzione: 38 su 38 collegabili (17 anche con la sede, 21 solo il cliente).
+  Provato su LaboratorioAI_Test: 4 su 4 collegate, audit corretto; al riavvio non si ripete.
+- Codice: `IndiceClientiArcLab` (indice clienti ArcLab condiviso, prima dentro ServizioCodicePortale), `ServizioClientiTarature`,
+  endpoint `api/{taratura|incubatori|mappatura|bilance}/clienti/cerca` (al posto di `.../clienti`).
+- Guide Taratura, Incubatori, Mappatura, Bilance aggiornate. Test: 1046 (nuovi `ClientiTaratureTest`). Nessuna migrazione.
+- File: Core/Tarature/ClientiTarature.cs (nuovo), Core/ClientiPortale/RicercaClientiPortale.cs, Web/Servizi/IndiceClientiArcLab.cs,
+  ServizioClientiTarature.cs, CollegamentoClientiTarature.cs (nuovi), ServizioCodicePortale.cs, Program.cs, controller Taratura,
+  Incubatori, Mappatura, Bilance, viste Index dei quattro moduli, wwwroot/js/moduli/committente-taratura.js, guide.
+
+## 18/12/2026 – Nomi di clienti e sedi ArcLab senza spazi in coda; Ricette con la casella nuova
+Da fare PRIMA della pubblicazione della casella nuova delle tarature (stessa pubblicazione).
+- **Spazi tolti alla lettura da ArcLab** (`RepositoryAnagrafiche`): ragione sociale in `ClientiAsync` e `ClientiDistintiAsync`,
+  nome della sede in `InsediamentiAsync`; e nome della sede in `RepositoryAccettazione.InsediamentiPerClienteAsync`.
+  399 nomi di sede ArcLab finiscono con spazi: l'etichetta era «NOME␣␣␣ - CITTÀ» e così finiva nei rapporti (tarature,
+  accettazione). Vale per tutti i moduli che usano questi elenchi (tarature, ricette, scadenziario, accettazione, ordini di
+  accettazione, preventivi, consulenze…). Le altre letture delle sedi tolgono già gli spazi o non compongono il nome.
+- **Ricette (Nutrizionale)**: committente con la stessa casella dei moduli di taratura (suggerimenti dopo 3 caratteri, motore
+  di «Codice cliente portale»; cliente riconosciuto dalla scelta, «non collegato ad ArcLab» se scritto a mano). Endpoint
+  `api/ricette/clienti/cerca` al posto di `api/ricette/clienti`. `committente-taratura.js` accetta l'id della casella e può
+  non cercare gli strumenti.
+- **Ricette vecchie senza collegamento** (simulazione in sola lettura, 18/12/2026): 8 su 13 con committente; 7 collegabili
+  (un solo cliente ArcLab con quel nome, che in ArcLab finisce con spazi), 1 scritta a mano diversa da ArcLab (da sistemare a
+  mano). Poi Mirko ha deciso: collegarle (voce sotto).
+- Guida Ricette aggiornata. Nessuna migrazione.
+- File: Dati/ArcLab/Repository/RepositoryAnagrafiche.cs e RepositoryAccettazione.cs, Web/Controllers/RicetteController.cs,
+  Views/Ricette/Index.cshtml, wwwroot/js/moduli/ricette.js e committente-taratura.js, Views/Guide/_Ricette.cshtml.
+
+### Punto aperto – Preventivi e Accettazione riconoscono il cliente dal nome
+`preventivi.js` (mappa nome → cliente) e `accettazione.js` (`trovaId`) trovano l'id del cliente ArcLab confrontando il nome
+(già senza spazi, quindi oggi funzionano). Con due clienti con lo stesso nome possono prendere quello sbagliato. Da fare più
+avanti: passare all'id (es. con la stessa casella dei suggerimenti). Deciso da Mirko il 18/12/2026.
+
+## 18/12/2026 – Ricette vecchie: collegamento una tantum al cliente ArcLab
+Autorizzato da Mirko: le 7 ricette collegabili si collegano una sola volta alla pubblicazione, con le stesse regole delle tarature.
+- `CollegamentoClientiTarature` fa anche le Ricette (Nutrizionale), 60 s dopo l'avvio: ricette attive con committente e senza
+  `IdClienteArcLab`; si collega solo se il nome senza spazi corrisponde a UN solo cliente ArcLab. Si scrive solo
+  `IdClienteArcLab` (le ricette non hanno la sede): denominazione, ingredienti, risultati e rapporti non cambiano.
+- Ogni collegamento nell'audit («ricette.collega-cliente», prima/dopo); riepilogo nel log (avviso «Collegamento ricette al
+  cliente ArcLab») e nell'audit («ricette.collega-clienti.riepilogo»), che fa da segno «già fatto», separato da quello delle
+  tarature. Se ArcLab non risponde riprova all'avvio successivo.
+- Atteso in produzione: 7 collegate; «LA COTTA FOOD SRL» (ricetta n. 13) resta nel log come «NON collegata … da sistemare a
+  mano»: la sistema Mirko (in ArcLab il cliente è «LACOTTA FOOD SRLS»).
+- Provato su LaboratorioAI_Test: 6 su 6 collegate, audit corretto, tarature non ripetute.
+- File: Web/Servizi/CollegamentoClientiTarature.cs. Nessuna migrazione.
