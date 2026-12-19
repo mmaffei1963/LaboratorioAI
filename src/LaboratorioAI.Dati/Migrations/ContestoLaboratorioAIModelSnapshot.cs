@@ -6316,6 +6316,11 @@ namespace LaboratorioAI.Dati.Migrations
                     b.Property<DateTime>("Al")
                         .HasColumnType("date");
 
+                    b.Property<bool>("Annullato")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("Copia")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
@@ -6323,7 +6328,13 @@ namespace LaboratorioAI.Dati.Migrations
                     b.Property<DateTime>("Dal")
                         .HasColumnType("date");
 
+                    b.Property<DateTime?>("DataAnnullamento")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime>("DataInvio")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DataRegistrazione")
                         .HasColumnType("datetime2");
 
                     b.Property<string>("Destinatari")
@@ -6344,9 +6355,16 @@ namespace LaboratorioAI.Dati.Migrations
                     b.Property<int?>("IdUtente")
                         .HasColumnType("int");
 
+                    b.Property<int?>("IdUtenteAnnullamento")
+                        .HasColumnType("int");
+
                     b.Property<string>("MessageId")
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("MotivoAnnullamento")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<string>("NomeFile")
                         .IsRequired()
@@ -6362,6 +6380,10 @@ namespace LaboratorioAI.Dati.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("NomeUtenteAnnullamento")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<int>("NumeroCampioni")
                         .HasColumnType("int");
 
@@ -6372,6 +6394,11 @@ namespace LaboratorioAI.Dati.Migrations
                         .IsRequired()
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
+
+                    b.Property<bool>("PerAltraStrada")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.Property<bool>("Riuscito")
                         .HasColumnType("bit");

@@ -5,6 +5,8 @@ namespace LaboratorioAI.Core.ClientiPerServizio;
 /// <summary>
 /// Valori iniziali (16/12/2026, docs/definizioni/definizione-clienti-per-servizio.md §1.1 e §4): si inseriscono solo se le
 /// tabelle sono vuote, poi si modificano dalla pagina.
+/// 19/12/2026: Piscine separata da Legionella (tipo incarico 117, voce MAP, AT/ATR/HAC con «piscin», parola «piscin»);
+/// sul database già avviato lo fa una volta sola <c>AggiornamentoAbbinamentiPiscine</c>.
 /// </summary>
 public static class ValoriInizialiClientiPerServizio
 {
@@ -16,7 +18,8 @@ public static class ValoriInizialiClientiPerServizio
         {
             new(TipiAbbinamento.TipoIncarico, "93-111", Macrocategorie.Sicurezza),
             new(TipiAbbinamento.TipoIncarico, "112-114", Macrocategorie.Haccp),
-            new(TipiAbbinamento.TipoIncarico, "115-117", Macrocategorie.Legionella),
+            new(TipiAbbinamento.TipoIncarico, "115-116", Macrocategorie.Legionella),
+            new(TipiAbbinamento.TipoIncarico, "117", Macrocategorie.Piscine),
             new(TipiAbbinamento.TipoIncarico, "118-119", Macrocategorie.Esclusa),
             new(TipiAbbinamento.TipoIncarico, "120-123", Macrocategorie.Ambiente),
             new(TipiAbbinamento.TipoIncarico, "124-125", Macrocategorie.Privacy),
@@ -32,11 +35,14 @@ public static class ValoriInizialiClientiPerServizio
         {
             new(TipiAbbinamento.VoceAzw, "626", Macrocategorie.Sicurezza),
             new(TipiAbbinamento.VoceAzw, "RSP", Macrocategorie.Sicurezza),
+            new(TipiAbbinamento.VoceAzw, "HAC", Macrocategorie.Piscine, "piscin"),
             new(TipiAbbinamento.VoceAzw, "HAC", Macrocategorie.Haccp),
-            new(TipiAbbinamento.VoceAzw, "MAP", Macrocategorie.Legionella),
-            new(TipiAbbinamento.VoceAzw, "AT", Macrocategorie.Legionella, "legionell;piscin"),
+            new(TipiAbbinamento.VoceAzw, "MAP", Macrocategorie.Piscine),
+            new(TipiAbbinamento.VoceAzw, "AT", Macrocategorie.Legionella, "legionell"),
+            new(TipiAbbinamento.VoceAzw, "AT", Macrocategorie.Piscine, "piscin"),
             new(TipiAbbinamento.VoceAzw, "AT", Macrocategorie.Haccp),
-            new(TipiAbbinamento.VoceAzw, "ATR", Macrocategorie.Legionella, "legionell;piscin"),
+            new(TipiAbbinamento.VoceAzw, "ATR", Macrocategorie.Legionella, "legionell"),
+            new(TipiAbbinamento.VoceAzw, "ATR", Macrocategorie.Piscine, "piscin"),
             new(TipiAbbinamento.VoceAzw, "ATR", Macrocategorie.Haccp),
             new(TipiAbbinamento.VoceAzw, "RIF", Macrocategorie.Ambiente),
             new(TipiAbbinamento.VoceAzw, "PRY", Macrocategorie.Privacy),
@@ -45,7 +51,8 @@ public static class ValoriInizialiClientiPerServizio
         {
             foreach (var p in parole.Split(';')) l.Add(new(TipiAbbinamento.Parola, p, macro));
         }
-        Parole(Macrocategorie.Legionella, "legionell;piscin");
+        Parole(Macrocategorie.Legionella, "legionell");
+        Parole(Macrocategorie.Piscine, "piscin");
         Parole(Macrocategorie.Privacy, "videosorv;telecamer;GPS;privacy;GDPR");
         Parole(Macrocategorie.Ambiente, "rifiut;scarich;MUD");
         Parole(Macrocategorie.Haccp, "HACCP;autocontrol;igien");

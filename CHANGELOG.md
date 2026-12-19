@@ -2614,3 +2614,89 @@ Tarature (termometri, incubatori, mappatura, bilance), Ricette, Codice cliente p
 - Provato con una pagina di prova nel browser (Edge): un «×», nessuna nota mentre si scrive, nota all'uscita, stile corretto.
 - File: wwwroot/css/sito.css, wwwroot/js/moduli/committente-taratura.js, Views/ClientiPerServizio/Index.cshtml.
   Nessuna migrazione.
+
+## 19/12/2026 – Invio campioni ai laboratori esterni: arretrati non ancora inviati
+Segnalazione del laboratorio: i campioni di shelf-life «non compaiono tra quelli da inviare».
+- **Analisi (sola lettura su ArcLab)**: in ArcLab la singola prova non ha una data di analisi prevista (`prove.DataInizioProva`
+  è vuota per tutte le 398 prove esterne in attesa); la data di analisi è del campione = ricezione del lotto + «ritardo
+  analisi» del campione, e lo shelf-life ha un campione per ogni tempo (T30, T60…). La pagina filtrava già così (es. EPTA NORD
+  il 22/12/26 trova i T60 9535/03, 9536/03, 9537/03). Il periodo predefinito però è ieri–oggi: i campioni con data di analisi
+  passata e non ancora spediti non si vedevano (65 in produzione).
+- **Nuovo** (approvato da Mirko): casella «anche gli arretrati non ancora inviati», attiva all'apertura. Con la casella, la
+  ricerca aggiunge i campioni con data di analisi prima del periodo (fino a 90 giorni prima), prove del laboratorio in attesa
+  e nessun invio riuscito registrato qui allo stesso laboratorio; in tabella hanno l'etichetta rossa «arretrato». Excel e invio
+  seguono la stessa scelta.
+- **In cima alla pagina** il numero degli arretrati del laboratorio scelto («Arretrati non ancora inviati: N campioni»),
+  aggiornato cambiando laboratorio o data «dal» e dopo ogni ricerca o invio.
+- La scelta del tipo di data (analisi / ricezione / prelievo) per ora no (deciso da Mirko).
+- Attenzione: il registro degli invii di questa pagina in produzione ha solo 2 invii (Centro Ricerche Marine): i campioni
+  spediti per altra strada e in attesa di risultato contano come arretrati finché non arriva l'esito.
+- Test: `ArretratiInvioTest` (4). Provato in sviluppo: Centro Ricerche Marine 1 arretrato, EPTA NORD 44 (dati di copia locale).
+- File: Core/LaboratoriEsterni/ArretratiInvio.cs (nuovo), Web/Controllers/InviiLaboratoriEsterniController.cs,
+  Views/InviiLaboratoriEsterni/Index.cshtml, wwwroot/js/moduli/invii-lab-esterni.js, Views/Guide/_InviiLaboratoriEsterni.cshtml,
+  tests/LaboratorioAI.Core.Tests/ArretratiInvioTest.cs. Nessuna migrazione.
+
+## 19/12/2026 – Invio campioni ai laboratori esterni: «Segna come già inviato» e annullamento
+Per gli arretrati spediti per altra strada (approvato da Mirko, con l'annullamento).
+- **Segna come già inviato**: pulsante sulle righe «arretrato» e sopra la tabella (righe arretrate spuntate). Chiede la data
+  di invio (non futura, non prima della ricezione); non parte nessuna e-mail. Si registra un invio «per altra strada» con le
+  prove arretrate dei campioni: chi l'ha segnato e quando; i campioni escono dagli arretrati. «Già inviato» mostra la data
+  con «per altra strada».
+- **Annulla segnatura**: nel «Registro degli invii», solo sulle righe «Segnato a mano», con motivo obbligatorio. Non si
+  cancella nulla: la riga resta come «annullata» (chi, quando, motivo) e i campioni tornano tra gli arretrati. Gli invii con
+  e-mail non si annullano.
+- Audit: «labesterni.segna-inviato» e «labesterni.annulla-segnatura» (prima/dopo).
+- **Migrazione `InviiSegnatiAMano`** (20261219162521_InviiSegnatiAMano), tabella `accettazione.InviiLaboratoriEsterni`, solo colonne nuove:
+  `PerAltraStrada` bit (default 0), `DataRegistrazione` datetime2, `Annullato` bit (default 0), `DataAnnullamento` datetime2,
+  `IdUtenteAnnullamento` int, `NomeUtenteAnnullamento` nvarchar(100), `MotivoAnnullamento` nvarchar(500). Gli invii
+  esistenti restano invariati. Applicata su LaboratorioAI_Test; in produzione si applica da sola alla pubblicazione.
+- Test: `ArretratiInvioTest` (+3: data di invio, regole di annullamento, ritorno tra gli arretrati). Provato in sviluppo su
+  EPTA NORD: 44 arretrati → segnato 9537/01 → 43 → annullato → 44; data futura, invio con e-mail e doppio annullamento rifiutati.
+- File: Core/Entita/InviiLaboratoriEsterni.cs, Core/LaboratoriEsterni/ArretratiInvio.cs,
+  Dati/LaboratorioAI/Configurazioni/ConfigurazioniInviiLaboratoriEsterni.cs, Dati/Migrations/20261219162521_InviiSegnatiAMano.cs (+ Designer, snapshot),
+  Web/Controllers/InviiLaboratoriEsterniController.cs, Views/InviiLaboratoriEsterni/Index.cshtml,
+  wwwroot/js/moduli/invii-lab-esterni.js, Views/Guide/_InviiLaboratoriEsterni.cshtml, tests/.../ArretratiInvioTest.cs.
+
+## 19/12/2026 – Clienti per servizio: Piscine, vista per cliente, consulente, servizio mancante
+Richieste di Selene, approvate da Mirko.
+- **Nomi**: «Chi esegue il lavoro» → **«Consulente»** (la commessa AZW delle fatture); «Responsabile» → **«Responsabile del
+  cliente (zona AZW)»**. Filtri, colonne, Excel, guida e definizione.
+- **Vista per cliente** (nuova, accanto all'elenco): una riga per cliente, una colonna per servizio con il consulente e la
+  data più recente tra ultima fattura e ultima attività ArcLab, «—» se il servizio manca. Ordine per ragione sociale o
+  «attività più recente prima». Excel della vista («…_PerCliente.xlsx»).
+- **Servizio mancante** (filtro nuovo): es. servizio Sicurezza spuntato e «Servizio mancante: Privacy».
+- **Filtro Consulente**: ora escono i clienti in cui il consulente segue almeno un servizio, con TUTTI i loro servizi (anche
+  di altri consulenti); i suoi sono evidenziati in giallo. Prima si vedevano solo le righe del consulente.
+- **Macrocategoria «Piscine»**, separata da Legionella: tipo incarico 117, voce MAP, AT/ATR/HAC con «piscin», parola «piscin».
+  Valori iniziali aggiornati. In produzione gli abbinamenti si aggiornano **una sola volta alla pubblicazione**
+  (`AggiornamentoAbbinamentiPiscine`, 60 s dopo l'avvio, approvato da Mirko): 5 righe cambiate (115-117 → 115-116;
+  MAP → Piscine; AT e ATR «legionell;piscin» → «legionell»; parola «piscin» → Piscine) e 4 aggiunte (117, AT «piscin»,
+  ATR «piscin», HAC «piscin» → Piscine). Si cambiano solo le righe ancora come nei valori iniziali; nessuna cancellazione;
+  audit prima/dopo per ogni riga; riepilogo nel log («Abbinamenti «Clienti per servizio» per la macrocategoria Piscine») e
+  nell'audit («clienti.perservizio.abbinamenti.piscine.riepilogo», segno «già fatto»).
+- Provato su LaboratorioAI_Test (abbinamenti come in produzione): 5 cambiate, 4 aggiunte; in 24 mesi Legionella 878 → 870,
+  Piscine 74 (come la stima in sola lettura sulla produzione: 8 passano del tutto, 66 in entrambe).
+- Voci 626/RSP con «piscin» (DVR piscine): **nessuna riga** in 48 mesi, quindi nessuna regola.
+- **Settori**: si aggiungevano già dalla scheda «Macrosettori e settori» (riga «nuovo settore»); «Officine meccaniche» e
+  «Gommisti» vanno aggiunti lì. Attenzione: in produzione nessun cliente ha ancora un macrosettore confermato, quindi il
+  filtro per settore non trova nessuno finché non si classificano i clienti.
+- Corretto anche lo spazio mancante prima di `style` nella casella «Cliente» (ritocco del 18/12).
+- Test: `ClientiPerServizioTest` aggiornato (117, MAP, AT/ATR/HAC «piscin» → Piscine), nuovi `AggiornamentoPiscineTest` (5) e
+  `VistaPerClienteTest` (6). Nessuna migrazione (la macrocategoria è un testo).
+- File: Core/Entita/ClientiPerServizio.cs, Core/ClientiPerServizio/RegoleMacrocategoria.cs, ValoriInizialiClientiPerServizio.cs,
+  AggiornamentoPiscine.cs (nuovo), VistaPerCliente.cs (nuovo), Web/Servizi/ServizioClientiPerServizio.cs,
+  AggiornamentoAbbinamentiPiscine.cs (nuovo), Web/Program.cs, Web/Controllers/ClientiPerServizioController.cs,
+  Documenti/EsportatoreClientiPerServizio.cs, Views/ClientiPerServizio/Index.cshtml, wwwroot/js/moduli/clienti-per-servizio.js,
+  Views/Guide/_ClientiPerServizio.cshtml, docs/definizioni/definizione-clienti-per-servizio.md, tests.
+
+## 19/12/2026 – Clienti per servizio: date future delle commesse ArcLab
+Richiesta di Mirko: alcune commesse ArcLab hanno la data nel futuro (es. marzo 2027) e finivano in cima all'ordine
+«attività più recente prima».
+- Nell'ordine «attività più recente prima» (vista per cliente) una data futura **conta come oggi**: i clienti con attività
+  di oggi o con data futura stanno insieme in cima, poi per ragione sociale.
+- La data si mostra lo stesso, con il segno **«⏳ data futura»** nella colonna «Ultima attività ArcLab» dell'elenco e nelle
+  celle della vista per cliente; in Excel come testo «gg/mm/aaaa (data futura)».
+- Test: `DateFutureClientiPerServizioTest` (2). Provato in sviluppo. Nessuna migrazione.
+- File: Core/ClientiPerServizio/VistaPerCliente.cs, Web/Servizi/ServizioClientiPerServizio.cs,
+  Web/Controllers/ClientiPerServizioController.cs, Documenti/EsportatoreClientiPerServizio.cs,
+  wwwroot/js/moduli/clienti-per-servizio.js, tests/LaboratorioAI.Core.Tests/ClientiPerServizioPiscineTest.cs.

@@ -4,10 +4,12 @@ namespace LaboratorioAI.Core.Entita;
 // Le copie di ArcLab (contatti, commesse di servizio) si riscrivono a ogni import notturno; le altre tabelle si
 // modificano dalla pagina, senza cancellazioni (si disattiva).
 
-/// <summary>Le sei macrocategorie di servizio (fisse) e «Esclusa» (laboratorio).</summary>
+/// <summary>Le sette macrocategorie di servizio (fisse) e «Esclusa» (laboratorio).
+/// 19/12/2026: «Piscine» (gestione piscine, Decreto Piscine), separata da Legionella.</summary>
 public static class Macrocategorie
 {
     public const string Legionella = "Legionella";
+    public const string Piscine = "Piscine";
     public const string Formazione = "Formazione";
     public const string Sicurezza = "Sicurezza";
     public const string Haccp = "HACCP";
@@ -16,8 +18,8 @@ public static class Macrocategorie
     /// <summary>Riga di laboratorio: non è un servizio della pagina.</summary>
     public const string Esclusa = "Esclusa";
 
-    public static readonly IReadOnlyList<string> Tutte = new[] { Legionella, Formazione, Sicurezza, Haccp, Privacy, Ambiente };
-    public static readonly IReadOnlyList<string> Scelte = new[] { Legionella, Formazione, Sicurezza, Haccp, Privacy, Ambiente, Esclusa };
+    public static readonly IReadOnlyList<string> Tutte = new[] { Legionella, Piscine, Formazione, Sicurezza, Haccp, Privacy, Ambiente };
+    public static readonly IReadOnlyList<string> Scelte = new[] { Legionella, Piscine, Formazione, Sicurezza, Haccp, Privacy, Ambiente, Esclusa };
 }
 
 /// <summary>Tipi di riga dell'abbinamento alla macrocategoria.</summary>

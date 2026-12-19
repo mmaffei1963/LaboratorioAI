@@ -48,6 +48,20 @@ public class InvioLaboratorioEsterno
     public DateTime DataInvio { get; set; }
     public int? IdUtente { get; set; }
     public string? NomeUtente { get; set; }
+
+    // 19/12/2026 (migrazione InviiSegnatiAMano): campioni spediti per altra strada, «segnati come già inviati» dalla
+    // pagina. Nessuna e-mail, nessun Excel; DataInvio = data indicata dal collega, IdUtente/NomeUtente = chi ha segnato.
+    /// <summary>Segnato a mano: spedito per altra strada (nessuna e-mail).</summary>
+    public bool PerAltraStrada { get; set; }
+    /// <summary>Quando è stato segnato a mano (UTC). Vuoto per gli invii con e-mail.</summary>
+    public DateTime? DataRegistrazione { get; set; }
+    /// <summary>Segnatura a mano annullata: le sue prove tornano tra gli arretrati. Gli invii con e-mail non si annullano.</summary>
+    public bool Annullato { get; set; }
+    public DateTime? DataAnnullamento { get; set; }
+    public int? IdUtenteAnnullamento { get; set; }
+    public string? NomeUtenteAnnullamento { get; set; }
+    public string? MotivoAnnullamento { get; set; }
+
     public List<RigaInvioLaboratorioEsterno> Righe { get; set; } = new();
 }
 

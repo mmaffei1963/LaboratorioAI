@@ -348,6 +348,7 @@ builder.Services.AddScoped<LaboratorioAI.Web.Servizi.IndiceClientiArcLab>();    
 builder.Services.AddScoped<LaboratorioAI.Web.Servizi.ServizioCodicePortale>();
 builder.Services.AddScoped<LaboratorioAI.Web.Servizi.ServizioClientiTarature>();      // 18/12/2026: casella «Cliente» delle tarature
 builder.Services.AddHostedService<LaboratorioAI.Web.Servizi.CollegamentoClientiTarature>();   // 18/12/2026: una sola volta
+builder.Services.AddHostedService<LaboratorioAI.Web.Servizi.AggiornamentoAbbinamentiPiscine>();   // 19/12/2026: una sola volta (Piscine)
 
 builder.Services.AddScoped<IServizioAnalisi, ServizioAnalisi>();
 builder.Services.AddScoped<IEstrattoreSchedaNutrizionale, EstrattoreSchedaNutrizionale>();

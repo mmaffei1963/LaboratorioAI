@@ -4,7 +4,8 @@
 const $ = id => document.getElementById(id);
 const esc = s => (s ?? '').toString().replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const PAGINA = 200;
-const MACRO = ['Legionella', 'Formazione', 'Sicurezza', 'HACCP', 'Privacy', 'Ambiente'];
+// 19/12/2026: Piscine (separata da Legionella); vista per cliente, servizio mancante, filtro consulente (richieste di Selene).
+const MACRO = ['Legionella', 'Piscine', 'Formazione', 'Sicurezza', 'HACCP', 'Privacy', 'Ambiente'];
 const SCELTE = [...MACRO, 'Esclusa'];
 const TIPI = { TipoIncarico: 'Tipo incarico ArcLab', VoceAzw: 'Voce AZW', CentroAzw: 'Centro di costo AZW', Parola: 'Parola nella descrizione' };
 
@@ -51,7 +52,14 @@ $('f-macrosettore').addEventListener('change', aggiornaSettori);
 
 // ── Elenco ──
 $('f-macro').innerHTML = MACRO.map(m => `<label style="margin-right:.6rem"><input type="checkbox" class="f-macro" value="${m}" /> ${m}</label>`).join('');
-let righe = [], mostrati = PAGINA, opzioniCaricate = false;
+$('f-manca').innerHTML = '<option value="">—</option>' + MACRO.map(m => `<option>${m}</option>`).join('');
+let righe = [], perCliente = [], mostrati = PAGINA, opzioniCaricate = false;
+const vista = () => document.querySelector('input[name="f-vista"]:checked').value;
+document.querySelectorAll('input[name="f-vista"]').forEach(r => r.addEventListener('change', () => {
+    $('l-ordine').style.display = vista() === 'cliente' ? '' : 'none';
+    caricaElenco().catch(e => msg($('riepilogo'), e.message, true));
+}));
+$('f-ordine').addEventListener('change', () => caricaElenco().catch(e => msg($('riepilogo'), e.message, true)));
 let clienteScelto = null;   // 16/12/2026: cliente scelto dai suggerimenti del filtro «Cliente»
 
 function parametri() {
@@ -60,7 +68,8 @@ function parametri() {
     const v = (k, el) => { if ($(el).value.trim()) p.set(k, $(el).value.trim()); };
     if (clienteScelto) p.set('idCliente', clienteScelto); else v('testo', 'f-testo');
     v('esecutore', 'f-esecutore'); v('responsabile', 'f-responsabile'); v('idMacrosettore', 'f-macrosettore');
-    v('idSettore', 'f-settore'); v('provincia', 'f-provincia'); v('comune', 'f-comune');
+    v('idSettore', 'f-settore'); v('provincia', 'f-provincia'); v('comune', 'f-comune'); v('manca', 'f-manca');
+    if (vista() === 'cliente') { p.set('vista', 'cliente'); p.set('ordine', $('f-ordine').value); }
     const macro = [...document.querySelectorAll('.f-macro:checked')].map(x => x.value);
     if (macro.length) p.set('macro', macro.join(','));
     if ($('f-aggiuntivi').checked) p.set('aggiuntivi', 'true');
@@ -72,7 +81,7 @@ async function caricaElenco() {
     if (macrosettori.length === 0) await leggiMacrosettori();
     msg($('riepilogo'), 'Caricamento…');
     const j = await api('/api/clienti-servizio/elenco?' + parametri());
-    righe = j.righe; mostrati = PAGINA;
+    righe = j.righe; perCliente = j.perCliente; mostrati = PAGINA;
     if (!opzioniCaricate) {
         $('f-esecutore').innerHTML = '<option value="">tutti</option>' + j.opzioni.esecutori.map(e => `<option value="${esc(e.codice || e.nome)}">${esc(e.nome)}${e.codice ? ' (' + esc(e.codice) + ')' : ''}</option>`).join('');
         $('f-responsabile').innerHTML = '<option value="">tutti</option>' + j.opzioni.responsabili.map(r => `<option value="${esc(r.sigla)}">${esc(r.nome)}</option>`).join('');
@@ -81,7 +90,9 @@ async function caricaElenco() {
     }
     info(j);
     const perMacro = MACRO.map(m => `${m} ${j.perMacro[m] ?? 0}`).join(' · ');
-    msg($('riepilogo'), `${j.clienti} clienti, ${righe.length} righe (cliente × servizio), periodo dal ${data(j.dal)}. Per servizio: ${perMacro}.`);
+    msg($('riepilogo'), vista() === 'cliente'
+        ? `${j.clienti} clienti, periodo dal ${data(j.dal)}. Per servizio: ${perMacro}. In ogni servizio: consulente e data dell'ultima fattura o attività; «—» = servizio assente.`
+        : `${j.clienti} clienti, ${righe.length} righe (cliente × servizio), periodo dal ${data(j.dal)}. Per servizio: ${perMacro}.`);
     $('btn-excel').href = '/ClientiPerServizio/Excel?' + parametri();
     disegnaElenco();
     $('n-abbinare').textContent = `(${j.daAbbinare.length})`;
@@ -102,7 +113,21 @@ function info(j) {
     $('avviso-import').textContent = i.avvisoImport || '';
 }
 
+// 19/12/2026: con il filtro «Consulente» si evidenziano i servizi che segue lui (gli altri sono di altri consulenti).
+const conConsulente = () => !!$('f-esecutore').value;
+// 19/12/2026: commesse ArcLab con la data nel futuro: si mostra la data con il segno «data futura» (nell'ordine conta come oggi).
+function dataSegno(d) {
+    if (!d) return '';
+    const oggi = new Date(); oggi.setHours(23, 59, 59, 999);
+    return data(d) + (new Date(d) > oggi ? ' <span style="color:#9a6700" title="Data nel futuro in ArcLab: nell'ordine «attività più recente prima» conta come oggi">⏳ data futura</span>' : '');
+}
+const evidenza = 'background:#FFF7D6;font-weight:600';
+
 function disegnaElenco() {
+    const cliente = vista() === 'cliente';
+    $('tab-percliente').style.display = cliente ? '' : 'none';
+    $('tab-perservizio').style.display = cliente ? 'none' : '';
+    if (cliente) { disegnaPerCliente(); return; }
     const corpo = $('corpo-elenco');
     corpo.innerHTML = righe.slice(0, mostrati).map(r => {
         const sedi = r.sedi.map(s => `<li>${esc([s.nome, s.indirizzo, [s.cap, s.citta, s.provincia ? '(' + s.provincia + ')' : ''].filter(Boolean).join(' ')].filter(Boolean).join(', '))}${s.email ? ' · ' + esc(s.email) : ''}</li>`).join('');
@@ -114,13 +139,32 @@ function disegnaElenco() {
                 <details><summary class="sottotesto">${r.sedi.length} sedi, ${r.contatti.length} contatti</summary>
                 <ul style="margin:.2rem 0 0 1rem;padding:0">${sedi}</ul>${contatti ? `<div class="sottotesto">Contatti</div><ul style="margin:.2rem 0 0 1rem;padding:0">${contatti}</ul>` : ''}</details></td>
             <td>${esc(r.macrocategoria)}</td>
-            <td>${esc(r.esecutori) || '<span class="sottotesto">non trovato</span>'}${r.incongruenza ? `<div style="color:#9a6700">⚠ ${esc(r.incongruenza)}</div>` : ''}</td>
+            <td${conConsulente() && r.delConsulente ? ` style="${evidenza}"` : ''}>${esc(r.esecutori) || '<span class="sottotesto">non trovato</span>'}${r.incongruenza ? `<div style="color:#9a6700">⚠ ${esc(r.incongruenza)}</div>` : ''}</td>
             <td>${esc(r.responsabile || '')}</td>
-            <td>${data(r.ultimaFattura)}</td><td>${data(r.ultimaAttivitaArcLab)}</td>
+            <td>${data(r.ultimaFattura)}</td><td>${dataSegno(r.ultimaAttivitaArcLab)}</td>
             <td>${macro}${r.altriMacrosettori ? `<div class="sottotesto">+ ${esc(r.altriMacrosettori)}</div>` : ''}</td>
             <td style="word-break:break-all">${esc(r.email) || '<span style="color:#b00">nessuna</span>'}</td></tr>`;
     }).join('') || '<tr><td colspan="8" class="sottotesto">Nessun cliente con questi filtri.</td></tr>';
     $('btn-altri').style.display = righe.length > mostrati ? '' : 'none';
+}
+
+// 19/12/2026: vista per cliente: una colonna per servizio con consulente e data, «—» se manca.
+function disegnaPerCliente() {
+    $('testa-percliente').innerHTML = '<th>Cliente</th><th>Responsabile del cliente (zona AZW)</th><th>Macrosettore</th>'
+        + MACRO.map(m => `<th style="min-width:8rem">${m}</th>`).join('') + '<th>Email da usare</th>';
+    $('corpo-percliente').innerHTML = perCliente.slice(0, mostrati).map(r => `<tr>
+        <td><strong>${esc(r.ragioneSociale)}</strong> <span class="sottotesto">${esc(r.codiceCliente || '')}${r.comuni ? ' · ' + esc(r.comuni) : ''}</span></td>
+        <td>${esc(r.responsabile || '')}</td>
+        <td>${esc(r.macrosettore || '')}${r.settore ? `<div class="sottotesto">${esc(r.settore)}</div>` : ''}</td>
+        ${MACRO.map(m => {
+            const c = r.servizi[m];
+            if (!c) return '<td class="sottotesto" style="text-align:center">—</td>';
+            return `<td${conConsulente() && c.delConsulente ? ` style="${evidenza}"` : ''}>${esc(c.consulenti) || '<span class="sottotesto">non trovato</span>'}
+                <div class="sottotesto">${dataSegno(c.ultima)}</div>${c.incongruenza ? `<div style="color:#9a6700" title="${esc(c.incongruenza)}">⚠</div>` : ''}</td>`;
+        }).join('')}
+        <td style="word-break:break-all">${esc(r.email) || '<span style="color:#b00">nessuna</span>'}</td></tr>`).join('')
+        || `<tr><td colspan="${MACRO.length + 4}" class="sottotesto">Nessun cliente con questi filtri.</td></tr>`;
+    $('btn-altri').style.display = perCliente.length > mostrati ? '' : 'none';
 }
 $('btn-altri').addEventListener('click', () => { mostrati += PAGINA; disegnaElenco(); });
 $('btn-cerca').addEventListener('click', () => caricaElenco().catch(e => msg($('riepilogo'), e.message, true)));

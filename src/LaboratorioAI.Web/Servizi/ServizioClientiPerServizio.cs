@@ -199,7 +199,10 @@ public sealed class ServizioClientiPerServizio
     // ── Elenco filtrato ──
     public sealed record Filtri(int Mesi = MotoreClientiPerServizio.PeriodoPredefinito, string? Testo = null, List<string>? Macro = null,
         string? Esecutore = null, string? Responsabile = null, int? IdMacrosettore = null, int? IdSettore = null, bool AncheAggiuntivi = false,
-        string? Provincia = null, string? Comune = null, bool SoloConEmail = false, int? IdCliente = null);
+        string? Provincia = null, string? Comune = null, bool SoloConEmail = false, int? IdCliente = null,
+        string? Manca = null, bool PiuRecenti = false);
+    // 19/12/2026: Manca = «servizio mancante» (il cliente non ha quel servizio); PiuRecenti = vista per cliente ordinata per
+    // attività più recente. «Esecutore» ora è il Consulente e filtra il cliente (con tutti i suoi servizi).
 
     public sealed record SedeRiga(string? Nome, string? Indirizzo, string? Cap, string? Citta, string? Provincia, string? Email);
     public sealed record ContattoRiga(string Nome, string? Mansione, string? Telefono, string? Cellulare, string? Email);
@@ -207,12 +210,20 @@ public sealed class ServizioClientiPerServizio
     public sealed record RigaElenco(int IdCliente, string? CodiceCliente, string RagioneSociale, string? PartitaIva, string? CodiceFiscale, string Macrocategoria,
         string Esecutori, string? Zona, string? Responsabile, DateTime? UltimaFattura, DateTime? UltimaAttivitaArcLab, string? Incongruenza,
         string? Macrosettore, string? Settore, string? AltriMacrosettori, string? MacrosettoreProposto, string Email,
-        IReadOnlyList<SedeRiga> Sedi, IReadOnlyList<ContattoRiga> Contatti);
+        IReadOnlyList<SedeRiga> Sedi, IReadOnlyList<ContattoRiga> Contatti, bool DelConsulente = true);
+
+    /// <summary>19/12/2026: cella della vista per cliente (consulente e data dell'ultima fattura o attività).</summary>
+    public sealed record CellaServizio(string Consulenti, DateTime? Ultima, string? Incongruenza, bool DelConsulente);
+
+    /// <summary>19/12/2026: una riga per cliente, una cella per servizio (manca la chiave = servizio assente).</summary>
+    public sealed record RigaCliente(int IdCliente, string? CodiceCliente, string RagioneSociale, string? PartitaIva, string? CodiceFiscale,
+        string? Responsabile, string? Macrosettore, string? Settore, string Email, string Comuni, DateTime? UltimaAttivita,
+        IReadOnlyDictionary<string, CellaServizio> Servizi);
 
     public sealed record OpzioniFiltri(IReadOnlyList<(string Codice, string Nome)> Esecutori, IReadOnlyList<(string Sigla, string Nome)> Responsabili,
         IReadOnlyList<string> Province);
 
-    public sealed record ElencoClienti(IReadOnlyList<RigaElenco> Righe, int Clienti, IReadOnlyDictionary<string, int> PerMacro,
+    public sealed record ElencoClienti(IReadOnlyList<RigaElenco> Righe, IReadOnlyList<RigaCliente> PerCliente, int Clienti, IReadOnlyDictionary<string, int> PerMacro,
         IReadOnlyDictionary<string, int> Contatori, IReadOnlyList<DaAbbinare> DaAbbinare, InfoDati Info, DateTime Dal, OpzioniFiltri Opzioni);
 
     private sealed record MacroCliente(int IdMacrosettore, int? IdSettore, bool Principale, bool Confermato);
@@ -229,6 +240,7 @@ public sealed class ServizioClientiPerServizio
         // 16/12/2026: filtro «Cliente» con il motore di «Codice cliente portale»: un cliente scelto dai suggerimenti, oppure il testo.
         var filtroTesto = f.IdCliente is null ? RicercaClientiServizio.Filtro(f.Testo) : null;
         var macroScelte = (f.Macro ?? new()).Where(m => Macrocategorie.Tutte.Contains(m)).ToHashSet();
+        var manca = f.Manca is { } mm && Macrocategorie.Tutte.Contains(mm) ? mm : null;
         var righe = new List<(ClienteConServizi C, ServizioCliente S)>();
         foreach (var c in esito.Clienti)
         {
@@ -244,18 +256,10 @@ public sealed class ServizioClientiPerServizio
                 if (f.IdMacrosettore is int idm && !conf.Any(m => m.IdMacrosettore == idm)) continue;
                 if (f.IdSettore is int ids && !conf.Any(m => m.IdSettore == ids)) continue;
             }
-            foreach (var s in c.Servizi)
-            {
-                if (macroScelte.Count > 0 && !macroScelte.Contains(s.Macrocategoria)) continue;
-                if (!string.IsNullOrEmpty(f.Esecutore))
-                {
-                    var ok = f.Esecutore == MotoreClientiPerServizio.UfficioFormazione
-                        ? s.Macrocategoria == Macrocategorie.Formazione
-                        : s.Esecutori.Any(e => string.Equals(e.Codice, f.Esecutore, StringComparison.OrdinalIgnoreCase));
-                    if (!ok) continue;
-                }
-                righe.Add((c, s));
-            }
+            // 19/12/2026: consulente e servizio mancante a livello di cliente (VistaPerCliente.Servizi).
+            var servizi = VistaPerCliente.Servizi(c, macroScelte, f.Esecutore, manca);
+            if (servizi is null) continue;
+            foreach (var s in servizi) righe.Add((c, s));
         }
 
         var idSedi = righe.SelectMany(r => r.C.Cliente.Sedi.Select(s => s.IdInsediamento)).Distinct().ToList();
@@ -280,8 +284,24 @@ public sealed class ServizioClientiPerServizio
                 Nome(principale?.IdMacrosettore, nomiMacro), Nome(principale?.IdSettore, nomiSett), altri.Length > 0 ? altri : null,
                 proposto is null ? null : Nome(proposto.IdMacrosettore, nomiMacro),
                 string.Join("; ", r.C.Email),
-                r.C.Cliente.Sedi.Select(s => new SedeRiga(s.Nome, s.Indirizzo, s.Cap, s.Citta, s.Provincia, s.Email)).ToList(), cont);
+                r.C.Cliente.Sedi.Select(s => new SedeRiga(s.Nome, s.Indirizzo, s.Cap, s.Citta, s.Provincia, s.Email)).ToList(), cont,
+                string.IsNullOrEmpty(f.Esecutore) || VistaPerCliente.SegueServizio(r.S, f.Esecutore));
         }).ToList();
+
+        // 19/12/2026: vista per cliente, dalle stesse righe filtrate.
+        var perCliente = righe.GroupBy(r => r.C.Cliente.IdClienteArcLab).Select(g =>
+        {
+            var c = g.First().C;
+            var riga = elenco.First(e => e.IdCliente == g.Key);
+            var celle = g.ToDictionary(x => x.S.Macrocategoria, x => new CellaServizio(VistaPerCliente.Consulenti(x.S), VistaPerCliente.UltimaData(x.S),
+                x.S.Incongruenza, string.IsNullOrEmpty(f.Esecutore) || VistaPerCliente.SegueServizio(x.S, f.Esecutore)));
+            var comuni = string.Join(", ", c.Cliente.Sedi.Select(s => s.Citta?.Trim()).Where(x => !string.IsNullOrEmpty(x)).Distinct(StringComparer.OrdinalIgnoreCase));
+            return new RigaCliente(g.Key, c.Cliente.CodiceCliente, c.Cliente.RagioneSociale, c.Cliente.PartitaIva, c.Cliente.CodiceFiscale,
+                riga.Responsabile, riga.Macrosettore, riga.Settore, riga.Email, comuni, celle.Values.Max(x => x.Ultima), celle);
+        });
+        var perClienteOrdinati = (f.PiuRecenti
+            ? perCliente.OrderByDescending(x => VistaPerCliente.DataPerOrdine(x.UltimaAttivita, DateTime.Today) ?? DateTime.MinValue)   // date future = oggi.ThenBy(x => x.RagioneSociale, StringComparer.CurrentCultureIgnoreCase)
+            : perCliente.OrderBy(x => x.RagioneSociale, StringComparer.CurrentCultureIgnoreCase)).ToList();
 
         var perMacro = Macrocategorie.Tutte.ToDictionary(m => m, m => elenco.Where(r => r.Macrocategoria == m).Select(r => r.IdCliente).Distinct().Count());
         var tutti = esito.Clienti;
@@ -292,7 +312,7 @@ public sealed class ServizioClientiPerServizio
             tutti.Where(c => c.Zona is not null).GroupBy(c => c.Zona!).Select(g => (g.Key, g.First().Responsabile ?? g.Key)).OrderBy(x => x.Item2).ToList(),
             tutti.SelectMany(c => c.Cliente.Sedi).Select(s => s.Provincia?.Trim().ToUpperInvariant()).Where(p => !string.IsNullOrEmpty(p))
                 .Distinct().OrderBy(p => p).ToList()!);
-        return new ElencoClienti(elenco, elenco.Select(r => r.IdCliente).Distinct().Count(), perMacro, esito.Contatori, esito.DaAbbinare, info, dal, opzioni);
+        return new ElencoClienti(elenco, perClienteOrdinati, elenco.Select(r => r.IdCliente).Distinct().Count(), perMacro, esito.Contatori, esito.DaAbbinare, info, dal, opzioni);
     }
 
     // ── Abbinamenti ──

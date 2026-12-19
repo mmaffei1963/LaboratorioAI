@@ -10,11 +10,16 @@
     </div>
 </div>
 
+@* 19/12/2026: arretrati non ancora inviati, ben visibili in cima *@
+<p id="avviso-arretrati" class="nascosto" style="margin:0 0 .8rem;padding:.6rem .9rem;border-left:4px solid #DC2626;background:#FEF2F2;font-size:1rem"></p>
+
 <section class="riquadro">
     <div class="griglia-filtri">
         <label style="grid-column:span 2">Laboratorio esterno<select id="f-lab"></select></label>
         <label>Data analisi dal<input type="date" id="f-dal" /></label>
         <label>al<input type="date" id="f-al" /></label>
+        <label style="text-transform:none;font-weight:400;flex-direction:row;align-items:flex-end;gap:.4rem;font-size:.85rem">
+            <input type="checkbox" id="f-arretrati" checked /> anche gli arretrati non ancora inviati</label>
         <div style="display:flex;align-items:flex-end;gap:0.4rem">
             <button type="button" class="pulsante" id="btn-cerca">Cerca campioni</button>
         </div>
@@ -29,6 +34,7 @@
             <button type="button" class="pulsante pulsante-tenue" id="btn-tutti">Seleziona tutti</button>
             <button type="button" class="pulsante pulsante-tenue" id="btn-nessuno">Nessuno</button>
             <button type="button" class="pulsante pulsante-tenue" id="btn-excel">Scarica Excel</button>
+            <button type="button" class="pulsante pulsante-tenue" id="btn-segna" title="Per gli arretrati spediti per altra strada">Segna come già inviato</button>
         </div>
     </div>
     <div class="tabella-scorrevole" style="max-height:30rem">
@@ -73,6 +79,28 @@
         </div>
     </details>
 </section>
+
+@* 19/12/2026: «Segna come già inviato» (arretrati spediti per altra strada) e annullamento di una segnatura a mano *@
+<dialog id="dlg-segna" style="max-width:32rem;width:90%;border:1px solid #ccc;border-radius:0.4rem;padding:1rem">
+    <h3 style="margin-top:0">Segna come già inviato</h3>
+    <p id="segna-campioni"></p>
+    <div class="griglia-filtri"><label>Data di invio<input type="date" id="segna-data" /></label></div>
+    <p class="sottotesto">Nessuna e-mail parte: si registra solo che i campioni sono già stati spediti, chi l'ha segnato e quando.
+        I campioni escono dagli arretrati.</p>
+    <div class="azioni-filtri"><div style="flex:1"></div>
+        <button type="button" class="pulsante pulsante-tenue" id="segna-no">Annulla</button>
+        <button type="button" class="pulsante" id="segna-si">Segna come già inviato</button></div>
+</dialog>
+
+<dialog id="dlg-annulla" style="max-width:32rem;width:90%;border:1px solid #ccc;border-radius:0.4rem;padding:1rem">
+    <h3 style="margin-top:0">Annulla segnatura</h3>
+    <p id="annulla-testo"></p>
+    <div class="griglia-filtri"><label style="grid-column:1 / -1">Motivo (obbligatorio)<textarea id="annulla-motivo" rows="2" maxlength="500"></textarea></label></div>
+    <p class="sottotesto">Non si cancella nulla: la segnatura resta nel registro come annullata e i campioni tornano tra gli arretrati.</p>
+    <div class="azioni-filtri"><div style="flex:1"></div>
+        <button type="button" class="pulsante pulsante-tenue" id="annulla-no">Chiudi</button>
+        <button type="button" class="pulsante" id="annulla-si">Annulla segnatura</button></div>
+</dialog>
 
 @section Script {
     <script type="module" src="~/js/moduli/invii-lab-esterni.js" asp-append-version="true"></script>

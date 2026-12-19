@@ -2,6 +2,7 @@ using System.Net;
 using LaboratorioAI.Core.Costanti;
 using LaboratorioAI.Core.Entita;
 using LaboratorioAI.Core.Enumerazioni;
+using LaboratorioAI.Core.LaboratoriEsterni;
 using LaboratorioAI.Core.Repository;
 using LaboratorioAI.Core.Servizi;
 using LaboratorioAI.Dati.LaboratorioAI;
@@ -96,56 +97,168 @@ public class InviiLaboratoriEsterniController : Controller
     // ── Anteprima ──
 
     [HttpGet("api/invii-lab-esterni/anteprima")]
-    public async Task<IActionResult> Anteprima([FromQuery] int idLab, [FromQuery] DateTime dal, [FromQuery] DateTime al, CancellationToken ct)
+    public async Task<IActionResult> Anteprima([FromQuery] int idLab, [FromQuery] DateTime dal, [FromQuery] DateTime al,
+        [FromQuery] bool arretrati, CancellationToken ct)
     {
         if (al < dal) return BadRequest(new { messaggio = "La data «al» è precedente alla data «dal»." });
-        var prove = await _repo.ProveDaInviareAsync(idLab, dal, al, ct);
+        var prove = await ProveAsync(idLab, dal, al, arretrati, ct);
         var ids = prove.Select(p => p.IdProva).Distinct().ToList();
         var gia = await GiaInviateAsync(idLab, ids, ct);
 
         var campioni = prove.GroupBy(p => p.IdCampione).Select(g =>
         {
             var f = g.First();
-            var inviate = g.Where(p => gia.ContainsKey(p.IdProva)).Select(p => gia[p.IdProva]).ToList();
+            var inviate = g.Where(p => gia.ContainsKey(p.IdProva)).Select(p => gia[p.IdProva]).OrderBy(x => x.Data).ToList();
             return new
             {
                 idCampione = g.Key, f.NumeroCampione, f.ClienteInsediamento, f.DenominazioneCampione, f.DataAnalisi,
-                f.TemperaturaPrelievo, f.DataRicezione,
+                f.TemperaturaPrelievo, f.DataRicezione, arretrato = ArretratiInvio.EArretrata(f, dal),
                 prove = EsportatoreInvioLaboratorioEsterno.Righe(g).Select(p => new { p.Prova, p.RifBiblio, p.RifMetodo }),
                 idProve = g.Select(p => p.IdProva).ToList(),
-                giaInviato = inviate.Count == 0 ? null : inviate.Max()!.ToString("yyyy-MM-ddTHH:mm:ssZ"),
+                giaInviato = inviate.Count == 0 ? null : inviate[^1].Data.ToString("yyyy-MM-ddTHH:mm:ssZ"),
+                perAltraStrada = inviate.Count > 0 && inviate[^1].AltraStrada,
                 tutteInviate = inviate.Count == g.Count()
             };
         }).OrderBy(c => c.DataAnalisi).ThenBy(c => c.NumeroCampione).ToList();
         return Ok(campioni);
     }
 
-    /// <summary>Data dell'ultimo invio riuscito per prova, allo stesso laboratorio.</summary>
-    private async Task<Dictionary<int, DateTime>> GiaInviateAsync(int idLab, List<int> idProve, CancellationToken ct)
+    /// <summary>
+    /// 19/12/2026: numero dei campioni arretrati (data di analisi prima di «dal», prove in attesa, nessun invio registrato),
+    /// per l'avviso in cima alla pagina.
+    /// </summary>
+    [HttpGet("api/invii-lab-esterni/arretrati")]
+    public async Task<IActionResult> Arretrati([FromQuery] int idLab, [FromQuery] DateTime dal, CancellationToken ct)
+    {
+        var prove = await ProveAsync(idLab, dal, dal.Date.AddDays(-1), true, ct);
+        return Ok(new { campioni = ArretratiInvio.CampioniArretrati(prove, dal), giorniIndietro = ArretratiInvio.GiorniIndietro });
+    }
+
+    /// <summary>
+    /// Prove da inviare nel periodo; con <paramref name="arretrati"/> anche quelle con data di analisi fino a 90 giorni
+    /// prima di «dal» ancora mai inviate a questo laboratorio (19/12/2026).
+    /// </summary>
+    private async Task<List<Core.Modelli.ProvaDaInviare>> ProveAsync(int idLab, DateTime dal, DateTime al, bool arretrati, CancellationToken ct)
+    {
+        var prove = (await _repo.ProveDaInviareAsync(idLab, ArretratiInvio.InizioRicerca(dal, arretrati), al, ct)).ToList();
+        if (!arretrati) return prove;
+        var vecchie = prove.Where(p => ArretratiInvio.EArretrata(p, dal)).Select(p => p.IdProva).Distinct().ToList();
+        var gia = await GiaInviateAsync(idLab, vecchie, ct);
+        return ArretratiInvio.Filtra(prove, dal, gia.Keys.ToHashSet());
+    }
+
+    /// <summary>
+    /// Ultimo invio riuscito per prova, allo stesso laboratorio: data e se è una segnatura a mano.
+    /// 19/12/2026: contano anche i «segnati come già inviati», non quelli annullati.
+    /// </summary>
+    private async Task<Dictionary<int, (DateTime Data, bool AltraStrada)>> GiaInviateAsync(int idLab, List<int> idProve, CancellationToken ct)
     {
         if (idProve.Count == 0) return new();
         var righe = await _ctx.RigheInvioLaboratorioEsterno.AsNoTracking()
-            .Where(r => idProve.Contains(r.IdProvaArcLab) && r.Invio!.IdLabEsternoArcLab == idLab && r.Invio.Riuscito)
-            .Select(r => new { r.IdProvaArcLab, r.Invio!.DataInvio })
+            .Where(r => idProve.Contains(r.IdProvaArcLab) && r.Invio!.IdLabEsternoArcLab == idLab && r.Invio.Riuscito && !r.Invio.Annullato)
+            .Select(r => new { r.IdProvaArcLab, r.Invio!.DataInvio, r.Invio.PerAltraStrada })
             .ToListAsync(ct);
-        return righe.GroupBy(r => r.IdProvaArcLab).ToDictionary(g => g.Key, g => DateTime.SpecifyKind(g.Max(x => x.DataInvio), DateTimeKind.Utc));
+        return righe.GroupBy(r => r.IdProvaArcLab).ToDictionary(g => g.Key, g =>
+        {
+            var u = g.OrderBy(x => x.DataInvio).Last();
+            return (DateTime.SpecifyKind(u.DataInvio, DateTimeKind.Utc), u.PerAltraStrada);
+        });
+    }
+
+    // ── Segnati a mano (19/12/2026): campioni arretrati spediti per altra strada ──
+
+    public record RichiestaSegnaInviato(int IdLab, DateTime Dal, List<int>? Campioni, DateTime? DataInvio);
+
+    /// <summary>
+    /// «Segna come già inviato» sui campioni arretrati: registra un invio senza e-mail (PerAltraStrada) con le loro prove
+    /// in attesa, così escono dagli arretrati. Chi e quando nel registro e nell'audit.
+    /// </summary>
+    [HttpPost("api/invii-lab-esterni/segna-inviato")]
+    public async Task<IActionResult> SegnaInviato([FromBody] RichiestaSegnaInviato req, CancellationToken ct)
+    {
+        if (req.Campioni is null || req.Campioni.Count == 0)
+            return BadRequest(new { messaggio = "Nessun campione arretrato selezionato." });
+        var scelti = req.Campioni.ToHashSet();
+        var prove = (await ProveAsync(req.IdLab, req.Dal, req.Dal.Date.AddDays(-1), true, ct))
+            .Where(p => scelti.Contains(p.IdCampione) && ArretratiInvio.EArretrata(p, req.Dal)).ToList();
+        if (prove.Count == 0)
+            return BadRequest(new { messaggio = "Nessuna prova arretrata da segnare per i campioni scelti (forse già inviati, esitati o certificati)." });
+        var primaRicezione = prove.Where(p => p.DataRicezione.HasValue).Select(p => p.DataRicezione!.Value).DefaultIfEmpty().Max();
+        if (ArretratiInvio.ErroreDataInvio(req.DataInvio, DateTime.Today, primaRicezione == default ? null : primaRicezione) is string errore)
+            return BadRequest(new { messaggio = errore });
+
+        var nome = prove[0].LabEsterno?.Trim() is { Length: > 0 } n ? n : $"Laboratorio {req.IdLab}";
+        var analisi = prove.Where(p => p.DataAnalisi.HasValue).Select(p => p.DataAnalisi!.Value.Date).ToList();
+        // La data indicata è un giorno: si salva a mezzogiorno ora italiana, così in UTC resta lo stesso giorno.
+        var dataInvio = DateTime.SpecifyKind(req.DataInvio!.Value.Date.AddHours(12), DateTimeKind.Local).ToUniversalTime();
+        var nCampioni = prove.Select(p => p.IdCampione).Distinct().Count();
+        var invio = new InvioLaboratorioEsterno
+        {
+            IdLabEsternoArcLab = req.IdLab, NomeLaboratorio = Tronca(nome, 300)!,
+            Dal = analisi.Count > 0 ? analisi.Min() : req.Dal.Date, Al = analisi.Count > 0 ? analisi.Max() : req.Dal.Date,
+            Destinatari = ArretratiInvio.DestinatariAltraStrada, Oggetto = ArretratiInvio.OggettoAltraStrada, NomeFile = "",
+            NumeroCampioni = nCampioni, NumeroProve = prove.Count, Riuscito = true,
+            PerAltraStrada = true, DataInvio = dataInvio, DataRegistrazione = DateTime.UtcNow,
+            IdUtente = _utente.IdUtente, NomeUtente = Tronca(_utente.NomeCompleto ?? _utente.Email, 100),
+            Righe = prove.Select(p => new RigaInvioLaboratorioEsterno
+            {
+                IdCampioneArcLab = p.IdCampione, IdProvaArcLab = p.IdProva, NumeroCampione = Tronca(p.NumeroCampione, 50)!
+            }).ToList()
+        };
+        _ctx.InviiLaboratoriEsterni.Add(invio);
+        await _ctx.SaveChangesAsync(ct);
+        await _audit.RegistraAsync(AreaFunzionale.LaboratoriEsterni, "labesterni.segna-inviato", EsitoOperazione.Successo,
+            tipoEntita: nameof(InvioLaboratorioEsterno), idEntita: invio.IdInvioLaboratorioEsterno.ToString(),
+            dettaglio: new
+            {
+                nome, DataInvio = req.DataInvio!.Value.ToString("dd/MM/yyyy"), invio.NumeroCampioni, invio.NumeroProve,
+                Campioni = prove.Select(p => p.NumeroCampione).Distinct().ToList()
+            }, ct: ct);
+        return Ok(new { invio.IdInvioLaboratorioEsterno, invio.NumeroCampioni, invio.NumeroProve });
+    }
+
+    public record RichiestaAnnulla(string? Motivo);
+
+    /// <summary>Annulla una segnatura a mano (motivo obbligatorio): non si cancella nulla, le prove tornano tra gli arretrati.</summary>
+    [HttpPost("api/invii-lab-esterni/registro/{id:int}/annulla")]
+    public async Task<IActionResult> AnnullaSegnatura(int id, [FromBody] RichiestaAnnulla req, CancellationToken ct)
+    {
+        var i = await _ctx.InviiLaboratoriEsterni.FirstOrDefaultAsync(x => x.IdInvioLaboratorioEsterno == id, ct);
+        if (i is null) return NotFound(new { messaggio = "Invio non trovato." });
+        if (ArretratiInvio.ErroreAnnullamento(i.PerAltraStrada, i.Annullato, req.Motivo) is string errore)
+            return BadRequest(new { messaggio = errore });
+
+        i.Annullato = true;
+        i.DataAnnullamento = DateTime.UtcNow;
+        i.IdUtenteAnnullamento = _utente.IdUtente;
+        i.NomeUtenteAnnullamento = Tronca(_utente.NomeCompleto ?? _utente.Email, 100);
+        i.MotivoAnnullamento = Tronca(req.Motivo!.Trim(), ArretratiInvio.MotivoMassimo);
+        await _ctx.SaveChangesAsync(ct);
+        await _audit.RegistraAsync(AreaFunzionale.LaboratoriEsterni, "labesterni.annulla-segnatura", EsitoOperazione.Successo,
+            tipoEntita: nameof(InvioLaboratorioEsterno), idEntita: id.ToString(),
+            dettaglio: new
+            {
+                i.NomeLaboratorio, i.NumeroCampioni, i.NumeroProve, Motivo = i.MotivoAnnullamento,
+                Prima = new { Annullato = false }, Dopo = new { Annullato = true }
+            }, ct: ct);
+        return Ok(new { i.IdInvioLaboratorioEsterno });
     }
 
     /// <summary>Scarica l'Excel senza inviarlo (per controllo).</summary>
     [HttpGet("api/invii-lab-esterni/excel")]
     public async Task<IActionResult> Excel([FromQuery] int idLab, [FromQuery] DateTime dal, [FromQuery] DateTime al,
-        [FromQuery] string? campioni, CancellationToken ct)
+        [FromQuery] string? campioni, [FromQuery] bool arretrati, CancellationToken ct)
     {
-        var (prove, nome) = await SelezioneAsync(idLab, dal, al, campioni, ct);
+        var (prove, nome) = await SelezioneAsync(idLab, dal, al, arretrati, campioni, ct);
         var file = EsportatoreInvioLaboratorioEsterno.Genera(prove, nome, dal, al);
         return File(file, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             EsportatoreInvioLaboratorioEsterno.NomeFile(nome, DateTime.Now));
     }
 
     private async Task<(List<Core.Modelli.ProvaDaInviare> Prove, string NomeLab)> SelezioneAsync(
-        int idLab, DateTime dal, DateTime al, string? campioni, CancellationToken ct)
+        int idLab, DateTime dal, DateTime al, bool arretrati, string? campioni, CancellationToken ct)
     {
-        var prove = (await _repo.ProveDaInviareAsync(idLab, dal, al, ct)).ToList();
+        var prove = await ProveAsync(idLab, dal, al, arretrati, ct);
         if (!string.IsNullOrWhiteSpace(campioni))
         {
             var scelti = campioni.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
@@ -160,7 +273,7 @@ public class InviiLaboratoriEsterniController : Controller
 
     // ── Invio ──
 
-    public record RichiestaInvio(int IdLab, DateTime Dal, DateTime Al, List<int>? Campioni, string? Oggetto, string? Testo);
+    public record RichiestaInvio(int IdLab, DateTime Dal, DateTime Al, List<int>? Campioni, string? Oggetto, string? Testo, bool Arretrati = false);
 
     [HttpPost("api/invii-lab-esterni/invia")]
     public async Task<IActionResult> Invia([FromBody] RichiestaInvio req, [FromServices] IFonteLaboratoriPerCliente fonteLab, CancellationToken ct)
@@ -176,7 +289,7 @@ public class InviiLaboratoriEsterniController : Controller
             return BadRequest(new { messaggio = "Per questo laboratorio non ci sono indirizzi e-mail: inseriscili in «Indirizzi dei laboratori»." });
         var copia = Indirizzi(contatto?.EmailCopia).Append(IndirizzoRefertazione).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
-        var (prove, nome) = await SelezioneAsync(req.IdLab, req.Dal, req.Al, string.Join(",", req.Campioni), ct);
+        var (prove, nome) = await SelezioneAsync(req.IdLab, req.Dal, req.Al, req.Arretrati, string.Join(",", req.Campioni), ct);
         if (prove.Count == 0) return BadRequest(new { messaggio = "Nessuna prova da inviare per i campioni scelti (forse già esitate o certificate)." });
 
         var ora = DateTime.UtcNow;
@@ -236,12 +349,16 @@ public class InviiLaboratoriEsterniController : Controller
     {
         var righe = await _ctx.InviiLaboratoriEsterni.AsNoTracking().OrderByDescending(i => i.DataInvio).Take(200)
             .Select(i => new { i.IdInvioLaboratorioEsterno, i.NomeLaboratorio, i.DataInvio, i.Dal, i.Al, i.NumeroCampioni, i.NumeroProve,
-                               i.Destinatari, i.Copia, i.NomeUtente, i.Riuscito, i.Errore })
+                               i.Destinatari, i.Copia, i.NomeUtente, i.Riuscito, i.Errore,
+                               i.PerAltraStrada, i.DataRegistrazione, i.Annullato, i.DataAnnullamento, i.NomeUtenteAnnullamento, i.MotivoAnnullamento })
             .ToListAsync(ct);
         return Ok(righe.Select(i => new
         {
             i.IdInvioLaboratorioEsterno, i.NomeLaboratorio, DataInvio = DateTime.SpecifyKind(i.DataInvio, DateTimeKind.Utc),
-            i.Dal, i.Al, i.NumeroCampioni, i.NumeroProve, i.Destinatari, i.Copia, i.NomeUtente, i.Riuscito, i.Errore
+            i.Dal, i.Al, i.NumeroCampioni, i.NumeroProve, i.Destinatari, i.Copia, i.NomeUtente, i.Riuscito, i.Errore,
+            i.PerAltraStrada, i.Annullato, i.NomeUtenteAnnullamento, i.MotivoAnnullamento,
+            DataRegistrazione = i.DataRegistrazione is DateTime r ? DateTime.SpecifyKind(r, DateTimeKind.Utc) : (DateTime?)null,
+            DataAnnullamento = i.DataAnnullamento is DateTime a ? DateTime.SpecifyKind(a, DateTimeKind.Utc) : (DateTime?)null
         }));
     }
 

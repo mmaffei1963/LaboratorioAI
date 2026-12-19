@@ -38,6 +38,11 @@ public class ConfigurazioneInvioLaboratorioEsterno : IEntityTypeConfiguration<In
         e.Property(x => x.MessageId).HasMaxLength(300);
         e.Property(x => x.Errore).HasMaxLength(2000);
         e.Property(x => x.NomeUtente).HasMaxLength(100);
+        // 19/12/2026: segnati a mano e loro annullamento
+        e.Property(x => x.PerAltraStrada).HasDefaultValue(false);
+        e.Property(x => x.Annullato).HasDefaultValue(false);
+        e.Property(x => x.NomeUtenteAnnullamento).HasMaxLength(100);
+        e.Property(x => x.MotivoAnnullamento).HasMaxLength(500);
         e.HasMany(x => x.Righe).WithOne(r => r.Invio!)
             .HasForeignKey(r => r.IdInvioLaboratorioEsterno).OnDelete(DeleteBehavior.Restrict);
     }

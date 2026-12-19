@@ -16,7 +16,9 @@ public class RegoleMacrocategoriaTest
     [InlineData(5, 111, null, "Sicurezza")]
     [InlineData(5, 113, null, "HACCP")]
     [InlineData(5, 115, null, "Legionella")]
-    [InlineData(5, 117, null, "Legionella")]        // manuale piscine: Legionella (decisione di Mirko)
+    [InlineData(5, 116, null, "Legionella")]
+    [InlineData(5, 117, null, "Piscine")]           // manuale piscine: Piscine dal 19/12/2026 (prima Legionella)
+    [InlineData(5, null, "Manuale piscina", "Piscine")]
     [InlineData(5, 119, null, "Esclusa")]           // analisi di laboratorio
     [InlineData(5, 121, null, "Ambiente")]
     [InlineData(5, 124, null, "Privacy")]
@@ -37,13 +39,16 @@ public class RegoleMacrocategoriaTest
     [InlineData("05", "626", "", "Sicurezza")]
     [InlineData("PRY", "HAC", "", "HACCP")]
     [InlineData("04", "AT", "Aggiornamento documento valutazione rischio Legionella", "Legionella")]
-    [InlineData("04", "AT", "Manuale autocontrollo PISCINA", "Legionella")]
+    [InlineData("04", "AT", "Manuale autocontrollo PISCINA", "Piscine")]
+    [InlineData("04", "ATR", "Regolamento piscina", "Piscine")]
+    [InlineData("PRY", "HAC", "Manuale Piscina Hotel Venus - Gabicce", "Piscine")]   // 19/12/2026
     [InlineData("05", "AT", "Consulenza igienico sanitaria Reg. 852/04", "HACCP")]
-    [InlineData("05", "MAP", "", "Legionella")]
+    [InlineData("05", "MAP", "", "Piscine")]
     [InlineData("05", "RIF", "", "Ambiente")]
     [InlineData("05", "PRY", "", "Privacy")]
     [InlineData("05", "", "Corso antincendio", "Formazione")]     // senza voce: parole
     [InlineData("05", "", "Sopralluogo legionella", "Legionella")]
+    [InlineData("05", "", "Registro piscina", "Piscine")]
     [InlineData("05", "XYZ", "", null)]                             // voce sconosciuta: da abbinare
     public void DaRigaFattura(string centro, string voce, string descrizione, string? attesa) =>
         Assert.Equal(attesa, Regole().DaRigaFattura(centro, voce, descrizione));

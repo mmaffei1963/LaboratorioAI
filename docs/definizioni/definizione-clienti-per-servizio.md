@@ -11,11 +11,20 @@ email inviata dalla funzione. Prove solo su `LaboratorioAI_Test`.
 
 ## 1. Macrocategorie di servizio
 
-Sei, fisse nel codice: **Legionella, Formazione, Sicurezza, HACCP, Privacy, Ambiente**.
+Sette, fisse nel codice: **Legionella, Piscine, Formazione, Sicurezza, HACCP, Privacy, Ambiente**
+(Piscine aggiunta il 19/12/2026, richiesta di Selene approvata da Mirko).
 
 - **Laboratorio escluso sempre**: commesse ArcLab con `IdTipoCommessa = 3` e righe di fattura AZW con voci di
   laboratorio. Nessuna macrocategoria «Analisi». **Legionella = solo consulenza** (non i campioni).
-- **Manuale piscine** (Tipi_Incarico 117, voce AZW MAP, voce AT con «piscina» nella descrizione) va in **Legionella**.
+- ~~**Manuale piscine** … va in **Legionella**~~ (fino al 18/12/2026).
+- **Piscine** (gestione piscine, Decreto Piscine; dal 19/12/2026): Tipi_Incarico **117** «Manuale autocontrollo Piscine»,
+  voce AZW **MAP**, voci **AT**, **ATR** e **HAC** con «piscin» nella descrizione, parola **«piscin»** (commesse senza tipo e
+  righe senza voce). Legionella resta: tipi 115-116, AT/ATR con «legionell», parola «legionell».
+  Al 19/12/2026, in 24 mesi: 74 clienti in Piscine, di cui 8 non più in Legionella e 66 in tutte e due.
+  Nessuna riga con voce 626/RSP contiene «piscin» (verificato su 48 mesi): nessuna regola per i DVR piscine.
+- Sul database già in uso, gli abbinamenti si aggiornano **una sola volta alla pubblicazione**
+  (`AggiornamentoAbbinamentiPiscine`): solo le righe ancora come nei valori iniziali, nessuna cancellazione, audit
+  prima/dopo, riepilogo nel log.
 
 ### 1.1 Abbinamento alla macrocategoria (tabella modificabile dalla pagina)
 
@@ -72,12 +81,15 @@ Ordine di applicazione:
   collegamento ArcLab ↔ AZW: `Clienti.CODContabilita` = codice cliente AZW.
 - La pagina segnala le incongruenze: commessa attiva ma nessuna fattura nel periodo; fatture senza commessa attiva.
 
-## 3. Chi esegue il lavoro e responsabile del cliente
+## 3. Consulente e responsabile del cliente (zona AZW)
 
-- **Chi esegue** = COMMESSA AZW delle righe di fattura del periodo per quella macrocategoria (nome da COMMESSE AZW); se
+Nomi nella pagina dal 19/12/2026: «Chi esegue il lavoro» → **«Consulente»**; «Responsabile» → **«Responsabile del cliente
+(zona AZW)»** (filtri, colonne, Excel, guida).
+
+- **Consulente** (prima «chi esegue») = COMMESSA AZW delle righe di fattura del periodo per quella macrocategoria (nome da COMMESSE AZW); se
   la riga non ce l'ha, quella della contabilità analitica dello stesso documento (stesso centro se unica, se no del
   documento se unica), come nella Ricerca documenti AZW. Più commesse: tutte, prima quella con più righe.
-- **Formazione**: «chi esegue» è sempre **«Ufficio formazione»**.
+- **Formazione**: il consulente è sempre **«Ufficio formazione»**.
 - **Responsabile del cliente** = ZONA AZW attuale del cliente, con il nome da Amministrazione → Responsabili clienti.
   Mostrato per tutte le macrocategorie.
 
@@ -120,9 +132,15 @@ proposta, conferma, modifica e disattivazione. Solo i confermati valgono nei fil
 
 ## 5. La pagina «Clienti per servizio»
 
-- **Filtri:** ragione sociale o P.IVA; macrocategoria (una o più); chi esegue il lavoro; responsabile del cliente;
+- **Filtri:** ragione sociale o P.IVA; macrocategoria (una o più); **servizio mancante** (il cliente non ha quel servizio,
+  es. Sicurezza sì e Privacy no; dal 19/12/2026); **consulente** (dal 19/12/2026: escono i clienti in cui segue almeno un
+  servizio, con TUTTI i loro servizi, anche di altri consulenti; i suoi sono evidenziati); responsabile del cliente (zona AZW);
   macrosettore/settore (principale o anche aggiuntivi); provincia e comune della sede; periodo 12/24/36/48 mesi
   (predefinito 24); solo clienti con email utilizzabile.
+- **Vista per cliente** (dal 19/12/2026, accanto all'elenco): una riga per cliente, una colonna per servizio (Legionella,
+  Piscine, Formazione, Sicurezza, HACCP, Privacy, Ambiente); in ogni cella il consulente e la data più recente tra ultima
+  fattura e ultima attività ArcLab, «—» se il servizio manca. Ordine per ragione sociale o **attività più recente prima**
+  (con il filtro Settore: il cliente simile elaborato più di recente). Anche in Excel.
 - **Elenco:** una riga per cliente e macrocategoria: ragione sociale, P.IVA, sedi attive (indirizzo), contatti, chi esegue,
   responsabile del cliente, data dell'ultima fattura o prestazione, incongruenze, macrosettore principale (e aggiuntivi),
   email da usare.

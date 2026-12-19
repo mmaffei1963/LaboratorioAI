@@ -7,7 +7,7 @@
 <div class="barra-strumenti">
     <div>
         <h1>Clienti per servizio</h1>
-        <p class="sottotitolo">Clienti attivi con almeno un servizio nel periodo: <strong>Legionella</strong> (solo consulenza), <strong>Formazione</strong>, <strong>Sicurezza</strong>, <strong>HACCP</strong>, <strong>Privacy</strong>, <strong>Ambiente</strong>. Il laboratorio non conta. Per ogni servizio: chi esegue il lavoro (dalle fatture AZW del periodo) e il responsabile del cliente (zona AZW).</p>
+        <p class="sottotitolo">Clienti attivi con almeno un servizio nel periodo: <strong>Legionella</strong> (solo consulenza), <strong>Piscine</strong> (gestione piscine), <strong>Formazione</strong>, <strong>Sicurezza</strong>, <strong>HACCP</strong>, <strong>Privacy</strong>, <strong>Ambiente</strong>. Il laboratorio non conta. Per ogni servizio: il consulente (dalla commessa AZW delle fatture del periodo) e il responsabile del cliente (zona AZW).</p>
         <p class="sottotitolo" id="info-dati"></p>
     </div>
 </div>
@@ -37,14 +37,16 @@
             </select>
         </label>
         <label style="position:relative">Cliente <input type="search" id="f-testo" autocomplete="off" placeholder="nome, sede, indirizzo, comune, P.IVA, C.F., codice" style="width:18rem" />
-            <div id="f-suggerimenti" class="riquadro suggerimenti-cliente"style="display:none;position:absolute;z-index:20;left:0;top:100%;width:28rem;max-height:22rem;overflow:auto;padding:.2rem;margin:0"></div>
+            <div id="f-suggerimenti" class="riquadro suggerimenti-cliente" style="display:none;position:absolute;z-index:20;left:0;top:100%;width:28rem;max-height:22rem;overflow:auto;padding:.2rem;margin:0"></div>
         </label>
         <fieldset style="border:none;padding:0;margin:0">
             <legend class="sottotesto">Servizi (nessuno = tutti)</legend>
             <span id="f-macro"></span>
         </fieldset>
-        <label>Chi esegue <select id="f-esecutore"><option value="">tutti</option></select></label>
-        <label>Responsabile <select id="f-responsabile"><option value="">tutti</option></select></label>
+        @* 19/12/2026: «Servizio mancante», «Consulente» (era «Chi esegue») e «Responsabile del cliente (zona AZW)» *@
+        <label>Servizio mancante <select id="f-manca"><option value="">—</option></select></label>
+        <label>Consulente <select id="f-esecutore"><option value="">tutti</option></select></label>
+        <label>Responsabile del cliente (zona AZW) <select id="f-responsabile"><option value="">tutti</option></select></label>
         <label>Macrosettore <select id="f-macrosettore"><option value="">tutti</option></select></label>
         <label>Settore <select id="f-settore"><option value="">tutti</option></select></label>
         <label><input type="checkbox" id="f-aggiuntivi" /> anche aggiuntivi</label>
@@ -54,11 +56,24 @@
         <button type="button" class="pulsante" id="btn-cerca">Cerca</button>
         <a class="pulsante pulsante-tenue" id="btn-excel" href="#">Scarica Excel</a>
     </div>
+    @* 19/12/2026: vista per servizio (com'era) o per cliente (una colonna per servizio) *@
+    <div style="display:flex;gap:1rem;align-items:center;margin-bottom:.4rem">
+        <span>Vista:</span>
+        <label><input type="radio" name="f-vista" value="servizio" checked /> una riga per cliente e servizio</label>
+        <label><input type="radio" name="f-vista" value="cliente" /> una riga per cliente</label>
+        <label id="l-ordine" style="display:none">Ordine <select id="f-ordine"><option value="nome">ragione sociale</option><option value="recenti">attività più recente prima</option></select></label>
+    </div>
     <p class="sottotesto" id="riepilogo"></p>
-    <div class="tabella-scorrevole">
+    <div class="tabella-scorrevole" id="tab-percliente" style="display:none">
+        <table class="tabella">
+            <thead><tr id="testa-percliente"></tr></thead>
+            <tbody id="corpo-percliente"></tbody>
+        </table>
+    </div>
+    <div class="tabella-scorrevole" id="tab-perservizio">
         <table class="tabella">
             <thead><tr>
-                <th>Cliente</th><th style="width:7rem">Servizio</th><th>Chi esegue il lavoro</th><th>Responsabile</th>
+                <th>Cliente</th><th style="width:7rem">Servizio</th><th>Consulente</th><th>Responsabile del cliente (zona AZW)</th>
                 <th style="width:7rem">Ultima fattura</th><th style="width:7rem">Ultima attività ArcLab</th><th>Macrosettore</th><th>Email da usare</th>
             </tr></thead>
             <tbody id="corpo-elenco"></tbody>

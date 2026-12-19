@@ -1,11 +1,12 @@
 @model LaboratorioAI.Web.Navigazione.Guida
-@* Guida «Clienti per servizio» (16/12/2026, docs/definizioni/definizione-clienti-per-servizio.md). *@
+@* Guida «Clienti per servizio» (16/12/2026, docs/definizioni/definizione-clienti-per-servizio.md).
+   19/12/2026: Piscine, Consulente, Responsabile del cliente (zona AZW), vista per cliente, servizio mancante. *@
 
 <div class="guida-intro">
     <p><strong>A cosa serve.</strong> Trovare i clienti per servizio acquistato: <strong>Legionella</strong> (solo consulenza),
-        <strong>Formazione</strong>, <strong>Sicurezza</strong>, <strong>HACCP</strong>, <strong>Privacy</strong>, <strong>Ambiente</strong>.
-        Per ogni servizio si vede <strong>chi esegue il lavoro</strong> (la commessa AZW delle fatture del periodo; per la formazione
-        «Ufficio formazione») e il <strong>responsabile del cliente</strong> (la zona AZW). Il laboratorio non conta.
+        <strong>Piscine</strong> (gestione piscine: manuale, registro, regolamento), <strong>Formazione</strong>, <strong>Sicurezza</strong>, <strong>HACCP</strong>, <strong>Privacy</strong>, <strong>Ambiente</strong>.
+        Per ogni servizio si vede il <strong>consulente</strong> (la commessa AZW delle fatture del periodo; per la formazione
+        «Ufficio formazione») e il <strong>responsabile del cliente (zona AZW)</strong>. Il laboratorio non conta.
         L'elenco si scarica in Excel, con le email da usare per le circolari.</p>
     <p>I dati arrivano ogni notte da ArcLab e da AZW, che restano <strong>in sola lettura</strong>. In alto la pagina dice quando
         sono stati aggiornati. Se una notte ArcLab non risponde, restano i dati della notte prima e compare un avviso.</p>
@@ -17,7 +18,7 @@
     <summary>Trovare i clienti di un servizio e scaricare l'Excel</summary>
     <ol class="passi">
         <li>Scegli il <strong>periodo</strong> (12, 24, 36 o 48 mesi; di solito 24, perché la valutazione del rischio Legionella si rinnova ogni due anni).</li>
-        <li>Spunta uno o più <strong>servizi</strong> (nessuno = tutti) e, se serve, chi esegue, responsabile, macrosettore, provincia o comune.
+        <li>Spunta uno o più <strong>servizi</strong> (nessuno = tutti) e, se serve, consulente, responsabile del cliente, macrosettore, provincia o comune.
             «solo con email» lascia solo i clienti a cui si può scrivere.</li>
         <li>Per un cliente preciso scrivi nel campo <strong>Cliente</strong> (nome, sede, indirizzo, comune, P.IVA, codice fiscale o codice; parole anche
             a metà e in qualunque ordine) e scegli tra i suggerimenti. Se invece premi <span class="tasto">Cerca</span> senza sceglierne
@@ -28,6 +29,35 @@
     </ol>
     <p class="dopo"><strong>Attenzione:</strong> questa pagina non manda email. Le circolari e il controllo del consenso privacy si
         decideranno più avanti.</p>
+</details>
+
+<details class="situazione">
+    <summary>Vedere tutti i servizi di ogni cliente in una riga (vista per cliente)</summary>
+    <ol class="passi">
+        <li>Sopra l'elenco scegli <strong>Vista: una riga per cliente</strong>. Ogni servizio ha la sua colonna (Legionella, Piscine, Formazione,
+            Sicurezza, HACCP, Privacy, Ambiente) con il <strong>consulente</strong> e la <strong>data</strong> dell'ultima fattura o attività;
+            «—» vuol dire che il cliente non ha quel servizio.</li>
+        <li>Con <strong>Ordine: attività più recente prima</strong> in cima ci sono i clienti seguiti di recente. Insieme al filtro
+            <strong>Settore</strong> serve per trovare il cliente simile elaborato più di recente.</li>
+        <li><span class="tasto">Scarica Excel</span> scarica la vista che hai davanti.</li>
+    </ol>
+</details>
+
+<details class="situazione">
+    <summary>Trovare i clienti che hanno un servizio ma non un altro (es. Sicurezza ma non Privacy)</summary>
+    <ol class="passi">
+        <li>Spunta il servizio che il cliente <strong>ha</strong> (es. Sicurezza).</li>
+        <li>In <strong>Servizio mancante</strong> scegli quello che <strong>non ha</strong> (es. Privacy) e premi <span class="tasto">Cerca</span>.</li>
+    </ol>
+</details>
+
+<details class="situazione">
+    <summary>Vedere i clienti di un consulente</summary>
+    <ol class="passi">
+        <li>Scegli il <strong>Consulente</strong> e premi <span class="tasto">Cerca</span>: escono i clienti in cui segue almeno un servizio,
+            con <strong>tutti</strong> i loro servizi, anche quelli seguiti da altri consulenti.</li>
+        <li>I servizi seguiti da lui sono evidenziati in giallo.</li>
+    </ol>
 </details>
 
 <details class="situazione">
@@ -60,7 +90,7 @@
         <li>In fondo all'elenco, «Righe e commesse senza servizio riconosciuto», si vedono quelle che non contano in nessun servizio.</li>
         <li>Apri <em>Abbinamenti ai servizi</em> e aggiungi una regola: per esempio la voce AZW, il tipo incarico ArcLab (es. 93-111)
             o una parola della descrizione, con il servizio giusto. «Esclusa» vuol dire laboratorio: non conta.</li>
-        <li>Per la voce AZW puoi chiedere una parola nella descrizione: per esempio AT con «legionell;piscin» va in Legionella, AT senza parole in HACCP.</li>
+        <li>Per la voce AZW puoi chiedere una parola nella descrizione: per esempio AT con «legionell» va in Legionella, AT con «piscin» in Piscine, AT senza parole in HACCP.</li>
     </ol>
     <p class="dopo">Le regole non si cancellano: si disattivano. Ogni modifica resta nel registro delle operazioni.</p>
 </details>
@@ -69,6 +99,9 @@
     <summary>Cambiare l'elenco dei macrosettori e dei settori</summary>
     <p>Nella scheda <em>Macrosettori e settori</em> puoi cambiare nomi, parole (separate da «;») e ordine, collegare un settore a un
         pacchetto di consulenza, aggiungere o disattivare macrosettori e settori. Un pacchetto nuovo non abbinato a un settore resta senza settore.</p>
+    <p>Per aggiungere un settore (es. «Officine meccaniche» o «Gommisti» sotto «Artigiani») scrivi il nome nella riga «nuovo settore» del
+        macrosettore e salva. Poi i clienti vanno classificati (scheda <em>Macrosettori dei clienti</em>): il filtro per settore conta
+        solo i macrosettori confermati.</p>
 </details>
 
 <details class="situazione">

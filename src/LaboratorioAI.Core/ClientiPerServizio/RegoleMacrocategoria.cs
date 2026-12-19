@@ -15,9 +15,10 @@ namespace LaboratorioAI.Core.ClientiPerServizio;
 /// </summary>
 public sealed class RegoleMacrocategoria
 {
-    /// <summary>Ordine delle parole: a parità, vince la macrocategoria che viene prima (Legionella prima di HACCP…).</summary>
+    /// <summary>Ordine delle parole: a parità, vince la macrocategoria che viene prima (Legionella prima di HACCP…).
+    /// 19/12/2026: Piscine subito dopo Legionella.</summary>
     private static readonly string[] OrdineParole =
-        { Macrocategorie.Legionella, Macrocategorie.Privacy, Macrocategorie.Ambiente, Macrocategorie.Haccp, Macrocategorie.Sicurezza, Macrocategorie.Formazione, Macrocategorie.Esclusa };
+        { Macrocategorie.Legionella, Macrocategorie.Piscine, Macrocategorie.Privacy, Macrocategorie.Ambiente, Macrocategorie.Haccp, Macrocategorie.Sicurezza, Macrocategorie.Formazione, Macrocategorie.Esclusa };
 
     private readonly List<(int Da, int A, string Macro)> _tipiIncarico = new();
     private readonly Dictionary<string, string> _centri = new(StringComparer.OrdinalIgnoreCase);
