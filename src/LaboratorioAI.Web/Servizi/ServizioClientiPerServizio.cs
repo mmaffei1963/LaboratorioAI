@@ -82,6 +82,7 @@ public sealed class ServizioClientiPerServizio
         IReadOnlyDictionary<string, string> NomiCommesseAzw,
         IReadOnlyDictionary<string, (string? Zona, string? Email)> Azw,
         IReadOnlyDictionary<string, string> Responsabili,
+        IReadOnlySet<string> NonConsulenti,
         InfoDati Info);
 
     /// <summary>Da quando ci sono i dati e quando sono stati aggiornati (mostrato nella pagina).</summary>
@@ -131,15 +132,18 @@ public sealed class ServizioClientiPerServizio
             l.Add((r.Centro, r.Commessa!.Trim()));
         }
 
-        var nomiCommesse = (await _ctx.CommesseAzw.AsNoTracking().Select(c => new { c.Codice, c.Descrizione }).ToListAsync(ct))
-            .GroupBy(c => c.Codice.Trim().ToUpperInvariant()).ToDictionary(g => g.Key, g => g.First().Descrizione ?? g.Key);
+        // 19/12/2026: nomi da mostrare dei consulenti (clienti.NomiConsulenti) al posto dei nomi AZW, dove compilati.
+        var tabellaNomi = await _ctx.NomiConsulenti.AsNoTracking().ToListAsync(ct);
+        var nomiCommesse = NomiConsulenti.Applica((await _ctx.CommesseAzw.AsNoTracking().Select(c => new { c.Codice, c.Descrizione }).ToListAsync(ct))
+                .GroupBy(c => c.Codice.Trim().ToUpperInvariant()).ToDictionary(g => g.Key, g => (string?)(g.First().Descrizione ?? g.Key)), tabellaNomi)
+            .ToDictionary(x => x.Key, x => x.Value ?? x.Key, StringComparer.OrdinalIgnoreCase);
         var azw = (await _ctx.AzwClienti.AsNoTracking().Select(c => new { c.CodiceCliente, c.Zona, c.Email }).ToListAsync(ct))
             .GroupBy(c => c.CodiceCliente.Trim(), StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => (g.First().Zona, g.First().Email), StringComparer.OrdinalIgnoreCase);
         var resp = (await _ctx.ResponsabiliCliente.AsNoTracking().Where(r => r.Attivo).Select(r => new { r.Sigla, r.Nome }).ToListAsync(ct))
             .GroupBy(r => r.Sigla.Trim().ToUpperInvariant()).ToDictionary(g => g.Key, g => g.First().Nome ?? g.Key);
 
-        f = new Fonte(clienti, commesse, righe, analitica, nomiCommesse, azw, resp, await InfoAsync(ct));
+        f = new Fonte(clienti, commesse, righe, analitica, nomiCommesse, azw, resp, NomiConsulenti.NonConsulenti(tabellaNomi), await InfoAsync(ct));
         _cache.Set(ChiaveFonte, f, Durata);
         return f;
     }
@@ -175,6 +179,7 @@ public sealed class ServizioClientiPerServizio
             Clienti = fonte.Clienti, Commesse = fonte.Commesse,
             Righe = fonte.Righe48Mesi.Where(r => r.Data >= dal).ToList(),
             Analitica = fonte.Analitica, NomiCommesseAzw = fonte.NomiCommesseAzw, AnagraficaAzw = fonte.Azw, NomiResponsabili = fonte.Responsabili,
+            CommesseNonConsulenti = fonte.NonConsulenti,
             Oggi = DateTime.Today, Dal = dal
         }, regole);
         _cache.Set(ChiaveEsito(mesi), e, Durata);
@@ -200,7 +205,7 @@ public sealed class ServizioClientiPerServizio
     public sealed record Filtri(int Mesi = MotoreClientiPerServizio.PeriodoPredefinito, string? Testo = null, List<string>? Macro = null,
         string? Esecutore = null, string? Responsabile = null, int? IdMacrosettore = null, int? IdSettore = null, bool AncheAggiuntivi = false,
         string? Provincia = null, string? Comune = null, bool SoloConEmail = false, int? IdCliente = null,
-        string? Manca = null, bool PiuRecenti = false);
+        string? Manca = null, bool PiuRecenti = false, bool SoloDelConsulente = false);
     // 19/12/2026: Manca = «servizio mancante» (il cliente non ha quel servizio); PiuRecenti = vista per cliente ordinata per
     // attività più recente. «Esecutore» ora è il Consulente e filtra il cliente (con tutti i suoi servizi).
 
@@ -213,7 +218,8 @@ public sealed class ServizioClientiPerServizio
         IReadOnlyList<SedeRiga> Sedi, IReadOnlyList<ContattoRiga> Contatti, bool DelConsulente = true);
 
     /// <summary>19/12/2026: cella della vista per cliente (consulente e data dell'ultima fattura o attività).</summary>
-    public sealed record CellaServizio(string Consulenti, DateTime? Ultima, string? Incongruenza, bool DelConsulente);
+    /// <param name="DiAltri">19/12/2026: con «solo i servizi del consulente», servizio seguito da altri (si mostra «·»).</param>
+    public sealed record CellaServizio(string Consulenti, DateTime? Ultima, string? Incongruenza, bool DelConsulente, bool DiAltri = false);
 
     /// <summary>19/12/2026: una riga per cliente, una cella per servizio (manca la chiave = servizio assente).</summary>
     public sealed record RigaCliente(int IdCliente, string? CodiceCliente, string RagioneSociale, string? PartitaIva, string? CodiceFiscale,
@@ -268,7 +274,7 @@ public sealed class ServizioClientiPerServizio
             .ToLookup(x => x.IdInsediamento);
 
         string? Nome(int? id, Dictionary<int, string> d) => id is int i && d.TryGetValue(i, out var n) ? n : null;
-        var elenco = righe.Select(r =>
+        var elenco = righe.Where(r => VistaPerCliente.InElenco(r.S, f.Esecutore, f.SoloDelConsulente)).Select(r =>
         {
             var mc = macroClienti[r.C.Cliente.IdClienteArcLab].ToList();
             var principale = mc.FirstOrDefault(m => m.Principale && m.Confermato);
@@ -279,7 +285,7 @@ public sealed class ServizioClientiPerServizio
                 .Where(x => x.Nome.Length > 0 || x.Telefono is not null || x.Cellulare is not null || x.Email is not null).ToList();
             return new RigaElenco(r.C.Cliente.IdClienteArcLab, r.C.Cliente.CodiceCliente, r.C.Cliente.RagioneSociale, r.C.Cliente.PartitaIva,
                 r.C.Cliente.CodiceFiscale, r.S.Macrocategoria,
-                string.Join("; ", r.S.Esecutori.Select(e => e.Nome)),
+                VistaPerCliente.Consulenti(r.S),
                 r.C.Zona, r.C.Responsabile ?? r.C.Zona, r.S.UltimaFattura, r.S.UltimaAttivitaArcLab, r.S.Incongruenza,
                 Nome(principale?.IdMacrosettore, nomiMacro), Nome(principale?.IdSettore, nomiSett), altri.Length > 0 ? altri : null,
                 proposto is null ? null : Nome(proposto.IdMacrosettore, nomiMacro),
@@ -293,21 +299,27 @@ public sealed class ServizioClientiPerServizio
         {
             var c = g.First().C;
             var riga = elenco.First(e => e.IdCliente == g.Key);
-            var celle = g.ToDictionary(x => x.S.Macrocategoria, x => new CellaServizio(VistaPerCliente.Consulenti(x.S), VistaPerCliente.UltimaData(x.S),
-                x.S.Incongruenza, string.IsNullOrEmpty(f.Esecutore) || VistaPerCliente.SegueServizio(x.S, f.Esecutore)));
+            var celle = g.ToDictionary(x => x.S.Macrocategoria, x => VistaPerCliente.InElenco(x.S, f.Esecutore, f.SoloDelConsulente)
+                ? new CellaServizio(VistaPerCliente.Consulenti(x.S), VistaPerCliente.UltimaData(x.S),
+                    x.S.Incongruenza, string.IsNullOrEmpty(f.Esecutore) || VistaPerCliente.SegueServizio(x.S, f.Esecutore))
+                : new CellaServizio("", null, null, false, DiAltri: true));
             var comuni = string.Join(", ", c.Cliente.Sedi.Select(s => s.Citta?.Trim()).Where(x => !string.IsNullOrEmpty(x)).Distinct(StringComparer.OrdinalIgnoreCase));
             return new RigaCliente(g.Key, c.Cliente.CodiceCliente, c.Cliente.RagioneSociale, c.Cliente.PartitaIva, c.Cliente.CodiceFiscale,
-                riga.Responsabile, riga.Macrosettore, riga.Settore, riga.Email, comuni, celle.Values.Max(x => x.Ultima), celle);
+                riga.Responsabile, riga.Macrosettore, riga.Settore, riga.Email, comuni, celle.Values.Where(x => !x.DiAltri).Max(x => x.Ultima), celle);
         });
         var perClienteOrdinati = (f.PiuRecenti
-            ? perCliente.OrderByDescending(x => VistaPerCliente.DataPerOrdine(x.UltimaAttivita, DateTime.Today) ?? DateTime.MinValue)   // date future = oggi.ThenBy(x => x.RagioneSociale, StringComparer.CurrentCultureIgnoreCase)
+            ? perCliente.OrderByDescending(x => VistaPerCliente.DataPerOrdine(x.UltimaAttivita, DateTime.Today) ?? DateTime.MinValue)   // date future = oggi
+                .ThenBy(x => x.RagioneSociale, StringComparer.CurrentCultureIgnoreCase)
             : perCliente.OrderBy(x => x.RagioneSociale, StringComparer.CurrentCultureIgnoreCase)).ToList();
 
         var perMacro = Macrocategorie.Tutte.ToDictionary(m => m, m => elenco.Where(r => r.Macrocategoria == m).Select(r => r.IdCliente).Distinct().Count());
         var tutti = esito.Clienti;
         var opzioni = new OpzioniFiltri(
-            tutti.SelectMany(c => c.Servizi).SelectMany(s => s.Esecutori).Where(e => e.Codice.Length > 0)
-                .GroupBy(e => e.Codice, StringComparer.OrdinalIgnoreCase).Select(g => (g.Key, g.First().Nome)).OrderBy(x => x.Item2)
+            // 19/12/2026: un consulente per nome da mostrare (es. GIANLU e REMEDI = «Remedia Gianluca»), senza i «non consulenti».
+            tutti.SelectMany(c => c.Servizi).SelectMany(s => s.Esecutori).Where(e => e.Codice.Length > 0 && !e.NonConsulente)
+                .GroupBy(e => e.Nome, StringComparer.OrdinalIgnoreCase)
+                .Select(g => (string.Join(", ", g.Select(e => e.Codice.ToUpperInvariant()).Distinct().Order()), g.Key))
+                .OrderBy(x => x.Item2, StringComparer.CurrentCultureIgnoreCase)
                 .Prepend(("", MotoreClientiPerServizio.UfficioFormazione)).ToList(),
             tutti.Where(c => c.Zona is not null).GroupBy(c => c.Zona!).Select(g => (g.Key, g.First().Responsabile ?? g.Key)).OrderBy(x => x.Item2).ToList(),
             tutti.SelectMany(c => c.Cliente.Sedi).Select(s => s.Provincia?.Trim().ToUpperInvariant()).Where(p => !string.IsNullOrEmpty(p))
@@ -360,6 +372,56 @@ public sealed class ServizioClientiPerServizio
             EsitoOperazione.Successo, "AbbinamentoMacrocategoria", id.ToString(), new { a.Tipo, a.Valore, a.Macrocategoria }, ct);
         Svuota();
         return true;
+    }
+
+    // ── Consulenti: nome da mostrare per commessa AZW (19/12/2026) ──
+    public sealed record RigaConsulente(string Codice, string? NomeAzw, string? NomeDaMostrare, bool NonConsulente, bool Attivo,
+        int Righe, int Clienti, DateTime? UltimaFattura, string? ModificatoDa, DateTime? Modificato);
+    public sealed record DatiConsulente(string? NomeDaMostrare, bool NonConsulente, bool Attivo = true);
+
+    /// <summary>Commesse AZW usate nelle fatture degli ultimi 48 mesi (e quelle già nella tabella), con il nome da mostrare.</summary>
+    public async Task<List<RigaConsulente>> ConsulentiAsync(CancellationToken ct)
+    {
+        var dal48 = DateTime.Today.AddMonths(-MotoreClientiPerServizio.Periodi.Max());
+        var uso = (await _ctx.VociDocumentiVenditaAzw.AsNoTracking()
+                .Where(v => v.TipoDocumento == "FE" && v.DataDocumento >= dal48 && v.Importo != 0 && v.Commessa != null && v.Commessa != "")
+                .GroupBy(v => v.Commessa!).Select(g => new { Codice = g.Key, Righe = g.Count(), Ultima = g.Max(x => x.DataDocumento),
+                    Clienti = g.Select(x => x.CodiceCliente).Distinct().Count() }).ToListAsync(ct))
+            .GroupBy(x => x.Codice.Trim().ToUpperInvariant())
+            .ToDictionary(g => g.Key, g => (Righe: g.Sum(x => x.Righe), Clienti: g.Sum(x => x.Clienti), Ultima: g.Max(x => x.Ultima)));
+        var azw = (await _ctx.CommesseAzw.AsNoTracking().ToListAsync(ct))
+            .GroupBy(c => c.Codice.Trim().ToUpperInvariant()).ToDictionary(g => g.Key, g => g.First().Descrizione);
+        var tabella = (await _ctx.NomiConsulenti.AsNoTracking().ToListAsync(ct))
+            .ToDictionary(n => n.CodiceCommessaAzw.Trim().ToUpperInvariant());
+        return uso.Keys.Concat(tabella.Keys).Distinct().Select(k =>
+        {
+            var n = tabella.GetValueOrDefault(k);
+            var u = uso.TryGetValue(k, out var x) ? x : (Righe: 0, Clienti: 0, Ultima: (DateTime?)null);
+            return new RigaConsulente(k, azw.GetValueOrDefault(k), n?.NomeDaMostrare, n?.NonConsulente ?? false, n?.Attivo ?? true,
+                u.Righe, u.Clienti, u.Ultima, n?.NomeUtenteModifica, n?.DataUltimaModifica);
+        }).OrderBy(r => r.NomeDaMostrare ?? r.NomeAzw ?? r.Codice, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    /// <summary>Salva il nome da mostrare di una commessa AZW (crea la riga se manca). Errore o null.</summary>
+    public async Task<string?> SalvaConsulenteAsync(string codice, DatiConsulente d, CancellationToken ct)
+    {
+        codice = (codice ?? "").Trim().ToUpperInvariant();
+        if (codice.Length == 0 || codice.Length > 20) return "Codice commessa non valido.";
+        var esiste = await _ctx.CommesseAzw.AnyAsync(c => c.Codice.Trim().ToUpper() == codice, ct)
+            || await _ctx.NomiConsulenti.AnyAsync(n => n.CodiceCommessaAzw == codice, ct);
+        if (!esiste) return "Commessa AZW non trovata.";
+        var n = await _ctx.NomiConsulenti.FirstOrDefaultAsync(x => x.CodiceCommessaAzw == codice, ct);
+        var prima = n is null ? null : new { n.NomeDaMostrare, n.NonConsulente, n.Attivo };
+        if (n is null) _ctx.NomiConsulenti.Add(n = new NomeConsulente { CodiceCommessaAzw = codice });
+        n.NomeDaMostrare = NomiConsulenti.NomePulito(d.NomeDaMostrare);
+        n.NonConsulente = d.NonConsulente; n.Attivo = d.Attivo;
+        n.NomeUtenteModifica = NomeUtente; n.DataUltimaModifica = DateTime.UtcNow;
+        await _ctx.SaveChangesAsync(ct);
+        await _audit.RegistraAsync(AreaFunzionale.Clienti, prima is null ? "clienti.perservizio.consulente.nuovo" : "clienti.perservizio.consulente.modifica",
+            EsitoOperazione.Successo, "NomeConsulente", n.IdNomeConsulente.ToString(),
+            new { Codice = codice, Prima = prima, Dopo = new { n.NomeDaMostrare, n.NonConsulente, n.Attivo } }, ct);
+        Svuota();
+        return null;
     }
 
     // ── Macrosettori e settori ──

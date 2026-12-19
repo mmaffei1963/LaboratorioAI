@@ -138,8 +138,10 @@ public class RicercaFattureController : Controller
             var area = MotoreConsuntivo.AreaDi(c.Codice);
             if (!aree.ContainsKey(area)) aree[area] = c.Descrizione;
         }
-        var commesse = (await _ctx.CommesseAzw.AsNoTracking().ToListAsync(ct))
-            .GroupBy(x => x.Codice.Trim().ToUpperInvariant()).ToDictionary(g => g.Key, g => g.First().Descrizione, StringComparer.OrdinalIgnoreCase);
+        // 19/12/2026: nomi da mostrare dei consulenti (scheda «Consulenti» di Clienti per servizio), uguali ovunque.
+        var commesse = LaboratorioAI.Core.ClientiPerServizio.NomiConsulenti.Applica((await _ctx.CommesseAzw.AsNoTracking().ToListAsync(ct))
+            .GroupBy(x => x.Codice.Trim().ToUpperInvariant()).ToDictionary(g => g.Key, g => g.First().Descrizione, StringComparer.OrdinalIgnoreCase),
+            await _ctx.NomiConsulenti.AsNoTracking().ToListAsync(ct));
         var zone = (await _ctx.ResponsabiliCliente.AsNoTracking().ToListAsync(ct))
             .GroupBy(x => x.Sigla.Trim().ToUpperInvariant()).ToDictionary(g => g.Key, g => g.First().Nome, StringComparer.OrdinalIgnoreCase);
         return new Nomi(aree, commesse, zone);

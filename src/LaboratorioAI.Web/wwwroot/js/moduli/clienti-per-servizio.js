@@ -27,7 +27,7 @@ document.querySelectorAll('.scheda').forEach(b => b.addEventListener('click', ()
 function apri(nome) {
     document.querySelectorAll('.pannello').forEach(p => p.style.display = p.id === 'pannello-' + nome ? '' : 'none');
     document.querySelectorAll('.scheda').forEach(b => b.classList.toggle('pulsante-tenue', b.dataset.scheda !== nome));
-    ({ elenco: caricaElenco, macroclienti: caricaMacroClienti, abbinamenti: caricaAbbinamenti, macrosettori: caricaMacrosettori })[nome]()
+    ({ elenco: caricaElenco, macroclienti: caricaMacroClienti, abbinamenti: caricaAbbinamenti, consulenti: caricaConsulenti, macrosettori: caricaMacrosettori })[nome]()
         .catch(e => msg($('msg-generale'), e.message, true));
 }
 
@@ -67,7 +67,8 @@ function parametri() {
     p.set('mesi', $('f-mesi').value);
     const v = (k, el) => { if ($(el).value.trim()) p.set(k, $(el).value.trim()); };
     if (clienteScelto) p.set('idCliente', clienteScelto); else v('testo', 'f-testo');
-    v('esecutore', 'f-esecutore'); v('responsabile', 'f-responsabile'); v('idMacrosettore', 'f-macrosettore');
+    v('esecutore', 'f-esecutore'); v('responsabile', 'f-responsabile');
+    if ($('f-esecutore').value && $('f-solo-consulente').checked) p.set('soloConsulente', 'true');   // 19/12/2026 v('idMacrosettore', 'f-macrosettore');
     v('idSettore', 'f-settore'); v('provincia', 'f-provincia'); v('comune', 'f-comune'); v('manca', 'f-manca');
     if (vista() === 'cliente') { p.set('vista', 'cliente'); p.set('ordine', $('f-ordine').value); }
     const macro = [...document.querySelectorAll('.f-macro:checked')].map(x => x.value);
@@ -83,7 +84,7 @@ async function caricaElenco() {
     const j = await api('/api/clienti-servizio/elenco?' + parametri());
     righe = j.righe; perCliente = j.perCliente; mostrati = PAGINA;
     if (!opzioniCaricate) {
-        $('f-esecutore').innerHTML = '<option value="">tutti</option>' + j.opzioni.esecutori.map(e => `<option value="${esc(e.codice || e.nome)}">${esc(e.nome)}${e.codice ? ' (' + esc(e.codice) + ')' : ''}</option>`).join('');
+        $('f-esecutore').innerHTML = '<option value="">tutti</option>' + j.opzioni.esecutori.map(e => `<option value="${esc(e.nome)}">${esc(e.nome)}${e.codice ? ' (' + esc(e.codice) + ')' : ''}</option>`).join('');
         $('f-responsabile').innerHTML = '<option value="">tutti</option>' + j.opzioni.responsabili.map(r => `<option value="${esc(r.sigla)}">${esc(r.nome)}</option>`).join('');
         $('f-provincia').innerHTML = '<option value="">tutte</option>' + j.opzioni.province.map(p => `<option>${esc(p)}</option>`).join('');
         opzioniCaricate = true;
@@ -115,11 +116,19 @@ function info(j) {
 
 // 19/12/2026: con il filtro «Consulente» si evidenziano i servizi che segue lui (gli altri sono di altri consulenti).
 const conConsulente = () => !!$('f-esecutore').value;
+// 19/12/2026: «solo i servizi del consulente» si usa solo con un consulente scelto.
+function aggiornaSoloConsulente() {
+    const c = $('f-solo-consulente');
+    c.disabled = !conConsulente();
+    if (c.disabled) c.checked = false;
+    c.closest('label').title = c.disabled ? 'Scegli prima un consulente' : 'Solo le righe (cliente × servizio) seguite da questo consulente';
+}
+$('f-esecutore').addEventListener('change', aggiornaSoloConsulente);
 // 19/12/2026: commesse ArcLab con la data nel futuro: si mostra la data con il segno «data futura» (nell'ordine conta come oggi).
 function dataSegno(d) {
     if (!d) return '';
     const oggi = new Date(); oggi.setHours(23, 59, 59, 999);
-    return data(d) + (new Date(d) > oggi ? ' <span style="color:#9a6700" title="Data nel futuro in ArcLab: nell'ordine «attività più recente prima» conta come oggi">⏳ data futura</span>' : '');
+    return data(d) + (new Date(d) > oggi ? ' <span style="color:#9a6700" title="Data nel futuro in ArcLab: nell’ordine «attività più recente prima» conta come oggi">⏳ data futura</span>' : '');
 }
 const evidenza = 'background:#FFF7D6;font-weight:600';
 
@@ -159,6 +168,7 @@ function disegnaPerCliente() {
         ${MACRO.map(m => {
             const c = r.servizi[m];
             if (!c) return '<td class="sottotesto" style="text-align:center">—</td>';
+            if (c.diAltri) return '<td class="sottotesto" style="text-align:center" title="Servizio seguito da un altro consulente">·</td>';
             return `<td${conConsulente() && c.delConsulente ? ` style="${evidenza}"` : ''}>${esc(c.consulenti) || '<span class="sottotesto">non trovato</span>'}
                 <div class="sottotesto">${dataSegno(c.ultima)}</div>${c.incongruenza ? `<div style="color:#9a6700" title="${esc(c.incongruenza)}">⚠</div>` : ''}</td>`;
         }).join('')}
@@ -378,6 +388,36 @@ $('corpo-abbinamenti').addEventListener('click', async e => {
         await caricaAbbinamenti();
         msg($('msg-abbinamenti'), 'Salvato.');
     } catch (x) { msg($('msg-abbinamenti'), x.message, true); }
+});
+
+// ── Consulenti (19/12/2026): nome da mostrare per commessa AZW ──
+let consulenti = [];
+async function caricaConsulenti() {
+    consulenti = await api('/api/clienti-servizio/consulenti');
+    $('corpo-consulenti').innerHTML = consulenti.map(c => `<tr data-codice="${esc(c.codice)}"${c.attivo ? '' : ' style="opacity:.5"'}>
+        <td><strong>${esc(c.codice)}</strong></td>
+        <td>${esc(c.nomeAzw || '')}</td>
+        <td><input class="co-nome" value="${esc(c.nomeDaMostrare || '')}" placeholder="${esc(c.nomeAzw || '')}" maxlength="100" style="width:13rem" /></td>
+        <td style="text-align:center"><input type="checkbox" class="co-non"${c.nonConsulente ? ' checked' : ''} /></td>
+        <td class="sottotesto">${c.righe ? `${c.righe} righe, ${c.clienti} clienti, ultima ${data(c.ultimaFattura)}` : 'nessuna'}</td>
+        <td class="sottotesto">${esc(c.modificatoDa || '')} ${dataOra(c.modificato)}</td>
+        <td><button type="button" class="pulsante btn-co-salva">Salva</button>
+            <button type="button" class="pulsante pulsante-tenue btn-co-attivo">${c.attivo ? 'Disattiva' : 'Riattiva'}</button></td></tr>`).join('')
+        || '<tr><td colspan="7" class="sottotesto">Nessuna commessa AZW nelle fatture degli ultimi 48 mesi.</td></tr>';
+}
+$('corpo-consulenti').addEventListener('click', async e => {
+    const tr = e.target.closest('tr'); if (!tr || !tr.dataset.codice) return;
+    const c = consulenti.find(x => x.codice === tr.dataset.codice);
+    let attivo = c.attivo;
+    if (e.target.classList.contains('btn-co-attivo')) attivo = !c.attivo;
+    else if (!e.target.classList.contains('btn-co-salva')) return;
+    try {
+        await post('/api/clienti-servizio/consulenti/' + encodeURIComponent(c.codice),
+            { nomeDaMostrare: tr.querySelector('.co-nome').value, nonConsulente: tr.querySelector('.co-non').checked, attivo });
+        await caricaConsulenti();
+        opzioniCaricate = false;   // il menu Consulente dell'elenco si ricarica con i nomi nuovi
+        msg($('msg-consulenti'), `Salvato (${c.codice}). L’elenco dei clienti si ricalcola.`);
+    } catch (x) { msg($('msg-consulenti'), x.message, true); }
 });
 
 // ── Macrosettori e settori ──

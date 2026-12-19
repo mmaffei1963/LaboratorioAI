@@ -254,6 +254,7 @@ public class ContestoLaboratorioAI : DbContext
     public DbSet<ContattoSedeArcLab> ContattiArcLab => Set<ContattoSedeArcLab>();
     public DbSet<CommessaServizioArcLab> CommesseServizioArcLab => Set<CommessaServizioArcLab>();
     public DbSet<AbbinamentoMacrocategoria> AbbinamentiMacrocategoria => Set<AbbinamentoMacrocategoria>();
+    public DbSet<NomeConsulente> NomiConsulenti => Set<NomeConsulente>();   // 19/12/2026
     public DbSet<Macrosettore> Macrosettori => Set<Macrosettore>();
     public DbSet<Settore> Settori => Set<Settore>();
     public DbSet<MacrosettoreCliente> MacrosettoriClienti => Set<MacrosettoreCliente>();

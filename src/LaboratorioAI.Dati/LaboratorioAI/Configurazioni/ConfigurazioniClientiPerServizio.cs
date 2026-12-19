@@ -49,6 +49,22 @@ public class ConfigurazioneAbbinamentoMacrocategoria : IEntityTypeConfiguration<
     }
 }
 
+// 19/12/2026: nomi da mostrare delle commesse AZW (consulenti).
+public class ConfigurazioneNomeConsulente : IEntityTypeConfiguration<NomeConsulente>
+{
+    public void Configure(EntityTypeBuilder<NomeConsulente> e)
+    {
+        e.ToTable("NomiConsulenti", "clienti");
+        e.HasKey(x => x.IdNomeConsulente);
+        e.Property(x => x.CodiceCommessaAzw).HasMaxLength(20).IsRequired();
+        e.Property(x => x.NomeDaMostrare).HasMaxLength(100);
+        e.Property(x => x.NonConsulente).HasDefaultValue(false);
+        e.Property(x => x.Attivo).HasDefaultValue(true);
+        e.Property(x => x.NomeUtenteModifica).HasMaxLength(100);
+        e.HasIndex(x => x.CodiceCommessaAzw).IsUnique();
+    }
+}
+
 public class ConfigurazioneMacrosettore : IEntityTypeConfiguration<Macrosettore>
 {
     public void Configure(EntityTypeBuilder<Macrosettore> e)

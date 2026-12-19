@@ -57,6 +57,9 @@
         <li>Scegli il <strong>Consulente</strong> e premi <span class="tasto">Cerca</span>: escono i clienti in cui segue almeno un servizio,
             con <strong>tutti</strong> i loro servizi, anche quelli seguiti da altri consulenti.</li>
         <li>I servizi seguiti da lui sono evidenziati in giallo.</li>
+        <li>Per vedere <strong>solo</strong> i servizi che segue lui, spunta <strong>solo i servizi del consulente</strong> (si può
+            spuntare solo dopo aver scelto il consulente). Nella vista «una riga per cliente» i servizi seguiti da altri consulenti
+            mostrano <strong>«·»</strong>, quelli che il cliente non ha <strong>«—»</strong>. L'Excel scarica la stessa cosa.</li>
     </ol>
 </details>
 
@@ -93,6 +96,19 @@
         <li>Per la voce AZW puoi chiedere una parola nella descrizione: per esempio AT con «legionell» va in Legionella, AT con «piscin» in Piscine, AT senza parole in HACCP.</li>
     </ol>
     <p class="dopo">Le regole non si cancellano: si disattivano. Ogni modifica resta nel registro delle operazioni.</p>
+</details>
+
+<details class="situazione">
+    <summary>Cambiare il nome di un consulente (o dire che non è un consulente)</summary>
+    <ol class="passi">
+        <li>Apri la scheda <em>Consulenti</em>: c'è una riga per ogni commessa AZW usata nelle fatture degli ultimi 48 mesi.</li>
+        <li>Scrivi il <strong>nome da mostrare</strong> (es. «Sertori Marco») e premi <span class="tasto">Salva</span>. Vuoto = resta il nome di AZW.
+            Il nome vale qui e in <em>Ricerca documenti AZW</em>. AZW non cambia.</li>
+        <li>Due commesse della stessa persona (es. GIANLU e REMEDI): dai a tutte e due lo stesso nome. Nel filtro Consulente diventano una sola voce.</li>
+        <li>Spunta <strong>non è un consulente</strong> per commerciali, campionatori e laboratorio: non compaiono nel filtro Consulente
+            e nelle celle si legge «nessun consulente».</li>
+    </ol>
+    <p class="dopo">Le righe non si cancellano: <span class="tasto">Disattiva</span> fa tornare il nome di AZW. Ogni modifica resta nel registro delle operazioni.</p>
 </details>
 
 <details class="situazione">

@@ -40,11 +40,11 @@ public class ClientiPerServizioController : Controller
     // ── Elenco ──
     private static ServizioClientiPerServizio.Filtri Filtri(int? mesi, string? testo, string? macro, string? esecutore, string? responsabile,
         int? idMacrosettore, int? idSettore, bool aggiuntivi, string? provincia, string? comune, bool soloEmail, int? idCliente,
-        string? manca, string? ordine) =>
+        string? manca, string? ordine, bool soloConsulente = false) =>
         new(MotoreClientiPerServizio.PeriodoValido(mesi), testo,
             (macro ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList(),
             esecutore, responsabile, idMacrosettore, idSettore, aggiuntivi, provincia, comune, soloEmail, idCliente,
-            manca, ordine == "recenti");
+            manca, ordine == "recenti", soloConsulente);
 
     // 19/12/2026: «vista=cliente» = una riga per cliente, una colonna per servizio (richiesta di Selene).
     private static bool PerCliente(string? vista) => vista == "cliente";
@@ -57,9 +57,9 @@ public class ClientiPerServizioController : Controller
     [HttpGet("api/clienti-servizio/elenco")]
     public async Task<IActionResult> Elenco(int? mesi, string? testo, string? macro, string? esecutore, string? responsabile, int? idMacrosettore,
         int? idSettore, bool aggiuntivi, string? provincia, string? comune, bool soloEmail, int? idCliente,
-        string? manca, string? vista, string? ordine, CancellationToken ct)
+        string? manca, string? vista, string? ordine, bool soloConsulente, CancellationToken ct)
     {
-        var f = Filtri(mesi, testo, macro, esecutore, responsabile, idMacrosettore, idSettore, aggiuntivi, provincia, comune, soloEmail, idCliente, manca, ordine);
+        var f = Filtri(mesi, testo, macro, esecutore, responsabile, idMacrosettore, idSettore, aggiuntivi, provincia, comune, soloEmail, idCliente, manca, ordine, soloConsulente);
         var e = await _servizio.ElencoAsync(f, ct);
         return Json(new
         {
@@ -89,19 +89,21 @@ public class ClientiPerServizioController : Controller
     [HttpGet("/ClientiPerServizio/Excel")]
     public async Task<IActionResult> Excel(int? mesi, string? testo, string? macro, string? esecutore, string? responsabile, int? idMacrosettore,
         int? idSettore, bool aggiuntivi, string? provincia, string? comune, bool soloEmail, int? idCliente,
-        string? manca, string? vista, string? ordine, CancellationToken ct)
+        string? manca, string? vista, string? ordine, bool soloConsulente, CancellationToken ct)
     {
-        var f = Filtri(mesi, testo, macro, esecutore, responsabile, idMacrosettore, idSettore, aggiuntivi, provincia, comune, soloEmail, idCliente, manca, ordine);
+        var f = Filtri(mesi, testo, macro, esecutore, responsabile, idMacrosettore, idSettore, aggiuntivi, provincia, comune, soloEmail, idCliente, manca, ordine, soloConsulente);
         var e = await _servizio.ElencoAsync(f, ct);
         if (PerCliente(vista))
         {
             var perCliente = e.PerCliente.Select(r => new RigaExcelClientePerServizi(r.CodiceCliente, r.RagioneSociale, r.PartitaIva, r.CodiceFiscale,
                 r.Comuni, r.Responsabile, r.Macrosettore, r.Settore, r.UltimaAttivita,
                 Macrocategorie.Tutte.Select(m => r.Servizi.TryGetValue(m, out var c)
-                    ? string.Join(" – ", new[] { c.Consulenti.Length > 0 ? c.Consulenti : "consulente non trovato", c.Ultima is DateTime u ? VistaPerCliente.TestoData(u, DateTime.Today) : "" }.Where(x => x.Length > 0))
+                    ? c.DiAltri ? VistaPerCliente.SegnoAltri   // 19/12/2026: seguito da un altro consulente
+                    : string.Join(" – ", new[] { c.Consulenti.Length > 0 ? c.Consulenti : "consulente non trovato", c.Ultima is DateTime u ? VistaPerCliente.TestoData(u, DateTime.Today) : "" }.Where(x => x.Length > 0))
                     : "—").ToList(),
                 r.Email)).ToList();
-            var descrC = $"Periodo: ultimi {f.Mesi} mesi (dal {e.Dal:dd/MM/yyyy}). {perCliente.Count} clienti.";
+            var descrC = $"Periodo: ultimi {f.Mesi} mesi (dal {e.Dal:dd/MM/yyyy}). {perCliente.Count} clienti."
+                + (VistaPerCliente.SoloDelConsulente(f.Esecutore, f.SoloDelConsulente) ? $" Solo i servizi di {f.Esecutore}: «·» = seguito da un altro consulente, «—» = servizio assente." : "");
             return File(_excel.GeneraPerCliente(perCliente, Macrocategorie.Tutte, descrC), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 _excel.NomeFile().Replace(".xlsx", "_PerCliente.xlsx"));
         }
@@ -110,7 +112,8 @@ public class ClientiPerServizioController : Controller
             string.Join("\n", r.Sedi.Select(s => string.Join(", ", new[] { s.Nome, s.Indirizzo, string.Join(" ", new[] { s.Cap, s.Citta, s.Provincia is null ? null : $"({s.Provincia})" }.Where(x => !string.IsNullOrWhiteSpace(x))) }.Where(x => !string.IsNullOrWhiteSpace(x))))),
             string.Join("\n", r.Contatti.Select(c => string.Join(" · ", new[] { c.Nome, c.Mansione, c.Telefono, c.Cellulare, c.Email }.Where(x => !string.IsNullOrWhiteSpace(x))))),
             r.Email)).ToList();
-        var descr = $"Periodo: ultimi {f.Mesi} mesi (dal {e.Dal:dd/MM/yyyy}). {e.Clienti} clienti, {righe.Count} righe.";
+        var descr = $"Periodo: ultimi {f.Mesi} mesi (dal {e.Dal:dd/MM/yyyy}). {e.Clienti} clienti, {righe.Count} righe."
+            + (VistaPerCliente.SoloDelConsulente(f.Esecutore, f.SoloDelConsulente) ? $" Solo i servizi seguiti da {f.Esecutore}." : "");
         return File(_excel.Genera(righe, descr), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", _excel.NomeFile());
     }
 
@@ -130,6 +133,19 @@ public class ClientiPerServizioController : Controller
     [HttpPost("api/clienti-servizio/abbinamenti/{id:int}/attivo")]
     public async Task<IActionResult> AttivaAbbinamento(int id, bool attivo, CancellationToken ct) =>
         await _servizio.AttivaAbbinamentoAsync(id, attivo, ct) ? Json(new { ok = true }) : NotFound(new { messaggio = "Abbinamento non trovato." });
+
+    // ── Consulenti (19/12/2026): nome da mostrare per commessa AZW ──
+    [HttpGet("api/clienti-servizio/consulenti")]
+    public async Task<IActionResult> Consulenti(CancellationToken ct) =>
+        Json((await _servizio.ConsulentiAsync(ct)).Select(c => new
+        {
+            c.Codice, c.NomeAzw, c.NomeDaMostrare, c.NonConsulente, c.Attivo, c.Righe, c.Clienti, c.UltimaFattura,
+            modificatoDa = c.ModificatoDa, modificato = Utc(c.Modificato)
+        }));
+
+    [HttpPost("api/clienti-servizio/consulenti/{codice}")]
+    public async Task<IActionResult> SalvaConsulente(string codice, [FromBody] ServizioClientiPerServizio.DatiConsulente d, CancellationToken ct) =>
+        await _servizio.SalvaConsulenteAsync(codice, d, ct) is { } err ? BadRequest(new { messaggio = err }) : Json(new { ok = true });
 
     // ── Macrosettori e settori ──
     [HttpGet("api/clienti-servizio/macrosettori")]

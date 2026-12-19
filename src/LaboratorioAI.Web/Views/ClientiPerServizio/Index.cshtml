@@ -22,6 +22,7 @@
     <button type="button" class="pulsante pulsante-tenue scheda" data-scheda="elenco">Elenco</button>
     <button type="button" class="pulsante pulsante-tenue scheda" data-scheda="macroclienti">Macrosettori dei clienti</button>
     <button type="button" class="pulsante pulsante-tenue scheda" data-scheda="abbinamenti">Abbinamenti ai servizi</button>
+    <button type="button" class="pulsante pulsante-tenue scheda" data-scheda="consulenti">Consulenti</button>
     <button type="button" class="pulsante pulsante-tenue scheda" data-scheda="macrosettori">Macrosettori e settori</button>
 </nav>
 <p class="sottotesto" id="msg-generale"></p>
@@ -46,6 +47,8 @@
         @* 19/12/2026: «Servizio mancante», «Consulente» (era «Chi esegue») e «Responsabile del cliente (zona AZW)» *@
         <label>Servizio mancante <select id="f-manca"><option value="">—</option></select></label>
         <label>Consulente <select id="f-esecutore"><option value="">tutti</option></select></label>
+        @* 19/12/2026: solo le righe seguite dal consulente scelto (disattivata senza consulente) *@
+        <label title="Scegli prima un consulente"><input type="checkbox" id="f-solo-consulente" disabled /> solo i servizi del consulente</label>
         <label>Responsabile del cliente (zona AZW) <select id="f-responsabile"><option value="">tutti</option></select></label>
         <label>Macrosettore <select id="f-macrosettore"><option value="">tutti</option></select></label>
         <label>Settore <select id="f-settore"><option value="">tutti</option></select></label>
@@ -147,6 +150,20 @@
     <table class="tabella">
         <thead><tr><th>Tipo</th><th>Valore</th><th>Condizione</th><th>Servizio</th><th>Ultima modifica</th><th style="width:12rem"></th></tr></thead>
         <tbody id="corpo-abbinamenti"></tbody>
+    </table>
+</section>
+
+@* 19/12/2026: nome da mostrare per ogni commessa AZW (vale anche in Ricerca documenti AZW). AZW non si tocca. *@
+<section class="riquadro pannello" id="pannello-consulenti" style="display:none">
+    <p class="sottotesto">Il nome con cui compare ogni commessa AZW, qui e in <em>Ricerca documenti AZW</em>. AZW non cambia.
+        Nome vuoto = si usa quello di AZW. Commesse con lo stesso nome (es. GIANLU e REMEDI) sono un solo consulente nel filtro.
+        «Non è un consulente» (commerciali, campionatori, laboratorio): non compare nel filtro Consulente e nelle celle si legge «nessun consulente».
+        Le righe non si cancellano: si disattivano (torna il nome AZW).</p>
+    <p class="sottotesto" id="msg-consulenti"></p>
+    <table class="tabella">
+        <thead><tr><th>Commessa AZW</th><th>Nome in AZW</th><th>Nome da mostrare</th><th>Non è un consulente</th>
+            <th>Fatture 48 mesi</th><th>Ultima modifica</th><th style="width:12rem"></th></tr></thead>
+        <tbody id="corpo-consulenti"></tbody>
     </table>
 </section>
 

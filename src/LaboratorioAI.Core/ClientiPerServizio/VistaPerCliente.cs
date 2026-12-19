@@ -8,11 +8,14 @@ namespace LaboratorioAI.Core.ClientiPerServizio;
 /// </summary>
 public static class VistaPerCliente
 {
-    /// <summary>Il consulente segue il servizio (codice commessa AZW; «Ufficio formazione» = la Formazione).</summary>
+    /// <summary>Il consulente segue il servizio. Dal 19/12/2026 il consulente è il nome da mostrare (più commesse con lo
+    /// stesso nome = una persona); vale anche il codice commessa. «Ufficio formazione» = la Formazione.
+    /// Le commesse «non è un consulente» non contano.</summary>
     public static bool SegueServizio(ServizioCliente s, string consulente) =>
         consulente == MotoreClientiPerServizio.UfficioFormazione
             ? s.Macrocategoria == Macrocategorie.Formazione
-            : s.Esecutori.Any(e => string.Equals(e.Codice, consulente, StringComparison.OrdinalIgnoreCase));
+            : s.Esecutori.Any(e => !e.NonConsulente && (string.Equals(e.Nome, consulente, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(e.Codice, consulente, StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>
     /// Servizi del cliente da mostrare, oppure null se il cliente non passa i filtri.
@@ -32,6 +35,17 @@ public static class VistaPerCliente
         return mostrati;
     }
 
+    // 19/12/2026 (Mirko): casella «solo i servizi del consulente». Accesa (e con un consulente scelto) restano solo le righe
+    // cliente × servizio che segue lui; nella vista per cliente i servizi seguiti da altri mostrano «·» (diverso da «—» = manca).
+    public const string SegnoAltri = "·";
+
+    /// <summary>La casella vale solo con un consulente scelto.</summary>
+    public static bool SoloDelConsulente(string? consulente, bool casella) => casella && !string.IsNullOrEmpty(consulente);
+
+    /// <summary>Il servizio resta nell'elenco: sempre con la casella spenta, se no solo se lo segue il consulente.</summary>
+    public static bool InElenco(ServizioCliente s, string? consulente, bool casella) =>
+        !SoloDelConsulente(consulente, casella) || SegueServizio(s, consulente!);
+
     /// <summary>Data dell'ultima attività del servizio: la più recente tra ultima fattura e ultima attività ArcLab.</summary>
     public static DateTime? UltimaData(ServizioCliente s) =>
         s.UltimaFattura is DateTime f && s.UltimaAttivitaArcLab is DateTime a ? (f > a ? f : a) : s.UltimaFattura ?? s.UltimaAttivitaArcLab;
@@ -46,8 +60,13 @@ public static class VistaPerCliente
     /// <summary>Data da usare per ordinare: le date future valgono come oggi.</summary>
     public static DateTime? DataPerOrdine(DateTime? d, DateTime oggi) => EFutura(d, oggi) ? oggi.Date : d;
 
-    /// <summary>Consulenti del servizio, separati da «; » (vuoto se non trovati).</summary>
-    public static string Consulenti(ServizioCliente s) => string.Join("; ", s.Esecutori.Select(e => e.Nome));
+    /// <summary>Consulenti del servizio, separati da «; », senza doppioni (vuoto se non trovati).
+    /// 19/12/2026: senza i «non consulenti»; se ci sono solo loro, «nessun consulente».</summary>
+    public static string Consulenti(ServizioCliente s)
+    {
+        var nomi = s.Esecutori.Where(e => !e.NonConsulente).Select(e => e.Nome).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return nomi.Count > 0 ? string.Join("; ", nomi) : s.Esecutori.Count > 0 ? NomiConsulenti.NessunConsulente : "";
+    }
 
     /// <summary>Testo della cella per l'Excel: «consulente – gg/mm/aaaa», oppure «—» se il servizio manca.
     /// Con <paramref name="oggi"/>, una data futura ha il segno «(data futura)».</summary>

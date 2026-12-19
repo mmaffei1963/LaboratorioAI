@@ -2700,3 +2700,49 @@ Richiesta di Mirko: alcune commesse ArcLab hanno la data nel futuro (es. marzo 2
 - File: Core/ClientiPerServizio/VistaPerCliente.cs, Web/Servizi/ServizioClientiPerServizio.cs,
   Web/Controllers/ClientiPerServizioController.cs, Documenti/EsportatoreClientiPerServizio.cs,
   wwwroot/js/moduli/clienti-per-servizio.js, tests/LaboratorioAI.Core.Tests/ClientiPerServizioPiscineTest.cs.
+
+## 19/12/2026 – Clienti per servizio: pagina vuota (correzione)
+- Dopo il segno «data futura» la pagina non riempiva i filtri e la tabella: nel JavaScript un apostrofo («nell'ordine»)
+  chiudeva la stringa e il browser fermava tutto il file (SyntaxError). Sostituito con l'apostrofo tipografico.
+- Riprovata in Edge: filtri pieni, filtro Consulente, vista «una riga per cliente», servizio mancante.
+- File: wwwroot/js/moduli/clienti-per-servizio.js.
+
+## 19/12/2026 – Clienti per servizio: nomi dei consulenti (scheda «Consulenti»)
+Richiesta di Mirko: i nomi delle commesse AZW non erano uniformi («Bonci Laura» ma «Marco»).
+- **Scheda «Consulenti»** nuova in Clienti per servizio: una riga per commessa AZW usata nelle fatture degli ultimi 48 mesi
+  (25 oggi), con nome AZW, **nome da mostrare**, casella **«non è un consulente»**, numero di righe e clienti. Vuoto = nome AZW.
+  Nessuna cancellazione (Disattiva = torna il nome AZW); ogni salvataggio nell'audit («clienti.perservizio.consulente.nuovo/modifica»).
+- **Filtro Consulente** per nome da mostrare: commesse con lo stesso nome sono una sola voce (GIANLU e REMEDI = «Remedia Gianluca»).
+  I «non consulenti» (LUDO, ZATT, ANDREA, BUSCAG, CHIARA, PRE) non sono nel filtro; se un servizio ha solo loro, la cella dice
+  «nessun consulente». Stesso nome in colonne, vista per cliente ed Excel.
+- **Ricerca documenti AZW**: «chi ha fatto il lavoro» usa lo stesso nome (es. «Sertori Marco (MARCO)»). AZW non si tocca.
+- **Nomi iniziali** dati da Mirko (21 commesse + PRE come non consulente; GIOELE, LUIPEL, MARTI vuoti): inseriti **una sola
+  volta alla pubblicazione** (`NomiConsulentiIniziali`, 60 s dopo l'avvio), solo per le commesse senza riga, con audit per
+  riga e riepilogo nel log («Nomi dei consulenti «Clienti per servizio»») e nell'audit («clienti.perservizio.consulenti.iniziali.riepilogo»).
+- Corretto anche l'ordine «attività più recente prima»: a parità di data non era per ragione sociale (un commento aveva
+  coperto il `ThenBy`).
+- **Migrazione `20261219174120_NomiConsulenti`** (approvata da Mirko): tabella nuova `clienti.NomiConsulenti` (IdNomeConsulente,
+  CodiceCommessaAzw nvarchar(20) con indice unico, NomeDaMostrare nvarchar(100), NonConsulente bit default 0, Attivo bit
+  default 1, DataUltimaModifica, NomeUtenteModifica). Applicata a LaboratorioAI_Test; in produzione alla pubblicazione.
+- Provato su LaboratorioAI_Test: 22 righe inserite con 22 voci di audit; menu Consulente con 16 nomi + Ufficio formazione;
+  «Remedia Gianluca» 81 clienti; salvataggio dalla scheda con audit; Ricerca documenti con i nomi nuovi.
+- Test: `NomiConsulentiTest` (8). 1079 test superati.
+- File: Core/Entita/ClientiPerServizio.cs, Core/ClientiPerServizio/NomiConsulenti.cs (nuovo), MotoreClientiPerServizio.cs,
+  VistaPerCliente.cs, Dati/…/ConfigurazioniClientiPerServizio.cs, ContestoLaboratorioAI.cs, Migrations/20261219174120_NomiConsulenti,
+  Web/Servizi/ServizioClientiPerServizio.cs, NomiConsulentiIniziali.cs (nuovo), Program.cs, Controllers/ClientiPerServizioController.cs,
+  RicercaFattureController.cs, Views/ClientiPerServizio/Index.cshtml, wwwroot/js/moduli/clienti-per-servizio.js,
+  Views/Guide/_ClientiPerServizio.cshtml, _RicercaFatture.cshtml, docs/definizioni/definizione-clienti-per-servizio.md, tests.
+
+## 19/12/2026 – Clienti per servizio: casella «solo i servizi del consulente»
+Richiesta di Mirko.
+- Accanto al menu «Consulente», casella **«solo i servizi del consulente»**, spenta di default e disattivata finché non si
+  sceglie un consulente.
+  - Spenta: come prima, i clienti del consulente con tutti i loro servizi.
+  - Accesa: solo le righe cliente × servizio seguite da quel consulente. Nella vista «una riga per cliente» i servizi seguiti
+    da altri consulenti mostrano **«·»**, i servizi assenti **«—»**.
+  - Vale anche per l'Excel (con una nota in cima che spiega «·» e «—»).
+- Provata in Edge su LaboratorioAI_Test: Sertori Marco, 273 clienti; casella spenta 768 righe, accesa 393 (tutte sue).
+- Test: `SoloServiziDelConsulenteTest` (3). 1082 test superati. Nessuna migrazione.
+- File: Core/ClientiPerServizio/VistaPerCliente.cs, Web/Servizi/ServizioClientiPerServizio.cs,
+  Web/Controllers/ClientiPerServizioController.cs, Views/ClientiPerServizio/Index.cshtml, wwwroot/js/moduli/clienti-per-servizio.js,
+  Views/Guide/_ClientiPerServizio.cshtml, docs/definizioni/definizione-clienti-per-servizio.md, tests/…/NomiConsulentiTest.cs.

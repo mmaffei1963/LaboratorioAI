@@ -32,11 +32,14 @@ public sealed class DatiClientiPerServizio
     /// <summary>Codice cliente AZW → zona e email dell'anagrafica AZW.</summary>
     public required IReadOnlyDictionary<string, (string? Zona, string? Email)> AnagraficaAzw { get; init; }
     public required IReadOnlyDictionary<string, string> NomiResponsabili { get; init; }
+    /// <summary>19/12/2026: commesse AZW che non sono consulenti (commerciali, campionatori, laboratorio).</summary>
+    public IReadOnlySet<string> CommesseNonConsulenti { get; init; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     public required DateTime Oggi { get; init; }
     public required DateTime Dal { get; init; }
 }
 
-public sealed record EsecutoreServizio(string Codice, string Nome, int Righe);
+/// <param name="NonConsulente">19/12/2026: commessa segnata «non è un consulente» (non va nel filtro Consulente).</param>
+public sealed record EsecutoreServizio(string Codice, string Nome, int Righe, bool NonConsulente = false);
 
 public sealed record ServizioCliente(string Macrocategoria, bool CommessaAttiva, bool FattureNelPeriodo, IReadOnlyList<EsecutoreServizio> Esecutori,
     DateTime? UltimaFattura, DateTime? UltimaAttivitaArcLab, string? Incongruenza);
@@ -138,8 +141,9 @@ public static class MotoreClientiPerServizio
                 var haA = arc is not null && arc.ContainsKey(m);
                 IReadOnlyList<EsecutoreServizio> esecutori = m == Macrocategorie.Formazione
                     ? new[] { new EsecutoreServizio("", UfficioFormazione, 0) }
-                    : haF ? fatt![m].Commesse.OrderByDescending(x => x.Value).ThenBy(x => x.Key)
-                        .Select(x => new EsecutoreServizio(x.Key, d.NomiCommesseAzw.TryGetValue(x.Key, out var n) && !string.IsNullOrWhiteSpace(n) ? n.Trim() : x.Key, x.Value)).ToList()
+                    : haF ? fatt![m].Commesse.OrderBy(x => d.CommesseNonConsulenti.Contains(x.Key)).ThenByDescending(x => x.Value).ThenBy(x => x.Key)
+                        .Select(x => new EsecutoreServizio(x.Key, d.NomiCommesseAzw.TryGetValue(x.Key, out var n) && !string.IsNullOrWhiteSpace(n) ? n.Trim() : x.Key, x.Value,
+                            d.CommesseNonConsulenti.Contains(x.Key))).ToList()
                     : Array.Empty<EsecutoreServizio>();
                 string? incongruenza = haA && !haF ? "Commessa attiva ma nessuna fattura nel periodo"
                     : haF && !haA ? "Fatture senza commessa ArcLab attiva" : null;

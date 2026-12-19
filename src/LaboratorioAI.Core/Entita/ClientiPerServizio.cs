@@ -52,6 +52,24 @@ public class AbbinamentoMacrocategoria
     public DateTime DataUltimaModifica { get; set; } = DateTime.UtcNow;
 }
 
+/// <summary>
+/// 19/12/2026 (Mirko): nome da mostrare per una commessa AZW (es. MARCO → «Sertori Marco»), in «Clienti per servizio» e in
+/// «Ricerca documenti AZW». AZW non si tocca. Più commesse con lo stesso nome = un solo consulente nel filtro.
+/// «Non è un consulente» (commerciali, campionatori, laboratorio): non compare nel filtro Consulente.
+/// Nessuna cancellazione: si disattiva (riga disattivata = come se non ci fosse, vale il nome AZW).
+/// </summary>
+public class NomeConsulente
+{
+    public int IdNomeConsulente { get; set; }
+    public string CodiceCommessaAzw { get; set; } = "";
+    /// <summary>Vuoto = si usa il nome della commessa in AZW.</summary>
+    public string? NomeDaMostrare { get; set; }
+    public bool NonConsulente { get; set; }
+    public bool Attivo { get; set; } = true;
+    public DateTime DataUltimaModifica { get; set; } = DateTime.UtcNow;
+    public string? NomeUtenteModifica { get; set; }
+}
+
 /// <summary>Macrosettore di attività del cliente (es. «Strutture ricettive»). Modificabile dalla pagina.</summary>
 public class Macrosettore
 {

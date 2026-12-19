@@ -90,6 +90,12 @@ Nomi nella pagina dal 19/12/2026: «Chi esegue il lavoro» → **«Consulente»*
   la riga non ce l'ha, quella della contabilità analitica dello stesso documento (stesso centro se unica, se no del
   documento se unica), come nella Ricerca documenti AZW. Più commesse: tutte, prima quella con più righe.
 - **Formazione**: il consulente è sempre **«Ufficio formazione»**.
+- **Nome da mostrare** (dal 19/12/2026): tabella `clienti.NomiConsulenti` (commessa AZW → nome, «non è un consulente»,
+  attivo), modificabile dalla scheda «Consulenti»; AZW resta in sola lettura. Nome vuoto o riga disattivata = nome AZW.
+  Commesse con lo stesso nome = un solo consulente nel filtro (es. GIANLU e REMEDI = «Remedia Gianluca»).
+  «Non è un consulente» (commerciali LUDO, ZATT, ANDREA; campionatore BUSCAG; laboratorio CHIARA, PRE): non è nel
+  filtro Consulente; se un servizio ha solo loro, la cella dice «nessun consulente». Il nome vale anche in Ricerca
+  documenti AZW («chi ha fatto il lavoro»). Nomi iniziali dati da Mirko, inseriti una volta sola alla pubblicazione con audit.
 - **Responsabile del cliente** = ZONA AZW attuale del cliente, con il nome da Amministrazione → Responsabili clienti.
   Mostrato per tutte le macrocategorie.
 
@@ -134,7 +140,9 @@ proposta, conferma, modifica e disattivazione. Solo i confermati valgono nei fil
 
 - **Filtri:** ragione sociale o P.IVA; macrocategoria (una o più); **servizio mancante** (il cliente non ha quel servizio,
   es. Sicurezza sì e Privacy no; dal 19/12/2026); **consulente** (dal 19/12/2026: escono i clienti in cui segue almeno un
-  servizio, con TUTTI i loro servizi, anche di altri consulenti; i suoi sono evidenziati); responsabile del cliente (zona AZW);
+  servizio, con TUTTI i loro servizi, anche di altri consulenti; i suoi sono evidenziati); casella **«solo i servizi del
+  consulente»** (dal 19/12/2026, spenta di default, attiva solo con un consulente scelto): solo le righe che segue lui; nella
+  vista per cliente i servizi di altri consulenti mostrano «·» (diverso da «—» = servizio assente); vale anche per l'Excel; responsabile del cliente (zona AZW);
   macrosettore/settore (principale o anche aggiuntivi); provincia e comune della sede; periodo 12/24/36/48 mesi
   (predefinito 24); solo clienti con email utilizzabile.
 - **Vista per cliente** (dal 19/12/2026, accanto all'elenco): una riga per cliente, una colonna per servizio (Legionella,
@@ -148,7 +156,7 @@ proposta, conferma, modifica e disattivazione. Solo i confermati valgono nei fil
   non usato; scartati indirizzi PEC: «pec», legalmail, postacert, arubapec, cert.) e gli indirizzi malformati; senza
   doppioni.
 - Schede: Elenco · Macrosettori dei clienti (proposte e conferme, invio AI) · Abbinamenti (macrocategorie) ·
-  Macrosettori e settori.
+  Consulenti (dal 19/12/2026) · Macrosettori e settori.
 - **Esportazione Excel** dell'elenco filtrato: una riga per cliente e macrocategoria, con la colonna «email da usare».
 - Guida della pagina (Navigazione/Guide.cs + vista).
 

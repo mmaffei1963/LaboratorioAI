@@ -7664,6 +7664,48 @@ namespace LaboratorioAI.Dati.Migrations
                     b.ToTable("MovimentiSpettanze", "provv");
                 });
 
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.NomeConsulente", b =>
+                {
+                    b.Property<int>("IdNomeConsulente")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdNomeConsulente"));
+
+                    b.Property<bool>("Attivo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("CodiceCommessaAzw")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("DataUltimaModifica")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("NomeDaMostrare")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("NomeUtenteModifica")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("NonConsulente")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.HasKey("IdNomeConsulente");
+
+                    b.HasIndex("CodiceCommessaAzw")
+                        .IsUnique();
+
+                    b.ToTable("NomiConsulenti", "clienti");
+                });
+
             modelBuilder.Entity("LaboratorioAI.Core.Entita.NotaCompilazione", b =>
                 {
                     b.Property<int>("IdNotaCompilazione")
