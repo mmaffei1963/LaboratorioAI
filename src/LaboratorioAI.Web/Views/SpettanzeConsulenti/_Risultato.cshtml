@@ -39,7 +39,10 @@
         {
             <div><div class="sottotesto">Acconti (sue fatture)</div><div style="font-size:1.5rem;font-weight:700">@Euro(r.Acconti)</div></div>
             <div><div class="sottotesto">@(r.Conguaglio >= 0 ? "Conguaglio a suo favore" : "Conguaglio a favore di MARE.A")</div><div style="font-size:1.5rem;font-weight:700;color:@(r.Conguaglio >= 0 ? "#15803D" : "#B91C1C")">@Euro(Math.Abs(r.Conguaglio))</div></div>
-            <div><div class="sottotesto">Docenze a ore (fatturate a parte)</div><div style="font-size:1.5rem;font-weight:700">@Euro(r.DocenzeOrarie)</div></div>
+            @* 19/12/2026: docenze a ore dei corsi pubblici: dovuto (ore registrate) − già fatturato (sue fatture FOR) = da fatturare *@
+            <div><div class="sottotesto">Docenze a ore: dovuto (ore registrate)</div><div style="font-size:1.5rem;font-weight:700">@Euro(r.DocenzeDovute)</div></div>
+            <div><div class="sottotesto">Docenze a ore: già fatturato (sue fatture «@(r.Consulente.CentriDocenzeOrarie ?? "—")»)</div><div style="font-size:1.5rem;font-weight:700">@Euro(r.DocenzeOrarie)</div></div>
+            <div><div class="sottotesto">Docenze a ore: @(r.DocenzeDaFatturare >= 0 ? "da fatturare" : "fatturato in più")</div><div style="font-size:1.5rem;font-weight:700;color:@(r.DocenzeDaFatturare > 0 ? "#B45309" : "inherit")">@Euro(Math.Abs(r.DocenzeDaFatturare))</div></div>
         }
     </div>
     <p class="sottotesto" style="margin-bottom:0">
@@ -114,6 +117,32 @@
         </div>
     </details>
 </section>
+
+@if (!r.Filtrato)
+{
+    <section class="riquadro" style="@(r.AvvisiDocenze.Count > 0 ? "border-left:4px solid #B45309" : "")">
+        <details@(r.AvvisiDocenze.Count > 0 ? " open" : "")>
+            <summary style="cursor:pointer;font-weight:600">Docenze a ore nei corsi pubblici (@r.Docenze.Count(d => !d.Annullata))@(r.AvvisiDocenze.Count > 0 ? $" – {r.AvvisiDocenze.Count} da controllare" : "")</summary>
+            <p class="sottotesto">Registrate a mano nella pagina «Docenze a ore» (ore × tariffa del contratto). I corsi aziendali con la sua commessa sono nella voce f).</p>
+            @if (r.AvvisiDocenze.Count > 0)
+            {
+                <ul>@foreach (var a in r.AvvisiDocenze) { <li>@a.Testo</li> }</ul>
+            }
+            <div class="tabella-scorrevole">
+                <table class="tabella">
+                    <thead><tr><th>Data</th><th>Corso</th><th>Tipo</th><th class="numerico">Ore</th><th class="numerico">€/h</th><th class="numerico">Importo</th><th>Note</th></tr></thead>
+                    <tbody>
+                    @foreach (var d in r.Docenze)
+                    {
+                        <tr style="@(d.Annullata ? "opacity:.55;text-decoration:line-through" : "")"><td>@d.Data.ToString("dd/MM/yyyy")</td><td>@d.Corso</td><td>@d.Tipo</td><td class="numerico">@d.Ore.ToString("0.##", it)</td><td class="numerico">@d.Tariffa.ToString("0.00", it)</td><td class="numerico">@Euro(MotoreDocenzeOrarie.Importo(d.Ore, d.Tariffa))</td><td>@(d.Annullata ? "Annullata: " + d.MotivoAnnullamento : d.Note)</td></tr>
+                    }
+                    @if (r.Docenze.Count == 0) { <tr><td colspan="7" class="sottotesto">Nessuna docenza a ore registrata nel @r.Anno.</td></tr> }
+                    </tbody>
+                </table>
+            </div>
+        </details>
+    </section>
+}
 
 <section class="riquadro">
     <details>

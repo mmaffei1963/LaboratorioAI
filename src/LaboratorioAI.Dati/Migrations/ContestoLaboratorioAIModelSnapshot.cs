@@ -1145,6 +1145,12 @@ namespace LaboratorioAI.Dati.Migrations
                         .HasPrecision(14, 2)
                         .HasColumnType("decimal(14,2)");
 
+                    b.Property<decimal>("DocenzeOrarieRegistrate")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m);
+
                     b.Property<int>("IdConsulentePercentuale")
                         .HasColumnType("int");
 
@@ -3905,6 +3911,14 @@ namespace LaboratorioAI.Dati.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
 
+                    b.Property<decimal?>("TariffaDocenzaAltro")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("decimal(8,2)");
+
+                    b.Property<decimal?>("TariffaDocenzaSicurezza")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("decimal(8,2)");
+
                     b.Property<DateTime?>("ValidoAl")
                         .HasColumnType("datetime2");
 
@@ -4371,6 +4385,73 @@ namespace LaboratorioAI.Dati.Migrations
                     b.HasIndex("IdClienteArcLab", "Revocato");
 
                     b.ToTable("DispositiviFidati", "portale");
+                });
+
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.DocenzaOrariaConsulente", b =>
+                {
+                    b.Property<int>("IdDocenzaOraria")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdDocenzaOraria"));
+
+                    b.Property<bool>("Annullata")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("AnnullataDa")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Corso")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("Data")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("DataAnnullamento")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("DataModifica")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("IdConsulentePercentuale")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ModificatoDa")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("MotivoAnnullamento")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<decimal>("Ore")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)");
+
+                    b.Property<decimal>("Tariffa")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("decimal(8,2)");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("IdDocenzaOraria");
+
+                    b.HasIndex("IdConsulentePercentuale", "Data");
+
+                    b.ToTable("DocenzeOrarieConsulenti", "provv");
                 });
 
             modelBuilder.Entity("LaboratorioAI.Core.Entita.DocumentoTipo", b =>
@@ -14423,6 +14504,15 @@ namespace LaboratorioAI.Dati.Migrations
                     b.HasOne("LaboratorioAI.Core.Entita.SchedaRischioMetodo", null)
                         .WithMany()
                         .HasForeignKey("IdSchedaRischioMetodo")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.DocenzaOrariaConsulente", b =>
+                {
+                    b.HasOne("LaboratorioAI.Core.Entita.ConsulentePercentuale", null)
+                        .WithMany()
+                        .HasForeignKey("IdConsulentePercentuale")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

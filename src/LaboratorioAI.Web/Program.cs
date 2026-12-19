@@ -189,6 +189,7 @@ builder.Services.AddScoped<LaboratorioAI.Dati.Limiti.ServizioSegnalazioniLimiti>
 builder.Services.AddScoped<IRepositoryGiudiziArcLab, RepositoryGiudiziArcLab>();
 builder.Services.AddScoped<LaboratorioAI.Dati.Validazione.ServizioValidazioneGiudizio>();
 builder.Services.AddScoped<LaboratorioAI.Dati.Provvigioni.ServizioSpettanzeConsulenti>();
+builder.Services.AddScoped<LaboratorioAI.Dati.Provvigioni.ServizioDocenzeOrarie>();   // 19/12/2026: docenze a ore dei corsi pubblici
 builder.Services.AddScoped<LaboratorioAI.IA.ProponiCategorieMatrici>();
 builder.Services.AddHostedService<LaboratorioAI.Web.Servizi.ServizioEstrazioneLimiti>();
 builder.Services.AddScoped<IRepositoryRicercaErrori, RepositoryRicercaErrori>();

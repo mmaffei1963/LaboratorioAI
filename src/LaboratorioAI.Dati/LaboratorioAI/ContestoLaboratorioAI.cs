@@ -182,6 +182,7 @@ public class ContestoLaboratorioAI : DbContext
     public DbSet<VociGruppoSpettanze> VociGruppiSpettanze => Set<VociGruppoSpettanze>();
     public DbSet<AzwFatturaConsulente> AzwFattureConsulenti => Set<AzwFatturaConsulente>();
     public DbSet<AnnoSpettanzeChiuso> AnniSpettanzeChiusi => Set<AnnoSpettanzeChiuso>();
+    public DbSet<DocenzaOrariaConsulente> DocenzeOrarieConsulenti => Set<DocenzaOrariaConsulente>();   // 19/12/2026
     public DbSet<MovimentoSpettanzaArchiviato> MovimentiSpettanze => Set<MovimentoSpettanzaArchiviato>();
 
     // Cruscotto Direzione (13/10/2026)

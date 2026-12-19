@@ -160,6 +160,9 @@ public static class Permessi
     /// <summary>Spettanze dei consulenti a percentuale: il consulente vede solo le proprie (19/10/2026).</summary>
     public const string SpettanzeProprie = "spettanze.proprie";
 
+    /// <summary>19/12/2026: inserire, modificare e annullare le docenze a ore dei corsi pubblici (solo quel riquadro).</summary>
+    public const string SpettanzeDocenze = "spettanze.docenze";
+
     // ── Clienti da seguire ─────────────────────────────────────────
     /// <summary>Andamento dei clienti (fatturato e campioni), registro azioni, proposta di assegnazione.</summary>
     public const string ClientiSeguire = "clienti.seguire";
@@ -265,7 +268,7 @@ public static class Permessi
         RicercaErroriVisualizza,
         MonitorTemperatureVisualizza, MonitorTemperatureLimiti,
         StatisticheVisualizza,
-        ProvvigioniGestisci, ProvvigioniProprie, ProvvigioniChiudi, ProvvigioniConsulta, SpettanzeProprie,
+        ProvvigioniGestisci, ProvvigioniProprie, ProvvigioniChiudi, ProvvigioniConsulta, SpettanzeProprie, SpettanzeDocenze,
         RapportiniCompila, RapportiniGestione,
         ClientiSeguire, ClientiGestisci, ClientiSubentri, ClientiPerServizio, ClientiCodicePortale,
         DirezioneConsulta, DirezioneGestisci, ConsuntiviConsulta, RicercaFattureConsulta, CompensiSociConsulta, CompensiSociGestisci,

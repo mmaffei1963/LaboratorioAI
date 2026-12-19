@@ -1,0 +1,133 @@
+@using System.Globalization
+@using LaboratorioAI.Core.Provvigioni
+@model LaboratorioAI.Web.Controllers.ModelloDocenzeOrarie
+@{
+    ViewData["Titolo"] = "Docenze a ore";
+    var it = CultureInfo.GetCultureInfo("it-IT");
+    string Num(decimal? v) => v is decimal d ? d.ToString("0.##", it) : "";
+    string Euro(decimal v) => v.ToString("N2", it) + " €";
+    var e = Model.Elenco;
+    var c = e?.Consulente;
+    var anni = Enumerable.Range(2025, DateTime.Today.Year - 2025 + 1).Reverse().ToList();
+    var m = Model.InModifica;
+    var avvisi = e?.Avvisi.ToLookup(a => a.IdDocenzaOraria);
+}
+@* 19/12/2026 (Mirko): docenze a ore dei corsi pubblici. Permesso «spettanze.docenze»: solo questo riquadro, niente compensi. *@
+
+<div class="barra-strumenti">
+    <div>
+        <h1>Docenze a ore</h1>
+        <p class="sottotitolo">Le ore di docenza dei consulenti nei <strong>corsi pubblici</strong> (corsi senza commessa del consulente nelle fatture).
+            Una riga per giorno di docenza. I corsi aziendali fatturati con la commessa del consulente <strong>non</strong> vanno qui:
+            sono già pagati in percentuale (voce f).</p>
+    </div>
+</div>
+
+@if (TempData["Messaggio"] is string msg) { <section class="riquadro"><strong>@msg</strong></section> }
+@if (TempData["Errore"] is string err) { <section class="riquadro" style="border-left:4px solid #B91C1C"><strong>@err</strong></section> }
+
+<section class="riquadro">
+    <div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center">
+        <span class="sottotesto">Consulente:</span>
+        @foreach (var x in Model.Consulenti)
+        {
+            <a class="pulsante @(c?.IdConsulentePercentuale == x.IdConsulentePercentuale ? "" : "pulsante-tenue")" href="@Url.Action("Index", new { id = x.IdConsulentePercentuale, anno = Model.Anno })">@x.Nome</a>
+        }
+        <span class="sottotesto" style="margin-left:1rem">Anno:</span>
+        @foreach (var a in anni)
+        {
+            <a class="pulsante @(a == Model.Anno ? "" : "pulsante-tenue")" href="@Url.Action("Index", new { id = c?.IdConsulentePercentuale, anno = a })">@a</a>
+        }
+    </div>
+</section>
+
+@if (e is not null)
+{
+    @if (e.AnnoChiuso)
+    {
+        <section class="riquadro"><strong>L'anno @e.Anno è chiuso: le docenze si possono solo guardare.</strong></section>
+    }
+    else
+    {
+        <section class="riquadro" id="modulo-docenza">
+            <h2 style="margin-top:0">@(m is null ? $"Nuova docenza di {c!.Nome}" : $"Modifica della docenza del {m.Data:dd/MM/yyyy}")</h2>
+            <form method="post" asp-action="Salva" class="griglia-filtri">
+                <input type="hidden" name="idConsulentePercentuale" value="@c!.IdConsulentePercentuale" />
+                @if (m is not null) { <input type="hidden" name="idDocenzaOraria" value="@m.IdDocenzaOraria" /> }
+                <label>Data<input type="date" name="data" value="@((m?.Data ?? DateTime.Today).ToString("yyyy-MM-dd"))" required /></label>
+                <label style="flex:1;min-width:18rem">Corso<input type="text" name="corso" value="@m?.Corso" maxlength="200" required placeholder="es. Formazione lavoratori – parte specifica" /></label>
+                <label>Tipo
+                    <select name="tipo">
+                        @foreach (var t in MotoreDocenzeOrarie.Tipi)
+                        {
+                            <option value="@t" selected="@((m?.Tipo ?? MotoreDocenzeOrarie.Sicurezza) == t)">@(t == MotoreDocenzeOrarie.Sicurezza ? "Sicurezza nei luoghi di lavoro" : "Altro corso")</option>
+                        }
+                    </select>
+                </label>
+                <label>Ore<input type="text" name="ore" value="@Num(m?.Ore)" required style="width:4rem" placeholder="4" /></label>
+                <label title="Vuota = tariffa del contratto valido alla data della docenza">Tariffa €/h<input type="text" name="tariffa" value="@Num(m?.Tariffa)" style="width:5rem" placeholder="contratto" /></label>
+                <label style="flex:1;min-width:16rem">Note (obbligatorie se la tariffa è diversa dal contratto)<input type="text" name="note" value="@m?.Note" maxlength="500" /></label>
+                <button type="submit" class="pulsante">@(m is null ? "Aggiungi" : "Salva")</button>
+                @if (m is not null) { <a class="pulsante pulsante-tenue" href="@Url.Action("Index", new { id = c.IdConsulentePercentuale, anno = Model.Anno })">Lascia stare</a> }
+            </form>
+            <p class="sottotesto" style="margin-bottom:0">Tariffe del contratto @(e.Anno == DateTime.Today.Year ? "di oggi" : $"al 31/12/{e.Anno}"):
+                sicurezza <strong>@(e.TariffaSicurezzaOggi is decimal ts ? ts.ToString("0.00", it) + " €/h" : "non indicata")</strong>,
+                altro <strong>@(e.TariffaAltroOggi is decimal ta ? ta.ToString("0.00", it) + " €/h" : "non indicata")</strong>.
+                Se manca, va inserita nel contratto (Spettanze consulenti) oppure scritta qui con una nota.</p>
+        </section>
+    }
+
+    @if (e.Avvisi.Count > 0)
+    {
+        <section class="riquadro" style="border-left:4px solid #B45309">
+            <strong>Possibili doppi conteggi da controllare</strong>
+            <ul style="margin:0.4rem 0 0">
+                @foreach (var a in e.Avvisi) { <li>@a.Testo</li> }
+            </ul>
+        </section>
+    }
+
+    <section class="riquadro">
+        <h2 style="margin-top:0">Docenze @e.Anno di @c!.Nome</h2>
+        <p class="sottotesto">@Num(e.Ore) ore, @Euro(e.Dovuto) (ore × tariffa, senza le annullate).</p>
+        <div class="tabella-scorrevole">
+            <table class="tabella">
+                <thead><tr><th>Data</th><th>Corso</th><th>Tipo</th><th class="numerico">Ore</th><th class="numerico">€/h</th><th class="numerico">Importo</th><th>Note</th><th>Ultima modifica</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var d in e.Docenze)
+                    {
+                        <tr style="@(d.Annullata ? "opacity:.55;text-decoration:line-through" : "")@(avvisi![d.IdDocenzaOraria].Any() ? ";background:#FFF7D6" : "")">
+                            <td>@d.Data.ToString("dd/MM/yyyy")</td>
+                            <td>@d.Corso</td>
+                            <td>@d.Tipo</td>
+                            <td class="numerico">@Num(d.Ore)</td>
+                            <td class="numerico">@d.Tariffa.ToString("0.00", it)</td>
+                            <td class="numerico">@Euro(MotoreDocenzeOrarie.Importo(d.Ore, d.Tariffa))</td>
+                            <td>@d.Note</td>
+                            <td class="sottotesto">@d.ModificatoDa @d.DataModifica.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                            <td style="text-decoration:none">
+                                @if (d.Annullata)
+                                {
+                                    <span class="sottotesto">Annullata da @d.AnnullataDa il @(d.DataAnnullamento?.ToLocalTime().ToString("dd/MM/yyyy")): @d.MotivoAnnullamento</span>
+                                }
+                                else if (!e.AnnoChiuso)
+                                {
+                                    <a class="pulsante pulsante-tenue" href="@Url.Action("Index", new { id = c.IdConsulentePercentuale, anno = Model.Anno, modifica = d.IdDocenzaOraria })#modulo-docenza">Modifica</a>
+                                    <form method="post" asp-action="Annulla" style="display:inline-flex;gap:0.3rem;align-items:center"
+                                          onsubmit="const m = prompt('Motivo dell’annullamento (obbligatorio):'); if (!m || !m.trim()) return false; this.motivo.value = m; return true;">
+                                        <input type="hidden" name="idDocenzaOraria" value="@d.IdDocenzaOraria" />
+                                        <input type="hidden" name="idConsulentePercentuale" value="@c.IdConsulentePercentuale" />
+                                        <input type="hidden" name="anno" value="@Model.Anno" />
+                                        <input type="hidden" name="motivo" />
+                                        <button type="submit" class="pulsante pulsante-tenue">Annulla</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    @if (e.Docenze.Count == 0) { <tr><td colspan="9" class="sottotesto">Nessuna docenza registrata nel @e.Anno.</td></tr> }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}

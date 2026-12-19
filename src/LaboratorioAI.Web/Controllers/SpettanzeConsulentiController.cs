@@ -101,7 +101,13 @@ public class SpettanzeConsulentiController : Controller
             ws.Cell(riga, 1).Value = "Acconti"; ws.Cell(riga++, 2).Value = r.Acconti;
             ws.Cell(riga, 1).Value = "Conguaglio (maturato − acconti)"; ws.Cell(riga++, 2).Value = r.Conguaglio;
         }
-        ws.Cell(riga, 1).Value = "Docenze a ore (fatturate a parte)"; ws.Cell(riga, 2).Value = r.DocenzeOrarie;
+        // 19/12/2026: docenze a ore dei corsi pubblici: dovuto (ore registrate), già fatturato (fatture FOR), da fatturare.
+        if (!r.Filtrato)
+        {
+            ws.Cell(riga, 1).Value = "Docenze a ore: dovuto (ore registrate)"; ws.Cell(riga++, 2).Value = r.DocenzeDovute;
+        }
+        ws.Cell(riga, 1).Value = "Docenze a ore: già fatturato (sue fatture)"; ws.Cell(riga, 2).Value = r.DocenzeOrarie;
+        if (!r.Filtrato) { riga++; ws.Cell(riga, 1).Value = "Docenze a ore: da fatturare"; ws.Cell(riga, 2).Value = r.DocenzeDaFatturare; }
         ws.Range(4, 2, riga, 2 + nomi.Count + 3).Style.NumberFormat.Format = "#,##0.00";
 
         var wa = libro.Worksheets.Add("Per anno fattura");
@@ -127,6 +133,15 @@ public class SpettanzeConsulentiController : Controller
         {
             f.Data, f.Documento, f.Centro, f.Voce, f.Importo, Tipo = f.DocenzaOraria ? "Docenza a ore" : "Acconto"
         }));
+        if (!r.Filtrato)
+        {
+            var wd = libro.Worksheets.Add("Docenze a ore");
+            wd.Cell(1, 1).InsertTable(r.Docenze.Select(d => new
+            {
+                d.Data, d.Corso, d.Tipo, d.Ore, TariffaOraria = d.Tariffa, Importo = MotoreDocenzeOrarie.Importo(d.Ore, d.Tariffa),
+                Note = d.Note ?? "", Stato = d.Annullata ? "Annullata: " + d.MotivoAnnullamento : "Valida"
+            }).ToList());
+        }
         foreach (var w in libro.Worksheets) w.Columns().AdjustToContents();
         return libro;
     }
@@ -176,7 +191,8 @@ public class SpettanzeConsulentiController : Controller
     [RichiedePermesso(Permessi.ProvvigioniGestisci)]
     public async Task<IActionResult> SalvaContratto(int idContrattoConsulente, int idConsulentePercentuale, DateTime validoDal, DateTime? validoAl,
         string? riferimento, string? percConsulenza, string? percCampionamento, string? percCampionamentoEsterne, string? percAnalisiClienti, string? percPrimoAnnoServizi,
-        string? percFormazioneAltri, string? percDocenza, string? percTarature, int mesiPrimoAnno, bool annullato, string? note, int anno, CancellationToken ct)
+        string? percFormazioneAltri, string? percDocenza, string? percTarature, int mesiPrimoAnno, bool annullato, string? note, int anno,
+        string? tariffaDocenzaSicurezza, string? tariffaDocenzaAltro, CancellationToken ct)
     {
         // percentuali come testo: «50», «7,5» o «7.5» indipendentemente dalla lingua del server
         static decimal? P(string? s) => decimal.TryParse((s ?? "").Trim().Replace(',', '.'), System.Globalization.NumberStyles.Number,
@@ -188,7 +204,8 @@ public class SpettanzeConsulentiController : Controller
             PercCampionamentoEsterne = P(percCampionamentoEsterne),
             PercAnalisiClienti = P(percAnalisiClienti) ?? 0m, PercPrimoAnnoServizi = P(percPrimoAnnoServizi) ?? 0m,
             PercFormazioneAltri = P(percFormazioneAltri) ?? 0m, PercDocenza = P(percDocenza) ?? 0m, PercTarature = P(percTarature),
-            MesiPrimoAnno = mesiPrimoAnno, Annullato = annullato, Note = note
+            MesiPrimoAnno = mesiPrimoAnno, Annullato = annullato, Note = note,
+            TariffaDocenzaSicurezza = P(tariffaDocenzaSicurezza), TariffaDocenzaAltro = P(tariffaDocenzaAltro)   // 19/12/2026
         };
         var err = await _servizio.SalvaContrattoAsync(dati, Operatore, ct);
         if (err is null)

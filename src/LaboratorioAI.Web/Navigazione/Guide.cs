@@ -128,6 +128,10 @@ public static class Guide
         new("Provvigioni", "Provvigioni",
             "Provvigioni dei commerciali sugli incassi AZW, per trimestre; importazione, chiusura trimestri, convenzioni.",
             new[] { "/Provvigioni" }, Permessi.ProvvigioniGestisci + "|" + Permessi.ProvvigioniConsulta, new DateOnly(2026, 10, 11)),
+        // 19/12/2026: docenze a ore dei corsi pubblici (permesso spettanze.docenze).
+        new("DocenzeOrarie", "Docenze a ore",
+            "Registrare le ore di docenza dei consulenti nei corsi pubblici: data, corso, ore, tariffa del contratto; annullare con motivo.",
+            new[] { "/DocenzeOrarie" }, Permessi.SpettanzeDocenze, new DateOnly(2026, 12, 19)),
         new("AccordiProvvigioni", "Accordi provvigioni",
             "Regole delle provvigioni: voci, percentuali, basi di calcolo e premio, per versioni con data di validità.",
             new[] { "/AccordiProvvigioni" }, Permessi.ProvvigioniGestisci + "|" + Permessi.ProvvigioniConsulta, new DateOnly(2026, 10, 11)),

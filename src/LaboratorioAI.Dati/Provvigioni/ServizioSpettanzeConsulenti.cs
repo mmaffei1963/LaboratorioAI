@@ -46,6 +46,13 @@ public sealed record RisultatoSpettanze(
     /// <summary>22/10/2026: spettanze per anno della fattura (es. incassi 2026 di fatture 2026 e di fatture 2025).</summary>
     public IReadOnlyList<RigaAnnoFatturaSpettanze> PerAnnoFattura { get; init; } = [];
     public bool Filtrato => Filtro?.Attivo == true;
+
+    // 19/12/2026: docenze a ore dei corsi pubblici registrate a mano. DocenzeOrarie (sopra) = già fatturato (sue fatture FOR).
+    public IReadOnlyList<DocenzaOrariaConsulente> Docenze { get; init; } = [];
+    public IReadOnlyList<AvvisoDocenza> AvvisiDocenze { get; init; } = [];
+    /// <summary>Dovuto delle docenze a ore registrate (ore × tariffa) nell'anno.</summary>
+    public decimal DocenzeDovute { get; init; }
+    public decimal DocenzeDaFatturare => DocenzeDovute - DocenzeOrarie;
 }
 
 /// <summary>
@@ -202,9 +209,19 @@ public sealed class ServizioSpettanzeConsulenti
         var acconti = chiuso?.Acconti ?? fatture.Where(f => !f.DocenzaOraria).Sum(f => f.Importo);
         var docenze = chiuso?.DocenzeOrarie ?? fatture.Where(f => f.DocenzaOraria).Sum(f => f.Importo);
         if (chiuso is null && anno == DateTime.Today.Year && !filtrato) avvisi.Add("Anno in corso: il maturato cresce con gli incassi; il conguaglio si determina al 31 dicembre.");
+
+        // 19/12/2026: docenze a ore registrate a mano (solo nella vista dell'anno, come acconti e conguaglio).
+        var registrate = filtrato ? new List<DocenzaOrariaConsulente>()
+            : await _db.DocenzeOrarieConsulenti.AsNoTracking()
+                .Where(d => d.IdConsulentePercentuale == idConsulente && d.Data >= new DateTime(anno, 1, 1) && d.Data <= new DateTime(anno, 12, 31))
+                .OrderBy(d => d.Data).ThenBy(d => d.IdDocenzaOraria).ToListAsync(ct);
+        var avvisiDocenze = filtrato ? new List<AvvisoDocenza>() : await ServizioDocenzeOrarie.AvvisiAsync(_db, c, registrate, ct);
+        if (avvisiDocenze.Count > 0) avvisi.Add($"Docenze a ore: {avvisiDocenze.Count} possibili doppi conteggi da controllare (vedi il riquadro delle docenze).");
+        var dovute = chiuso?.DocenzeOrarieRegistrate ?? MotoreDocenzeOrarie.Dovuto(registrate, anno);
         return new RisultatoSpettanze(c, anno, chiuso, ultima, movimenti, mesi, clienti, fatture, perVoce, maturato, acconti, docenze, avvisi)
         {
-            Filtro = filtrato ? filtro : null, IncassiDal = dal, IncassiAl = al, PerAnnoFattura = perAnnoFattura
+            Filtro = filtrato ? filtro : null, IncassiDal = dal, IncassiAl = al, PerAnnoFattura = perAnnoFattura,
+            Docenze = registrate, AvvisiDocenze = avvisiDocenze, DocenzeDovute = filtrato ? 0m : dovute
         };
     }
 
@@ -225,6 +242,7 @@ public sealed class ServizioSpettanzeConsulenti
             var a = new AnnoSpettanzeChiuso
             {
                 IdConsulentePercentuale = idConsulente, Anno = anno, Maturato = r.Maturato, Acconti = r.Acconti, DocenzeOrarie = r.DocenzeOrarie,
+                DocenzeOrarieRegistrate = r.DocenzeDovute,   // 19/12/2026
                 Conguaglio = r.Conguaglio, DataChiusura = DateTime.UtcNow, ChiusoDa = chiusoDa, DataImportazioneAzw = ultima.DataOra,
                 Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim()[..Math.Min(note.Trim().Length, 1000)]
             };
@@ -266,6 +284,8 @@ public sealed class ServizioSpettanzeConsulenti
         foreach (var p in new decimal?[] { dati.PercConsulenza, dati.PercCampionamento, dati.PercCampionamentoEsterne, dati.PercAnalisiClienti, dati.PercPrimoAnnoServizi, dati.PercFormazioneAltri, dati.PercDocenza, dati.PercTarature })
             if (p is < 0m or > 100m) return "Le percentuali vanno da 0 a 100.";
         if (dati.MesiPrimoAnno is < 1 or > 60) return "Mesi del primo anno: da 1 a 60.";
+        if (dati.TariffaDocenzaSicurezza is < 0m or > MotoreDocenzeOrarie.TariffaMassima || dati.TariffaDocenzaAltro is < 0m or > MotoreDocenzeOrarie.TariffaMassima)
+            return "Tariffa oraria delle docenze non valida.";
         ContrattoConsulente k;
         if (dati.IdContrattoConsulente > 0)
         {
@@ -283,7 +303,8 @@ public sealed class ServizioSpettanzeConsulenti
         k.ValidoDal = dati.ValidoDal.Date; k.ValidoAl = dati.ValidoAl?.Date; k.Riferimento = Pulisci(dati.Riferimento);
         k.PercConsulenza = dati.PercConsulenza; k.PercCampionamento = dati.PercCampionamento; k.PercCampionamentoEsterne = dati.PercCampionamentoEsterne; k.PercAnalisiClienti = dati.PercAnalisiClienti;
         k.PercPrimoAnnoServizi = dati.PercPrimoAnnoServizi; k.PercFormazioneAltri = dati.PercFormazioneAltri; k.PercDocenza = dati.PercDocenza;
-        k.PercTarature = dati.PercTarature; k.MesiPrimoAnno = dati.MesiPrimoAnno; k.Annullato = dati.Annullato; k.Note = Pulisci(dati.Note);
+        k.PercTarature = dati.PercTarature; k.MesiPrimoAnno = dati.MesiPrimoAnno;
+        k.TariffaDocenzaSicurezza = dati.TariffaDocenzaSicurezza; k.TariffaDocenzaAltro = dati.TariffaDocenzaAltro;   // 19/12/2026 k.Annullato = dati.Annullato; k.Note = Pulisci(dati.Note);
         k.ModificatoDa = modificatoDa; k.DataModifica = DateTime.UtcNow;
         await _db.SaveChangesAsync(ct);
         return null;

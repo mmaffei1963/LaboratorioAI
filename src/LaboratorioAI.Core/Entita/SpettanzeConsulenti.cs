@@ -57,6 +57,10 @@ public class ContrattoConsulente
     /// <summary>g) tarature su attrezzature del cliente; vuoto = non previste dal contratto.</summary>
     public decimal? PercTarature { get; set; }
     public int MesiPrimoAnno { get; set; } = 12;
+    /// <summary>19/12/2026: tariffa oraria delle docenze nei corsi pubblici di sicurezza; vuoto = non indicata.</summary>
+    public decimal? TariffaDocenzaSicurezza { get; set; }
+    /// <summary>19/12/2026: tariffa oraria delle altre docenze nei corsi pubblici; vuoto = non indicata.</summary>
+    public decimal? TariffaDocenzaAltro { get; set; }
     public bool Annullato { get; set; }
     public string? Note { get; set; }
     public string ModificatoDa { get; set; } = "";
@@ -97,11 +101,38 @@ public class AnnoSpettanzeChiuso
     public decimal Maturato { get; set; }
     public decimal Acconti { get; set; }
     public decimal DocenzeOrarie { get; set; }
+    /// <summary>19/12/2026: dovuto delle docenze a ore registrate a mano (ore × tariffa), congelato alla chiusura.</summary>
+    public decimal DocenzeOrarieRegistrate { get; set; }
     public decimal Conguaglio { get; set; }
     public DateTime DataChiusura { get; set; }
     public string ChiusoDa { get; set; } = "";
     public DateTime? DataImportazioneAzw { get; set; }
     public string? Note { get; set; }
+}
+
+/// <summary>
+/// 19/12/2026 (Mirko): docenza a ore in un corso pubblico (righe di fattura senza commessa), registrata a mano.
+/// Dovuto = ore × tariffa (tariffa dal contratto alla data; diversa solo con nota). I corsi aziendali con la commessa
+/// del consulente restano nella voce f). Nessuna cancellazione: si annulla con motivo. Anno chiuso = non si cambia.
+/// </summary>
+public class DocenzaOrariaConsulente
+{
+    public int IdDocenzaOraria { get; set; }
+    public int IdConsulentePercentuale { get; set; }
+    public DateTime Data { get; set; }
+    public string Corso { get; set; } = "";
+    /// <summary>«Sicurezza» o «Altro» (<see cref="LaboratorioAI.Core.Provvigioni.MotoreDocenzeOrarie"/>).</summary>
+    public string Tipo { get; set; } = "";
+    public decimal Ore { get; set; }
+    public decimal Tariffa { get; set; }
+    /// <summary>Obbligatoria se la tariffa è diversa da quella del contratto.</summary>
+    public string? Note { get; set; }
+    public bool Annullata { get; set; }
+    public DateTime? DataAnnullamento { get; set; }
+    public string? AnnullataDa { get; set; }
+    public string? MotivoAnnullamento { get; set; }
+    public string ModificatoDa { get; set; } = "";
+    public DateTime DataModifica { get; set; }
 }
 
 /// <summary>Movimento di un anno chiuso (congelato).</summary>

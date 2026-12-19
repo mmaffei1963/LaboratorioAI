@@ -2746,3 +2746,34 @@ Richiesta di Mirko.
 - File: Core/ClientiPerServizio/VistaPerCliente.cs, Web/Servizi/ServizioClientiPerServizio.cs,
   Web/Controllers/ClientiPerServizioController.cs, Views/ClientiPerServizio/Index.cshtml, wwwroot/js/moduli/clienti-per-servizio.js,
   Views/Guide/_ClientiPerServizio.cshtml, docs/definizioni/definizione-clienti-per-servizio.md, tests/…/NomiConsulentiTest.cs.
+
+## 19/12/2026 – Spettanze consulenti: docenze a ore nei corsi pubblici
+Segnalazione di Remedia (docenze nei corsi pubblici mancanti), decisioni di Mirko. Definizione: docs/definizioni/definizione-docenze-orarie.md.
+- Analisi (sola lettura): le righe dei corsi pubblici 2026 (O62, OHA, FPS, FOA) non hanno la COMMESSA, quindi non entrano
+  nella voce f); Remedia nel 2026 non ha fatture sul centro FOR. Le sue ore non risultavano da nessuna parte.
+- **Pagina nuova «Docenze a ore»** (`/DocenzeOrarie`, menu vicino a Spettanze consulenti): per consulente e anno, una riga
+  per giorno di docenza (data, corso, tipo Sicurezza/Altro, ore, tariffa, note). Tariffa vuota = quella del contratto alla
+  data; diversa solo con nota obbligatoria. Modifica; annullamento con motivo (nessuna cancellazione). Anno chiuso = solo lettura.
+  Avvisi di possibile doppio conteggio: stessa docenza due volte; fatture di formazione con la sua commessa (voce f) da 7
+  giorni prima a 60 giorni dopo la docenza.
+- **Permesso nuovo «spettanze.docenze»** (in Permessi.Tutti e nel catalogo): solo questa pagina, niente compensi, contratti
+  o riepiloghi. Da assegnare (Mirko e Selene).
+- **Contratti**: due campi nuovi «Docenza sicurezza €/h» e «Docenza altro €/h» (vuoti = non indicati). Vanno compilati nei
+  contratti dei tre consulenti (nessun anno è chiuso in produzione, si possono mettere nei contratti attuali).
+- **Spettanze consulenti / Le mie spettanze**: «Docenze a ore» diventa dovuto (ore registrate) · già fatturato (sue fatture
+  FOR) · da fatturare; riquadro con l'elenco delle docenze e gli avvisi; Excel con le tre righe e il foglio «Docenze a ore».
+  La chiusura dell'anno congela anche il dovuto delle docenze. Il conguaglio a percentuale non cambia.
+- Audit: «spettanze.docenza.nuova / modifica / annullata» (con tariffa del contratto e segno «diversa dal contratto»).
+- **Migrazione `20261219184557_DocenzeOrarieConsulenti`** (approvata): tabella `provv.DocenzeOrarieConsulenti`; colonne
+  `TariffaDocenzaSicurezza`, `TariffaDocenzaAltro` in `provv.ContrattiConsulenti`; `DocenzeOrarieRegistrate` in
+  `provv.AnniSpettanzeChiusi`. Applicata a LaboratorioAI_Test.
+- Provato in Edge su LaboratorioAI_Test (contratto di prova di Remedia con le tariffe; docenze di prova poi annullate):
+  tariffa dal contratto, errore senza nota con tariffa diversa, 2,5 ore, avviso «inserita due volte», annullamento con
+  motivo, riepilogo nelle Spettanze.
+- Test: `DocenzeOrarieTest` (11). 1093 test superati.
+- File: Core/Entita/SpettanzeConsulenti.cs, Core/Provvigioni/MotoreDocenzeOrarie.cs (nuovo), Core/Costanti/Permessi.cs,
+  Dati/…/DatiIniziali.cs, ConfigurazioniSpettanzeConsulenti.cs, ContestoLaboratorioAI.cs, Migrations/20261219184557_DocenzeOrarieConsulenti,
+  Dati/Provvigioni/ServizioSpettanzeConsulenti.cs, ServizioDocenzeOrarie.cs (nuovo), Web/Controllers/DocenzeOrarieController.cs (nuovo),
+  SpettanzeConsulentiController.cs, Views/DocenzeOrarie/Index.cshtml (nuova), Views/SpettanzeConsulenti/Index.cshtml, _Risultato.cshtml,
+  Navigazione/MenuApplicazione.cs, Guide.cs, Views/Guide/_DocenzeOrarie.cshtml (nuova), Program.cs,
+  docs/definizioni/definizione-docenze-orarie.md (nuova), LEGGIMI.md, tests.

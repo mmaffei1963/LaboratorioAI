@@ -152,6 +152,7 @@ public static class MenuApplicazione
             new("Segnalatori", "/Segnalatori", Permessi.ProvvigioniGestisci + "|" + Permessi.ProvvigioniConsulta, "Chi ci porta clienti (enti, studi, consulenti, MARE.A), con le condizioni e i clienti segnalati."),
             new("Compensi segnalatori", "/Segnalatori/Compensi", Permessi.ProvvigioniGestisci + "|" + Permessi.ProvvigioniConsulta, "Compensi dovuti ai segnalatori, calcolati sugli incassi, per trimestre e per cliente."),
             new("Spettanze consulenti", "/SpettanzeConsulenti", Permessi.ProvvigioniGestisci + "|" + Permessi.ProvvigioniConsulta, "Compensi dei consulenti a percentuale (De Angelis, Bacchiani, Remedia): maturato sugli incassi, acconti e conguaglio annuale."),
+            new("Docenze a ore", "/DocenzeOrarie", Permessi.SpettanzeDocenze, "Ore di docenza dei consulenti nei corsi pubblici: data, corso, ore e tariffa del contratto."),   // 19/12/2026
             new("Ricerca fatture per descrizione", "/RicercaFatture", Permessi.RicercaFattureConsulta, "Fatture di vendita e costi AZW cercati per testo, area, cliente/fornitore, chi ha fatto il lavoro e chi gestisce il cliente, con riquadri dei totali ed Excel."),
             new("Consuntivo per area", "/Consuntivi", Permessi.ConsuntiviConsulta, "Costi e ricavi per area da AZW, con contributo dell'amministrazione, confronto con l'anno prima e andamento mensile (riservato ai soci)."),
         }),

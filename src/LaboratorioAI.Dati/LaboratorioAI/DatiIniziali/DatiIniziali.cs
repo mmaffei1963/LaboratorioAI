@@ -255,6 +255,7 @@ public static class Popolamento
         (Permessi.ProvvigioniChiudi,     "Provvigioni: chiusura del trimestre",                            AreaFunzionale.Provvigioni),
         (Permessi.ProvvigioniConsulta,   "Provvigioni e accordi: consultazione in sola lettura (soci)",    AreaFunzionale.Provvigioni),
         (Permessi.SpettanzeProprie,      "Spettanze: il consulente a percentuale vede solo le proprie",   AreaFunzionale.Provvigioni),
+        (Permessi.SpettanzeDocenze,      "Spettanze: inserire, modificare e annullare le docenze a ore dei corsi pubblici (solo quel riquadro)", AreaFunzionale.Provvigioni),
 
         (Permessi.RapportiniCompila,  "Rapportini di consulenza: compilare e inviare i propri",                    AreaFunzionale.Consulenze),
         (Permessi.RapportiniGestione, "Rapportini di consulenza: gestire tutti (correzioni, conferma, annullamento)", AreaFunzionale.Consulenze),

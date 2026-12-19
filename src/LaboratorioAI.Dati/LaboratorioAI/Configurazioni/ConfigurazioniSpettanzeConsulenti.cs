@@ -35,6 +35,30 @@ public class ConfigurazioneContrattoConsulente : IEntityTypeConfiguration<Contra
                      nameof(ContrattoConsulente.PercAnalisiClienti), nameof(ContrattoConsulente.PercPrimoAnnoServizi),
                      nameof(ContrattoConsulente.PercFormazioneAltri), nameof(ContrattoConsulente.PercDocenza), nameof(ContrattoConsulente.PercTarature) })
             e.Property(p).HasPrecision(6, 3);
+        e.Property(x => x.TariffaDocenzaSicurezza).HasPrecision(8, 2);   // 19/12/2026
+        e.Property(x => x.TariffaDocenzaAltro).HasPrecision(8, 2);
+        e.HasOne<ConsulentePercentuale>().WithMany().HasForeignKey(x => x.IdConsulentePercentuale).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+// 19/12/2026: docenze a ore dei corsi pubblici, registrate a mano.
+public class ConfigurazioneDocenzaOrariaConsulente : IEntityTypeConfiguration<DocenzaOrariaConsulente>
+{
+    public void Configure(EntityTypeBuilder<DocenzaOrariaConsulente> e)
+    {
+        e.ToTable("DocenzeOrarieConsulenti", "provv");
+        e.HasKey(x => x.IdDocenzaOraria);
+        e.Property(x => x.Data).HasColumnType("date");
+        e.Property(x => x.Corso).HasMaxLength(200).IsRequired();
+        e.Property(x => x.Tipo).HasMaxLength(20).IsRequired();
+        e.Property(x => x.Ore).HasPrecision(6, 2);
+        e.Property(x => x.Tariffa).HasPrecision(8, 2);
+        e.Property(x => x.Note).HasMaxLength(500);
+        e.Property(x => x.Annullata).HasDefaultValue(false);
+        e.Property(x => x.AnnullataDa).HasMaxLength(100);
+        e.Property(x => x.MotivoAnnullamento).HasMaxLength(500);
+        e.Property(x => x.ModificatoDa).HasMaxLength(100).IsRequired();
+        e.HasIndex(x => new { x.IdConsulentePercentuale, x.Data });
         e.HasOne<ConsulentePercentuale>().WithMany().HasForeignKey(x => x.IdConsulentePercentuale).OnDelete(DeleteBehavior.Restrict);
     }
 }
@@ -75,6 +99,7 @@ public class ConfigurazioneAnnoSpettanzeChiuso : IEntityTypeConfiguration<AnnoSp
         e.Property(x => x.Maturato).HasPrecision(14, 2);
         e.Property(x => x.Acconti).HasPrecision(14, 2);
         e.Property(x => x.DocenzeOrarie).HasPrecision(14, 2);
+        e.Property(x => x.DocenzeOrarieRegistrate).HasPrecision(18, 2).HasDefaultValue(0m);   // 19/12/2026
         e.Property(x => x.Conguaglio).HasPrecision(14, 2);
         e.Property(x => x.ChiusoDa).HasMaxLength(150).IsRequired();
         e.Property(x => x.Note).HasMaxLength(1000);

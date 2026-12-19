@@ -1,0 +1,47 @@
+@model LaboratorioAI.Web.Navigazione.Guida
+@* Guida «Docenze a ore» (19/12/2026, decisione di Mirko; docs/definizioni/definizione-docenze-orarie.md). *@
+
+<div class="guida-intro">
+    <p><strong>A cosa serve.</strong> Registrare le ore di docenza dei consulenti a percentuale (De Angelis, Bacchiani, Remedia) nei
+        <strong>corsi pubblici</strong>: i corsi fatturati ai partecipanti senza la commessa del consulente. Senza questa pagina quelle ore
+        non risultano da nessuna parte.</p>
+    <p>I <strong>corsi aziendali</strong> fatturati con la commessa del consulente <strong>non</strong> vanno qui: sono già pagati in percentuale
+        (voce f delle spettanze).</p>
+</div>
+
+<h2>Cosa devo fare?</h2>
+
+<details class="situazione">
+    <summary>Registrare una docenza</summary>
+    <ol class="passi">
+        <li>Scegli il <strong>consulente</strong> e l'<strong>anno</strong>.</li>
+        <li>Scrivi la <strong>data</strong>, il <strong>corso</strong> e le <strong>ore</strong>. Una riga per ogni giorno di docenza.</li>
+        <li>Scegli il <strong>tipo</strong>: «Sicurezza nei luoghi di lavoro» o «Altro corso».</li>
+        <li>Lascia vuota la <strong>tariffa</strong>: si usa quella del contratto valido a quella data. Se devi usarne un'altra, scrivila e
+            spiega il motivo nelle <strong>note</strong> (obbligatorie).</li>
+        <li>Premi <span class="tasto">Aggiungi</span>.</li>
+    </ol>
+</details>
+
+<details class="situazione">
+    <summary>Correggere o annullare una docenza</summary>
+    <p><span class="tasto">Modifica</span> riporta la riga nel modulo in alto. <span class="tasto">Annulla</span> chiede il motivo: la riga resta,
+        barrata, e non conta più. Non si cancella nulla e ogni operazione resta nel registro delle operazioni.</p>
+    <p>Quando l'anno delle spettanze è chiuso, le docenze di quell'anno non si cambiano più.</p>
+</details>
+
+<details class="situazione">
+    <summary>Cosa vuol dire «Possibili doppi conteggi da controllare»</summary>
+    <ul>
+        <li>La stessa docenza (stessa data e stesso corso) è inserita due volte: annulla quella in più.</li>
+        <li>Vicino alla data della docenza ci sono fatture di formazione con la commessa del consulente: quel corso è aziendale ed è già
+            pagato nella voce f). Se è lo stesso corso, annulla le ore.</li>
+    </ul>
+</details>
+
+<details class="situazione">
+    <summary>Dove si vede il totale</summary>
+    <p>Nella pagina <em>Spettanze consulenti</em> (solo per chi la gestisce) e in <em>Le mie spettanze</em> del consulente:
+        <strong>dovuto</strong> (ore × tariffa), <strong>già fatturato</strong> (sue fatture sul centro FOR) e <strong>da fatturare</strong>.
+        Chi ha solo il permesso delle docenze vede questa pagina e nient'altro delle spettanze.</p>
+</details>
