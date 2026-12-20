@@ -1,13 +1,46 @@
+@inject LaboratorioAI.Core.Servizi.IContestoUtente Utente
 @{
     ViewData["Titolo"] = "Ordini di Accettazione";
+    // 20/12/2026: pubblicazione degli Ordini nel portale clienti (Impostazioni → Pubblicazione nel portale).
+    var manuali = ViewData["OrdiniManuali"] is true;
+    var puoPubblicare = Utente.HaPermesso(LaboratorioAI.Core.Costanti.Permessi.OrdiniPubblica);
 }
 
 <div class="barra-strumenti">
     <div>
         <h1>Ordini di Accettazione</h1>
         <p class="sottotitolo">Gli Ordini di Accettazione dei clienti con accesso al Portale li pubblica Palomar partendo dai dati di ArcLab. Qui si stampa l'<strong>Ordine da firmare per i clienti privati</strong> (pulsante «Stampa da firmare» della scheda lotto di ArcLab, oppure dalla tabella qui sotto), si ritrovano i privati per numero di lotto al momento dell'invio del Rapporto di Prova e si può vedere l'anteprima dell'Ordine di qualsiasi lotto. Sola lettura su ArcLab.</p>
+        <p class="sottotitolo">
+            <strong>Portale clienti (portale.mare-a.com):</strong>
+            @if (manuali)
+            {
+                <span>pubblicazione <strong>manuale</strong>: il cliente vede l'Ordine di un lotto solo dopo «Pubblica» (PDF fisso, con chi e quando).
+                    Se il lotto cambia in ArcLab dopo la pubblicazione compare «modificato dopo la pubblicazione»: ripubblica (nuova versione, la precedente resta nello storico).</span>
+            }
+            else
+            {
+                <span>pubblicazione <strong>automatica</strong>: il cliente vede tutti i suoi lotti ricevuti.</span>
+            }
+        </p>
     </div>
 </div>
+
+@if (manuali && puoPubblicare)
+{
+    <section class="riquadro" id="riquadro-pubblica-tutti">
+        <h2 style="margin-top:0">Pubblica tutti i lotti pronti</h2>
+        <p class="sottotesto" style="margin-top:0">Pubblica in una volta i lotti pronti del periodo che il cliente oggi non vede (mai pubblicati o ritirati). I privati restano fuori.
+            Ogni lotto diventa la versione 1 con il PDF fisso. Ci vuole meno di un secondo per lotto (qualche migliaio di lotti: circa mezz'ora): lascia aperta la pagina fino alla fine.</p>
+        <div style="display:flex;gap:1rem;align-items:flex-end;flex-wrap:wrap">
+            <label>Ricevuti dal <input type="date" id="pt-dal" value="2026-09-16" /></label>
+            <label>al <input type="date" id="pt-al" value="@DateTime.Today.ToString("yyyy-MM-dd")" /></label>
+            <button class="pulsante pulsante-tenue" id="btn-pt-conta" type="button">Conta i lotti</button>
+            <button class="pulsante" id="btn-pt-pubblica" type="button" disabled>Pubblica</button>
+            <button class="pulsante pulsante-tenue" id="btn-pt-ferma" type="button" style="display:none">Ferma</button>
+        </div>
+        <p class="sottotesto" id="pt-msg"></p>
+    </section>
+}
 
 <section class="riquadro">
     <div style="display:flex;align-items:flex-end;gap:1rem;flex-wrap:wrap">
@@ -66,7 +99,7 @@
     </div>
     <p class="sottotesto" id="msg"></p>
     <div class="tabella-scorrevole" style="max-height:32rem">
-        <table class="tabella" id="tabella-lotti">
+        <table class="tabella" id="tabella-lotti" data-manuali="@(manuali ? "true" : "false")" data-puo-pubblicare="@(puoPubblicare ? "true" : "false")">
             <thead>
                 <tr>
                     <th>Cod. lotto</th>
@@ -75,6 +108,7 @@
                     <th>Insediamento</th>
                     <th class="numerico">Campioni</th>
                     <th>Stato</th>
+                    <th>Portale</th>
                     <th></th>
                 </tr>
             </thead>
@@ -105,6 +139,19 @@
     <div style="display:flex;gap:0.5rem;justify-content:flex-end">
         <button class="pulsante pulsante-tenue" id="dlg-annulla" type="button">Annulla</button>
         <button class="pulsante" id="dlg-salva" type="button">Salva</button>
+    </div>
+</dialog>
+
+<dialog id="dlg-portale" style="max-width:44rem;width:95%">
+    <h3 style="margin-top:0" id="dlgp-titolo">Portale</h3>
+    <div class="tabella-scorrevole" style="max-height:22rem">
+        <table class="tabella" id="dlgp-tabella">
+            <thead><tr><th>Versione</th><th>Pubblicata</th><th>Da</th><th>Stato</th><th></th></tr></thead>
+            <tbody></tbody>
+        </table>
+    </div>
+    <div style="display:flex;gap:0.5rem;justify-content:flex-end;margin-top:0.5rem">
+        <button class="pulsante pulsante-tenue" id="dlgp-chiudi" type="button">Chiudi</button>
     </div>
 </dialog>
 

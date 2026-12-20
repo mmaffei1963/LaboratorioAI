@@ -2777,3 +2777,46 @@ Segnalazione di Remedia (docenze nei corsi pubblici mancanti), decisioni di Mirk
   SpettanzeConsulentiController.cs, Views/DocenzeOrarie/Index.cshtml (nuova), Views/SpettanzeConsulenti/Index.cshtml, _Risultato.cshtml,
   Navigazione/MenuApplicazione.cs, Guide.cs, Views/Guide/_DocenzeOrarie.cshtml (nuova), Program.cs,
   docs/definizioni/definizione-docenze-orarie.md (nuova), LEGGIMI.md, tests.
+
+## 20/12/2026 – Pubblicazione nel portale (sezioni accese, spente o di prova; Ordini di accettazione pubblicati a mano)
+Decisioni di Mirko del 20/12/2026. Definizione: docs/definizioni/definizione-pubblicazione-portale.md.
+- **Pagina nuova** Impostazioni → «Pubblicazione nel portale» (`/PubblicazionePortale`), permesso nuovo **`portale.pubblicazione`**
+  (in Permessi.Tutti e nel catalogo, non assegnato). Per Campioni, Offerte, Ordini di accettazione, Documenti e Condizioni e firme:
+  **Spenta** (niente scheda nel menu, indirizzi «Sezione non disponibile», pagine di firma «Pagina non disponibile») /
+  **Solo clienti di prova** (elenco per sezione con la ricerca di «Codice cliente portale»; togliere = disattivare) / **Accesa per tutti**.
+  Gli operatori MARE.A vedono tutto, con la nota «spenta per i clienti» / «solo clienti di prova». Effetto nel portale entro 30 secondi.
+  Stati iniziali: tutto acceso per tutti, Ordini in modo **manuale**.
+- **Ordini di accettazione in modo manuale** (permesso nuovo **`ordini.pubblica`**): nella pagina Ordini di Accettazione colonna
+  «Portale» (non pubblicato / Pubblicato / Ritirato / ⚠ modificato dopo la pubblicazione), pulsanti Pubblica, Ripubblica, Ritira (motivo
+  obbligatorio), storico delle versioni con il PDF di ognuna. PDF **fisso** salvato su disco a ogni pubblicazione (nuova versione, mai
+  sovrascritto) con l'impronta dei dati del lotto: se ArcLab cambia, «modificato dopo la pubblicazione». Riquadro **«Pubblica tutti i
+  lotti pronti»** (periodo, conteggio, conferma, a blocchi di 10 con avanzamento e Ferma; i già pubblicati con gli stessi dati si saltano).
+  Privati e lotti non pronti esclusi. Nessuna email al cliente.
+- **Portale**: filtro `[SezionePortale]` su Offerte, Ordini, Documenti, ricerca ed Excel dei Campioni; controllo nelle pagine Indica e Firma
+  (Condizioni e firme); `GET /api/accesso/sezioni` per il menu; in modo manuale la scheda Ordini mostra solo i lotti pubblicati e scarica
+  il PDF fisso della versione corrente.
+- **PDF su disco, non nel database** (circa 220 KB per Ordine, circa 13.000 lotti l'anno; il database di produzione è SQL Express, 10 GB):
+  impostazione nuova **«Cartella dei PDF degli Ordini di Accettazione pubblicati nel portale»** (`Portale.CartellaOrdiniPubblicati`, Impostazioni
+  documenti). Va fuori da Produzione\Web e \Portale, scrivibile da LaboratorioAI e leggibile dal portale. Vuota: in produzione non si pubblica;
+  in sviluppo App_Data\OrdiniPortale.
+- Audit: portale.sezione.stato, portale.ordini.modo, portale.prova.aggiunto / tolto, portale.ordine.pubblicato / ripubblicato / ritirato.
+- **Migrazione `20261220180824_PubblicazionePortale`** (approvata; solo tabelle nuove nello schema portale): `portale.SezioniPortale`
+  (5 righe iniziali), `portale.ClientiProvaPortale`, `portale.PubblicazioniOrdini` (versioni con percorso, impronta dei dati e SHA-256 del PDF).
+  Applicata a LaboratorioAI_Test.
+- Provato in Edge su LaboratorioAI_Test: stati e cliente di prova (poi rimessi come prima); Pubblica → Ripubblica (v2) → Ritira → Pubblica (v3),
+  storico e PDF; «Pubblica tutti i lotti pronti» sul 14/12 (15 lotti in circa 4 secondi, nessun falso «modificato»); portale con l'accesso
+  operatore: menu con la nota, solo i lotti pubblicati (8 su 30 di un cliente), PDF identico alla versione pubblicata, 404 per lotti non
+  pubblicati o di altri clienti. Non provabile in sviluppo: la sessione di un cliente (serve la sua password) e un link di firma valido.
+  Le prove hanno lasciato 18 versioni di Ordini pubblicate in LaboratorioAI_Test (lotti del 14/12 e il lotto 11977).
+- HANDOFF: corretto «portale fermo al 16/11» (pubblicato il 10/12, l'11/12 e il 16/12).
+- Test: `PubblicazionePortaleTest` (8). 1101 test superati.
+- Pubblicazione: prima `Pubblica-Produzione.bat` (migrazione), poi `Pubblica-Portale.bat`.
+- File: Core/Entita/PubblicazionePortale.cs (nuovo), Core/PubblicazionePortale/MotorePubblicazionePortale.cs (nuovo), Core/Costanti/Permessi.cs;
+  Dati/…/DatiIniziali.cs, Configurazioni/ConfigurazioniPubblicazionePortale.cs (nuovo), ContestoLaboratorioAI.cs, Portale/ServizioSezioniPortale.cs (nuovo),
+  Migrations/20261220180824_PubblicazionePortale; Web: Controllers/PubblicazionePortaleController.cs e PubblicazioneOrdiniController.cs (nuovi),
+  OrdiniAccettazioneController.cs, ImpostazioniController.cs, Servizi/ServizioPubblicazioneOrdini.cs (nuovo), Views/PubblicazionePortale/Index.cshtml (nuova),
+  Views/OrdiniAccettazione/Index.cshtml, wwwroot/js/moduli/ordini-accettazione.js, Navigazione/MenuApplicazione.cs, Guide.cs,
+  Views/Guide/_PubblicazionePortale.cshtml (nuova), _OrdiniAccettazione.cshtml, Program.cs; Portale: Autenticazione/SezionePortaleAttribute.cs (nuovo),
+  Controllers/AccessoController.cs, CampioniController.cs, OfferteController.cs, OrdiniController.cs, DocumentiController.cs, FirmaController.cs,
+  IndicaController.cs, Servizi/ServizioOrdiniPortale.cs, Views/Shared/NonDisponibile.cshtml (nuova), Views/Home/Index.cshtml, wwwroot/js/portale.js,
+  Program.cs; docs/definizioni/definizione-pubblicazione-portale.md (nuova), LEGGIMI.md; HANDOFF_LaboratorioAI.md; tests.

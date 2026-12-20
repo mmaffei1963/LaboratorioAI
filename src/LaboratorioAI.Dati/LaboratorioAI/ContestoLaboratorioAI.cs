@@ -183,6 +183,10 @@ public class ContestoLaboratorioAI : DbContext
     public DbSet<AzwFatturaConsulente> AzwFattureConsulenti => Set<AzwFatturaConsulente>();
     public DbSet<AnnoSpettanzeChiuso> AnniSpettanzeChiusi => Set<AnnoSpettanzeChiuso>();
     public DbSet<DocenzaOrariaConsulente> DocenzeOrarieConsulenti => Set<DocenzaOrariaConsulente>();   // 19/12/2026
+    // 20/12/2026: Pubblicazione nel portale (schema portale)
+    public DbSet<SezionePortale> SezioniPortale => Set<SezionePortale>();
+    public DbSet<ClientePortaleProva> ClientiProvaPortale => Set<ClientePortaleProva>();
+    public DbSet<PubblicazioneOrdinePortale> PubblicazioniOrdiniPortale => Set<PubblicazioneOrdinePortale>();
     public DbSet<MovimentoSpettanzaArchiviato> MovimentiSpettanze => Set<MovimentoSpettanzaArchiviato>();
 
     // Cruscotto Direzione (13/10/2026)

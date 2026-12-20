@@ -47,6 +47,13 @@ public class FirmaController : Controller
             .FirstOrDefaultAsync(x => x.ImprontaCodiceLink == impronta, ct);
         if (r is null || r.ScadenzaLink is null || r.ScadenzaLink < DateTime.UtcNow) return null;
         if (r.Stato is StatoRichiestaApprovazione.Annullata or StatoRichiestaApprovazione.Rifiutata or StatoRichiestaApprovazione.DaInviare) return null;
+        // 20/12/2026: sezione «Condizioni e firme» spenta o solo per i clienti di prova (Pubblicazione nel portale).
+        if (!await HttpContext.RequestServices.GetRequiredService<LaboratorioAI.Dati.Portale.ServizioSezioniPortale>()
+                .VisibileAsync(LaboratorioAI.Core.PubblicazionePortale.SezioniPortale.Condizioni, r.IdClienteArcLab, false, ct))
+        {
+            HttpContext.Items[ChiaveNonDisponibile] = true;
+            return null;
+        }
         return r;
     }
 
@@ -57,7 +64,11 @@ public class FirmaController : Controller
     private static List<ClausolaCondizioni> Clausole(RichiestaApprovazione r) =>
         r.Revisione!.Clausole.Where(c => c.Attivo).OrderBy(c => c.Ordine).ToList();
 
-    private IActionResult LinkNonValido() => View("NonValido");
+    /// <summary>20/12/2026: segno messo da TrovaAsync quando la sezione «Condizioni e firme» non è disponibile per il cliente.</summary>
+    public const string ChiaveNonDisponibile = "SezioneNonDisponibile";
+
+    private IActionResult LinkNonValido() =>
+        HttpContext.Items.ContainsKey(ChiaveNonDisponibile) ? View("~/Views/Shared/NonDisponibile.cshtml") : View("NonValido");
 
     // ── Pagina ─────────────────────────────────────────────────────
 

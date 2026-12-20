@@ -32,7 +32,15 @@ public class IndicaController : Controller
         var impronta = CatenaEvidenze.Sha256(codice.Trim());
         var i = await _ctx.InvitiFirmatario.FirstOrDefaultAsync(x => x.ImprontaCodiceLink == impronta, ct);
         if (i is null || i.ScadenzaLink is null || i.ScadenzaLink < DateTime.UtcNow) return null;
-        return i.Stato is StatoInvitoFirmatario.Annullato or StatoInvitoFirmatario.DaInviare ? null : i;
+        if (i.Stato is StatoInvitoFirmatario.Annullato or StatoInvitoFirmatario.DaInviare) return null;
+        // 20/12/2026: sezione «Condizioni e firme» spenta o solo per i clienti di prova (Pubblicazione nel portale).
+        if (!await HttpContext.RequestServices.GetRequiredService<LaboratorioAI.Dati.Portale.ServizioSezioniPortale>()
+                .VisibileAsync(LaboratorioAI.Core.PubblicazionePortale.SezioniPortale.Condizioni, i.IdClienteArcLab, false, ct))
+        {
+            HttpContext.Items[FirmaController.ChiaveNonDisponibile] = true;
+            return null;
+        }
+        return i;
     }
 
     private Task<EventoApprovazione> RegistraAsync(InvitoFirmatario i, string tipo, object? dati, CancellationToken ct) =>
@@ -42,7 +50,8 @@ public class IndicaController : Controller
     public async Task<IActionResult> Index(string codice, CancellationToken ct)
     {
         var i = await TrovaAsync(codice, ct);
-        if (i is null) return View("~/Views/Firma/NonValido.cshtml");
+        if (i is null)
+            return View(HttpContext.Items.ContainsKey(FirmaController.ChiaveNonDisponibile) ? "~/Views/Shared/NonDisponibile.cshtml" : "~/Views/Firma/NonValido.cshtml");
         if (i.Stato == StatoInvitoFirmatario.Inviato)
         {
             i.Stato = StatoInvitoFirmatario.Aperto;

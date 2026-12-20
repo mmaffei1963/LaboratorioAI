@@ -123,6 +123,28 @@ public class AccessoController : ControllerBase
         });
     }
 
+    /// <summary>
+    /// 20/12/2026 («Pubblicazione nel portale»): sezioni del menu che la sessione vede. Il cliente riceve solo le sue;
+    /// l'operatore le vede tutte, con la nota «spenta per i clienti» / «solo clienti di prova».
+    /// </summary>
+    [HttpGet("sezioni")]
+    public async Task<IActionResult> Sezioni([FromServices] LaboratorioAI.Dati.Portale.ServizioSezioniPortale sezioni, CancellationToken ct)
+    {
+        if (!_sessione.Autenticato)
+            return Unauthorized(new { messaggio = "Nessuna sessione attiva." });
+        var stati = await sezioni.StatiAsync(ct);
+        return Ok(LaboratorioAI.Core.PubblicazionePortale.SezioniPortale.Tutte.Select(codice =>
+        {
+            stati.TryGetValue(codice, out var s);
+            return new
+            {
+                Codice = codice,
+                Visibile = LaboratorioAI.Core.PubblicazionePortale.MotorePubblicazionePortale.Visibile(s, _sessione.IdCliente, _sessione.Operatore),
+                Nota = _sessione.Operatore ? LaboratorioAI.Core.PubblicazionePortale.MotorePubblicazionePortale.NotaOperatore(s) : null
+            };
+        }));
+    }
+
     /// <remarks>
     /// Il nome del campo credenziale è fra quelli intercettati dal filtro
     /// di log, così il valore non compare nemmeno in caso di eccezione.

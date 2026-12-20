@@ -19,6 +19,7 @@ Servono a Claude Code per sapere *perché* una funzione è fatta così. Regole:
 | definizione-presenze.md | Presenze |
 | definizione-compensi-soci.md | Direzione: compensi soci |
 | definizione-docenze-orarie.md | Spettanze consulenti: docenze a ore nei corsi pubblici (19/12/2026) |
+| definizione-pubblicazione-portale.md | Portale: sezioni accese/spente/di prova, Ordini di accettazione pubblicati a mano (20/12/2026) |
 | definizione-consuntivi.md | Amministrazione: consuntivo per area |
 | definizione-ricerca-documenti-azw.md | Amministrazione: ricerca documenti AZW |
 | limiti-normativi-validazione.md, definizione-limiti-fase1.md, definizione-limiti-fase1b.md | Limiti normativi e segnalazioni in Da Validare |

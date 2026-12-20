@@ -54,6 +54,8 @@ builder.Services.AddScoped<IRepositoryOrdineAccettazione, RepositoryOrdineAccett
 builder.Services.AddScoped<IRepositoryAnagrafiche, RepositoryAnagrafiche>();
 builder.Services.AddSingleton<IGeneratoreOrdineAccettazione, GeneratoreOrdineAccettazione>();
 builder.Services.AddScoped<ServizioOrdiniPortale>();
+// 20/12/2026: Pubblicazione nel portale (quali sezioni vede il cliente, Ordini pubblicati a mano)
+builder.Services.AddScoped<LaboratorioAI.Dati.Portale.ServizioSezioniPortale>();
 // Documenti (19/11/2026): documenti del cliente da Marea.Entries (sola lettura).
 builder.Services.AddScoped<IRepositoryDocumentiPortale, RepositoryDocumentiPortale>();
 builder.Services.AddScoped<ServizioDocumentiPortale>();

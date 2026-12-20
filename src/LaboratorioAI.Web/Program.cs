@@ -348,6 +348,9 @@ builder.Services.AddScoped<LaboratorioAI.Core.Repository.IRepositoryClientiPorta
 builder.Services.AddScoped<LaboratorioAI.Web.Servizi.IndiceClientiArcLab>();          // 18/12/2026: indice clienti ArcLab condiviso
 builder.Services.AddScoped<LaboratorioAI.Web.Servizi.ServizioCodicePortale>();
 builder.Services.AddScoped<LaboratorioAI.Web.Servizi.ServizioClientiTarature>();      // 18/12/2026: casella «Cliente» delle tarature
+// 20/12/2026: Pubblicazione nel portale (sezioni del portale, Ordini di accettazione pubblicati a mano)
+builder.Services.AddScoped<LaboratorioAI.Dati.Portale.ServizioSezioniPortale>();
+builder.Services.AddScoped<LaboratorioAI.Web.Servizi.ServizioPubblicazioneOrdini>();
 builder.Services.AddHostedService<LaboratorioAI.Web.Servizi.CollegamentoClientiTarature>();   // 18/12/2026: una sola volta
 builder.Services.AddHostedService<LaboratorioAI.Web.Servizi.AggiornamentoAbbinamentiPiscine>();
 // 19/12/2026: nomi iniziali dei consulenti (una sola volta, con audit).

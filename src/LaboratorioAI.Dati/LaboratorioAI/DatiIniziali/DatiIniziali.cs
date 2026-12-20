@@ -228,6 +228,8 @@ public static class Popolamento
         (Permessi.AccettazioneEsegui,   "Accettare campioni fuori sede (bozze)",         AreaFunzionale.Accettazione),
         (Permessi.AccettazioneTrasmetti, "Generare il tracciato e trasmettere l'accettazione", AreaFunzionale.Accettazione),
         (Permessi.OrdiniAccettazioneGestione, "Generare gli Ordini di Accettazione dai lotti ArcLab", AreaFunzionale.Accettazione),
+        (Permessi.OrdiniPubblica, "Pubblicare e ritirare gli Ordini di Accettazione nel portale clienti", AreaFunzionale.Accettazione),
+        (Permessi.PortalePubblicazione, "Pubblicazione nel portale: accendere e spegnere le sezioni del portale clienti, clienti di prova", AreaFunzionale.Portale),
 
         (Permessi.SoloEsterniVisualizza, "Confrontare i certificati esterni con gli interni", AreaFunzionale.SoloEsterni),
 

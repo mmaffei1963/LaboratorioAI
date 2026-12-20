@@ -60,7 +60,11 @@ public static class Guide
             new[] { "/RichiestePrivati" }, Permessi.RichiestePrivatiGestione, new DateOnly(2026, 11, 5)),
         new("OrdiniAccettazione", "Ordini di Accettazione",
             "Clienti privati: stampare l'Ordine da firmare alla consegna del campione e ritrovare chi riceve il Rapporto di Prova per e-mail o a mano.",
-            new[] { "/OrdiniAccettazione" }, Permessi.OrdiniAccettazioneGestione, new DateOnly(2026, 10, 14)),
+            new[] { "/OrdiniAccettazione" }, Permessi.OrdiniAccettazioneGestione, new DateOnly(2026, 12, 20)),
+        // 20/12/2026: Pubblicazione nel portale (permesso portale.pubblicazione).
+        new("PubblicazionePortale", "Pubblicazione nel portale",
+            "Decidere cosa vedono i clienti nel portale: ogni sezione spenta, solo per i clienti di prova o accesa per tutti; Ordini di accettazione automatici o pubblicati a mano.",
+            new[] { "/PubblicazionePortale" }, Permessi.PortalePubblicazione, new DateOnly(2026, 12, 20)),
         new("Accettazione", "Accettazione campioni",
             "Accettazione fuori sede: cliente, commessa, campioni, etichette e schede; tracciato XML per l'import in ArcLab.",
             new[] { "/Accettazione" }, Permessi.AccettazioneEsegui, new DateOnly(2026, 10, 11)),

@@ -58,9 +58,11 @@ public class OrdiniAccettazioneController : Controller
             ? _anagrafiche.InsediamentiConEmailAsync(idCliente, ct)
             : Task.FromResult<IReadOnlyList<InsediamentoContatto>>(Array.Empty<InsediamentoContatto>());
 
-    public IActionResult Index()
+    public async Task<IActionResult> Index([FromServices] LaboratorioAI.Dati.Portale.ServizioSezioniPortale sezioni, CancellationToken ct)
     {
         ViewData["Titolo"] = "Ordini di Accettazione";
+        // 20/12/2026: modo di pubblicazione degli Ordini nel portale (Impostazioni → Pubblicazione nel portale).
+        ViewData["OrdiniManuali"] = await sezioni.OrdiniManualiAsync(ct);
         return View();
     }
 
@@ -86,7 +88,7 @@ public class OrdiniAccettazioneController : Controller
     // ── Elenco lotti candidati (con flag "già emesso") ──────────────
     [HttpGet("api/ordini-accettazione/lotti")]
     public async Task<IActionResult> Lotti([FromQuery] DateTime? dal, [FromQuery] DateTime? al, [FromQuery] int? idCliente, [FromQuery] int? idInsediamento,
-        [FromQuery] string? cliente, [FromQuery] string? insediamento, CancellationToken ct)
+        [FromQuery] string? cliente, [FromQuery] string? insediamento, [FromServices] ServizioPubblicazioneOrdini pubblicazioni, CancellationToken ct)
     {
         // @al inclusivo sul giorno → esclusivo il giorno dopo.
         var alEsclusivo = al?.Date.AddDays(1);
@@ -98,10 +100,13 @@ public class OrdiniAccettazioneController : Controller
             .Where(o => ids.Contains(o.IdLotto) && !o.Annullato)
             .Select(o => new { o.IdLotto, o.IdOrdinePrivato, o.Stampe, o.DataStampa, o.Consegna, o.EmailRapporto, o.FirmatoIl })
             .ToDictionaryAsync(o => o.IdLotto, ct);
+        // 20/12/2026: stato nel portale (versione corrente pubblicata).
+        var portale = await pubblicazioni.StatiAsync(ids, ct);
 
         return Json(lotti.Select(l =>
         {
             privati.TryGetValue(l.IdLotto, out var p);
+            portale.TryGetValue(l.IdLotto, out var pp);
             return new
             {
                 l.IdLotto,
@@ -119,6 +124,13 @@ public class OrdiniAccettazioneController : Controller
                     dataStampa = DateTime.SpecifyKind(p.DataStampa, DateTimeKind.Utc),
                     consegna = p.Consegna.ToString(), email = p.EmailRapporto,
                     firmatoIl = p.FirmatoIl?.ToString("yyyy-MM-dd")
+                },
+                Portale = pp?.Corrente is not { } v ? null : new
+                {
+                    v.Versione, versioni = pp.Versioni, visibile = pp.Visibile,
+                    data = DateTime.SpecifyKind(v.DataPubblicazione, DateTimeKind.Utc), da = v.PubblicatoDa,
+                    v.Ritirato, dataRitiro = v.DataRitiro is DateTime dr ? DateTime.SpecifyKind(dr, DateTimeKind.Utc) : (DateTime?)null,
+                    v.RitiratoDa, v.MotivoRitiro
                 }
             };
         }));

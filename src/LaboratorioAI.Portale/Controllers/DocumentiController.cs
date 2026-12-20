@@ -1,3 +1,4 @@
+using LaboratorioAI.Core.PubblicazionePortale;
 using LaboratorioAI.Portale.Autenticazione;
 using LaboratorioAI.Portale.Servizi;
 using Microsoft.AspNetCore.Mvc;
@@ -11,6 +12,7 @@ namespace LaboratorioAI.Portale.Controllers;
 [ApiController]
 [Route("api/documenti")]
 [RichiedeSessione]
+[SezionePortale(SezioniPortale.Documenti)]   // 20/12/2026: Pubblicazione nel portale
 public class DocumentiController : ControllerBase
 {
     private readonly ServizioDocumentiPortale _servizio;

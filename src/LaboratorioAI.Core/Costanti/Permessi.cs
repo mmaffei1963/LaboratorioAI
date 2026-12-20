@@ -97,6 +97,11 @@ public static class Permessi
 
     // ── Ordine di Accettazione (documento generato da lotti ArcLab) ──
     public const string OrdiniAccettazioneGestione = "ordiniaccettazione.gestione";
+    /// <summary>20/12/2026: pubblicare e ritirare gli Ordini di accettazione nel portale clienti (modo manuale).</summary>
+    public const string OrdiniPubblica = "ordini.pubblica";
+
+    /// <summary>20/12/2026: pagina «Pubblicazione nel portale» (sezioni del portale accese, spente o per i clienti di prova).</summary>
+    public const string PortalePubblicazione = "portale.pubblicazione";
 
     // ── Solo esterni (confronto certificati esterni/interni + fatturazione) ──
     public const string SoloEsterniVisualizza = "soloesterni.visualizza";
@@ -258,7 +263,7 @@ public static class Permessi
         TempLogEsegui, TempLogMappatura, TempLogValidazione,
         ScadenziarioVisualizza, ScadenziarioGestione,
         AccettazioneEsegui, AccettazioneTrasmetti,
-        OrdiniAccettazioneGestione,
+        OrdiniAccettazioneGestione, OrdiniPubblica, PortalePubblicazione,
         SoloEsterniVisualizza,
         CertificatiEsterniGestione,
         CertificatiControlloPubblicazione,

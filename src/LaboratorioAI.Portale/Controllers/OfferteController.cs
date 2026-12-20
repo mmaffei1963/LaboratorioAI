@@ -1,3 +1,4 @@
+using LaboratorioAI.Core.PubblicazionePortale;
 using LaboratorioAI.Core.Offerte;
 using LaboratorioAI.Core.Servizi;
 using LaboratorioAI.Documenti;
@@ -13,6 +14,7 @@ namespace LaboratorioAI.Portale.Controllers;
 [ApiController]
 [Route("api/offerte")]
 [RichiedeSessione]
+[SezionePortale(SezioniPortale.Offerte)]   // 20/12/2026: Pubblicazione nel portale
 public class OfferteController : ControllerBase
 {
     private readonly ServizioOfferteClienti _servizio;

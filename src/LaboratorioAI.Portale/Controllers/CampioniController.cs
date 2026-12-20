@@ -1,3 +1,4 @@
+using LaboratorioAI.Core.PubblicazionePortale;
 using LaboratorioAI.Core.Modelli;
 using LaboratorioAI.Core.Repository;
 using LaboratorioAI.Portale.Autenticazione;
@@ -50,6 +51,7 @@ public class CampioniController : ControllerBase
     }
 
     [HttpPost("cerca")]
+    [SezionePortale(SezioniPortale.Campioni)]   // 20/12/2026: clienti e filtri restano liberi (servono anche alle altre sezioni)
     public async Task<IActionResult> Cerca(
         [FromBody] CriteriPortale criteri, CancellationToken ct)
     {
@@ -87,6 +89,7 @@ public class CampioniController : ControllerBase
 
     /// <summary>Esporta in Excel i campioni corrispondenti ai criteri (stessa vista del cliente).</summary>
     [HttpPost("esporta")]
+    [SezionePortale(SezioniPortale.Campioni)]
     public async Task<IActionResult> Esporta([FromBody] CriteriPortale criteri, CancellationToken ct)
     {
         var idCliente = ClienteDaUsare(criteri.IdCliente);

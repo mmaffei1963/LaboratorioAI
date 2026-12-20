@@ -64,6 +64,11 @@ public class ImpostazioniController : Controller
         ("OrdineAccettazione.CartellaOutput",
             "Cartella di archiviazione dei PDF Ordine di Accettazione (vuota = predefinita)",
             "Documenti", "Percorso base di archiviazione dei PDF degli Ordini (anche quelli da firmare dei privati)", ""),
+        // 20/12/2026: PDF fissi degli Ordini pubblicati nel portale (modo manuale). Fuori dalle cartelle dei siti, che i backup copiano.
+        ("Portale.CartellaOrdiniPubblicati",
+            "Cartella dei PDF degli Ordini di Accettazione pubblicati nel portale",
+            "Documenti", @"PDF fissi salvati al momento di «Pubblica» (uno per versione, mai sovrascritti). LaboratorioAI li scrive, il portale li legge: tutti e due i siti devono poterci accedere. Es. D:\MAREA\LaboratorioAI\OrdiniPortale. Fuori dalle cartelle Produzione\Web e \Portale (i backup della pubblicazione le copiano). Se vuota, in produzione non si pubblica.",
+            ""),
         ("OrdineAccettazione.TestoVerificaPrivati",
             "Ordine da firmare (privati) — riquadro «Verifica e accettazione»",
             "Documenti", "Testo per i clienti privati senza Portale (al posto del rimando al Portale).", LaboratorioAI.Documenti.TestiCondizioniAccettazione.VerificaPrivati),

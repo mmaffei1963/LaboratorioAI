@@ -125,12 +125,14 @@
         </div>
 
         <!-- 17/11/2026: schede Campioni / Offerte -->
+        <!-- 20/12/2026: le schede spente da LaboratorioAI (Pubblicazione nel portale) si nascondono; data-sezione = codice -->
         <nav class="schede" id="schede">
-            <button type="button" class="scheda attiva" data-scheda="sezione-campioni">Campioni</button>
-            <button type="button" class="scheda" data-scheda="sezione-offerte">Offerte</button>
-            <button type="button" class="scheda" data-scheda="sezione-ordini">Ordini di accettazione</button>
-            <button type="button" class="scheda" data-scheda="sezione-documenti">Documenti</button>
+            <button type="button" class="scheda attiva" data-scheda="sezione-campioni" data-sezione="campioni">Campioni</button>
+            <button type="button" class="scheda" data-scheda="sezione-offerte" data-sezione="offerte">Offerte</button>
+            <button type="button" class="scheda" data-scheda="sezione-ordini" data-sezione="ordini">Ordini di accettazione</button>
+            <button type="button" class="scheda" data-scheda="sezione-documenti" data-sezione="documenti">Documenti</button>
         </nav>
+        <p id="nessuna-sezione" class="nascosto">Al momento non ci sono sezioni disponibili. Per informazioni scrivi a info@@mare-a.com o chiama lo 0541 830442.</p>
 
         <div id="sezione-campioni">
         <div class="sintesi" id="sintesi">

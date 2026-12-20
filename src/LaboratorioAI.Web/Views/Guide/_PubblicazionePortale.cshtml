@@ -1,0 +1,50 @@
+@model LaboratorioAI.Web.Navigazione.Guida
+@* Guida «Pubblicazione nel portale» (20/12/2026, decisione di Mirko; docs/definizioni/definizione-pubblicazione-portale.md). *@
+
+<div class="guida-intro">
+    <p><strong>A cosa serve.</strong> Decidere cosa vedono i clienti nel portale (portale.mare-a.com): Campioni, Offerte, Ordini di accettazione,
+        Documenti e le pagine di Condizioni e firme.</p>
+    <p>Ogni sezione può essere <strong>spenta</strong> (non compare nel menu, i suoi indirizzi rispondono «non disponibile»),
+        <strong>solo per i clienti di prova</strong> o <strong>accesa per tutti</strong>. I cambi valgono nel portale entro 30 secondi
+        e restano nel registro attività.</p>
+</div>
+
+<h2>Cosa devo fare?</h2>
+
+<details class="situazione">
+    <summary>Provare una sezione nuova con pochi clienti</summary>
+    <ol class="passi">
+        <li>Nel riquadro della sezione, sotto <em>Clienti di prova</em>, scrivi almeno 3 lettere (nome, comune, P.IVA o codice) e scegli il cliente dall'elenco.</li>
+        <li>Premi <span class="tasto">Aggiungi</span>. Ripeti per gli altri clienti.</li>
+        <li>Premi <span class="tasto">Solo clienti di prova</span>: da quel momento la sezione la vedono solo loro.</li>
+        <li>Quando va bene, premi <span class="tasto">Accesa per tutti</span>. L'elenco resta, ma non conta più.</li>
+    </ol>
+    <p class="nota">L'elenco si può preparare anche prima: finché la sezione è accesa per tutti o spenta non cambia nulla.</p>
+</details>
+
+<details class="situazione">
+    <summary>Spegnere una sezione</summary>
+    <ol class="passi">
+        <li>Premi <span class="tasto">Spenta</span> nel riquadro della sezione e conferma.</li>
+    </ol>
+    <p class="dopo">La scheda sparisce dal menu del portale. I colleghi che entrano con Microsoft 365 la vedono ancora, con la scritta «spenta per i clienti».</p>
+    <p class="nota">Attenzione con <strong>Condizioni e firme</strong>: le pagine non sono nel menu, si aprono con il link personale mandato ai clienti.
+        Se non è accesa per tutti, quei link mostrano «pagina non disponibile» ai clienti fuori dall'elenco di prova.</p>
+</details>
+
+<details class="situazione">
+    <summary>Ordini di accettazione: automatici o manuali</summary>
+    <ul>
+        <li><strong>Automatica</strong>: il cliente vede tutti i suoi lotti ricevuti; il PDF si scarica quando tutti i campioni hanno le analisi.</li>
+        <li><strong>Manuale</strong>: il cliente vede un Ordine solo dopo «Pubblica» nella pagina <a href="/OrdiniAccettazione">Ordini di Accettazione</a>.
+            Il PDF resta quello pubblicato; si può ripubblicare (nuova versione) o ritirare con un motivo.</li>
+    </ul>
+    <p class="nota">Passando a manuale, i lotti che il cliente vedeva spariscono finché non li pubblichi: in Ordini di Accettazione c'è
+        «Pubblica tutti i lotti pronti».</p>
+</details>
+
+<details class="situazione">
+    <summary>Dove finiscono i PDF pubblicati</summary>
+    <p>Nella cartella indicata in <strong>Impostazioni documenti</strong> → «Cartella dei PDF degli Ordini di Accettazione pubblicati nel portale».
+        LaboratorioAI li scrive, il portale li legge: tutti e due i siti devono poterci accedere. Un file per versione, mai sovrascritto.</p>
+</details>

@@ -7,7 +7,7 @@
 | **Committente** | MARE.A srl — Mirko Maffei, Responsabile di Laboratorio |
 | **Scopo** | Riprendere il lavoro senza aver letto le conversazioni precedenti |
 
-> **Stato sintetico (06/12/2026).** Il sistema è **in produzione** dal 10/10/2026 (https://labai.mare-a.com per i colleghi, https://portale.mare-a.com per i clienti) e viene ripubblicato a ogni blocco di funzioni. **Ultima pubblicazione della Web: 06/12/2026 alle 18:16** (cartella `Produzione\Backup\BUP 06-12-26`), comprende la sezione **Qualità** con la matrice dei rischi. **Portale: ultima pubblicazione 16/11/2026** — le novità del Portale dal 17/11 in poi sono solo in sviluppo. Da ottobre sono arrivati: Qualità, Presenze, Manualistica, Limiti normativi, Compensi soci e Consuntivo per area, Tracciato (applicazione separata), approvazione dei prezzi sotto il minimo nei preventivi e il lavoro da due postazioni con GitHub. Lo storico dettagliato di ogni consegna è in `CHANGELOG.md` (le voci più recenti sono in fondo).
+> **Stato sintetico (06/12/2026).** Il sistema è **in produzione** dal 10/10/2026 (https://labai.mare-a.com per i colleghi, https://portale.mare-a.com per i clienti) e viene ripubblicato a ogni blocco di funzioni. **Ultima pubblicazione della Web: 06/12/2026 alle 18:16** (cartella `Produzione\Backup\BUP 06-12-26`), comprende la sezione **Qualità** con la matrice dei rischi. **Portale: ultima pubblicazione 16/12/2026** (verificato il 20/12/2026). Da ottobre sono arrivati: Qualità, Presenze, Manualistica, Limiti normativi, Compensi soci e Consuntivo per area, Tracciato (applicazione separata), approvazione dei prezzi sotto il minimo nei preventivi e il lavoro da due postazioni con GitHub. Lo storico dettagliato di ogni consegna è in `CHANGELOG.md` (le voci più recenti sono in fondo).
 
 ---
 
@@ -74,7 +74,7 @@ Progetto separato `LaboratorioAI.Portale` (sviluppo `localhost:5081`, produzione
 - Accesso con codice contabilità + P.IVA (da ArcLab), poi **password personale** con recupero via e-mail; **verifica dei browser nuovi**; sessioni su database con token opaco (header `X-Sessione-Portale`), revocabili; protezione da tentativi ripetuti; credenziale esclusa dai log. Operatori MARE.A con **Microsoft 365** (la sessione registra l'e-mail dell'operatore).
 - Consultazione di campioni e certificati, filtri e ricerca veloci; **Offerte**, **Ordini di accettazione** (con anteprima) e scheda **Documenti** (da Palomar / `Marea.Entries`, stato letto/non letto). Tolti i riferimenti all'accreditamento (17/11).
 - **Condizioni e firme**: `/Firma/{codice}` (approvazione delle Condizioni Generali con codice OTP via e-mail, apertura obbligatoria dei PDF) e `/Indica/{codice}` (il cliente indica il Firmatario). Codici casuali a 256 bit, nel database solo l'impronta; percorsi mascherati nei log.
-- **Attenzione**: in produzione il Portale è fermo al 16/11/2026; le voci sopra dal 17/11 in poi (offerte, password, verifica browser, ordini, documenti, Microsoft 365) sono da pubblicare.
+- Portale ripubblicato il 10/12, l'11/12 e il **16/12/2026** (cartelle `Produzione\Backup\Portale\BUP …`): le voci sopra dal 17/11 (offerte, password, verifica browser, ordini, documenti, Microsoft 365) sono in produzione (verificato il 20/12/2026). Dal 20/12 c'è anche la «Pubblicazione nel portale» (sezioni accese/spente/prova, Ordini manuali), da pubblicare.
 
 ## 5. L'AI nel sistema
 
@@ -242,10 +242,10 @@ dotnet build
 
 **Produzione**
 - Web pubblicata il **06/12/2026 alle 18:16**: comprende Qualità completa (strumenti, PT, prove in doppio, matrice dei rischi fasi 1-3), Presenze, preventivi sotto il minimo, Richieste a laboratori esterni, Compensi soci mese per mese.
-- Portale pubblicato il **16/11/2026**: da ripubblicare per offerte, password personale, verifica browser, ordini di accettazione, scheda Documenti, accesso Microsoft 365.
+- Portale pubblicato il **16/12/2026** (offerte, password personale, ordini di accettazione, scheda Documenti, accesso Microsoft 365 compresi). Da ripubblicare per la «Pubblicazione nel portale» (20/12), dopo la Web.
 
 **Da fare**
-1. Ripubblicare il **Portale**.
+1. Pubblicare Web e poi **Portale** per la «Pubblicazione nel portale» (20/12/2026).
 2. Matrice dei rischi: collegare i metodi ArcLab, ricalcolare, rivedere le valutazioni proposte con l'AI e approvare il riesame.
 3. Presenze: dare `presenze.gestisci` a Mirko e Vaccarini (da verificare); i conteggi partono dal 1/1/2027.
 4. Manualistica: mancano gli editor dei blocchi ripetuti e la generazione oltre `CAMPO:` e `SE:`; da concordare con Vaccarini la modalità `SOLO_VISIONE`.

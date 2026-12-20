@@ -1,0 +1,175 @@
+@using LaboratorioAI.Core.Entita
+@using LaboratorioAI.Core.PubblicazionePortale
+@model List<SezionePortale>
+@{
+    ViewData["Titolo"] = "Pubblicazione nel portale";
+    string Quando(DateTime? d) => d is DateTime x ? DateTime.SpecifyKind(x, DateTimeKind.Utc).ToLocalTime().ToString("dd/MM/yyyy HH:mm") : "";
+    string Descrizione(string codice) => codice switch
+    {
+        SezioniPortale.Campioni => "Campioni del cliente con lo stato delle analisi, ricerca ed Excel.",
+        SezioniPortale.Offerte => "Offerta di laboratorio calcolata dalle commesse ArcLab attive del cliente, a video e in PDF.",
+        SezioniPortale.Ordini => "Ordini di accettazione dei lotti ricevuti, in PDF.",
+        SezioniPortale.Documenti => "Documenti e certificati pubblicati su Palomar (solo certificati firmati digitalmente).",
+        SezioniPortale.Condizioni => "Pagine «Indica il Firmatario» e «Firma» delle Condizioni Generali, aperte dal link personale inviato da Condizioni e firme. Non sono nel menu.",
+        _ => ""
+    };
+}
+@* 20/12/2026 (Mirko): cosa vedono i clienti nel portale. Definizione: docs/definizioni/definizione-pubblicazione-portale.md *@
+
+<div class="barra-strumenti">
+    <div>
+        <h1>Pubblicazione nel portale</h1>
+        <p class="sottotitolo">Cosa vedono i clienti nel portale. Per ogni sezione: <strong>spenta</strong> (non compare nel menu e i suoi
+            indirizzi rispondono «non disponibile»), <strong>solo clienti di prova</strong> (l'elenco qui sotto) o <strong>accesa per tutti</strong>.
+            I colleghi che entrano nel portale con Microsoft 365 vedono sempre tutte le sezioni, con la scritta «spenta per i clienti» o «solo clienti di prova».
+            I cambi valgono nel portale entro 30 secondi. Ogni cambio va nel registro attività.</p>
+    </div>
+</div>
+
+@if (TempData["Messaggio"] is string msg) { <section class="riquadro"><strong>@msg</strong></section> }
+@if (TempData["Errore"] is string err) { <section class="riquadro" style="border-left:4px solid #B91C1C"><strong>@err</strong></section> }
+
+@if (Model.Count == 0)
+{
+    <section class="riquadro"><strong>Le sezioni del portale non sono ancora nel database (manca la migrazione PubblicazionePortale).</strong></section>
+}
+
+@foreach (var s in Model)
+{
+    var prova = s.ClientiProva.Where(c => c.Attivo).OrderBy(c => c.RagioneSociale).ToList();
+    var colore = s.Stato switch { StatoSezionePortale.Spenta => "#B91C1C", StatoSezionePortale.Prova => "#B45309", _ => "#15803D" };
+    <section class="riquadro" style="border-left:4px solid @colore">
+        <div style="display:flex;flex-wrap:wrap;gap:1rem;align-items:flex-start;justify-content:space-between">
+            <div style="flex:1 1 20rem">
+                <h2 style="margin:0">@SezioniPortale.Nome(s.Codice)</h2>
+                <p class="sottotesto" style="margin:0.2rem 0">@Descrizione(s.Codice)</p>
+                @if (s.DataModifica is not null)
+                {
+                    <p class="sottotesto" style="margin:0">Ultimo cambio: @Quando(s.DataModifica) — @s.ModificatoDa</p>
+                }
+            </div>
+            <form asp-action="Stato" method="post" style="display:flex;gap:0.3rem;flex-wrap:wrap" data-sezione="@s.Codice" class="form-stato">
+                <input type="hidden" name="codice" value="@s.Codice" />
+                @foreach (var st in new[] { StatoSezionePortale.Spenta, StatoSezionePortale.Prova, StatoSezionePortale.Tutti })
+                {
+                    <button type="submit" name="stato" value="@st" class="pulsante @(s.Stato == st ? "" : "pulsante-tenue")"
+                            data-stato="@st" @(s.Stato == st ? "disabled" : "")>@MotorePubblicazionePortale.NomeStato(st)</button>
+                }
+            </form>
+        </div>
+
+        @if (s.Codice == SezioniPortale.Ordini)
+        {
+            <div style="margin-top:0.8rem;padding-top:0.6rem;border-top:1px solid #e5e7eb">
+                <strong>Pubblicazione degli Ordini:</strong>
+                @if (s.OrdiniManuali)
+                {
+                    <span>manuale — il cliente vede un Ordine solo dopo «Pubblica» in <a href="/OrdiniAccettazione">Ordini di Accettazione</a>
+                        (PDF fisso, con chi e quando; si può ritirare).</span>
+                }
+                else
+                {
+                    <span>automatica — il cliente vede tutti i suoi lotti ricevuti; il PDF si scarica quando tutti i campioni hanno le analisi.</span>
+                }
+                <form asp-action="ModoOrdini" method="post" style="display:inline" id="form-modo-ordini">
+                    <input type="hidden" name="manuale" value="@(s.OrdiniManuali ? "false" : "true")" />
+                    <button type="submit" class="pulsante pulsante-tenue" data-verso="@(s.OrdiniManuali ? "automatica" : "manuale")">
+                        @(s.OrdiniManuali ? "Passa ad automatica" : "Passa a manuale")
+                    </button>
+                </form>
+            </div>
+        }
+
+        @* L'elenco si può preparare anche prima di passare a «Solo clienti di prova». *@
+        {
+            <div style="margin-top:0.8rem;padding-top:0.6rem;border-top:1px solid #e5e7eb">
+                <strong>Clienti di prova</strong>
+                @if (s.Stato != StatoSezionePortale.Prova)
+                {
+                    <span class="sottotesto">(l'elenco vale solo con «Solo clienti di prova»)</span>
+                }
+                @if (prova.Count == 0)
+                {
+                    <p class="sottotesto" style="margin:0.3rem 0">@(s.Stato == StatoSezionePortale.Prova ? "Nessun cliente: per ora la sezione non la vede nessun cliente." : "Nessun cliente di prova.")</p>
+                }
+                else
+                {
+                    <ul style="margin:0.3rem 0;padding-left:1.2rem">
+                        @foreach (var c in prova)
+                        {
+                            <li>
+                                @c.RagioneSociale <span class="sottotesto">(n. ArcLab @c.IdClienteArcLab · aggiunto il @Quando(c.DataAggiunta) da @c.AggiuntoDa)</span>
+                                <form asp-action="TogliCliente" method="post" style="display:inline">
+                                    <input type="hidden" name="id" value="@c.IdClienteProvaPortale" />
+                                    <button type="submit" class="pulsante pulsante-tenue" style="padding:0.1rem 0.5rem">Togli</button>
+                                </form>
+                            </li>
+                        }
+                    </ul>
+                }
+                <form asp-action="AggiungiCliente" method="post" class="form-cliente" style="display:flex;gap:0.5rem;align-items:flex-start;flex-wrap:wrap;margin-top:0.3rem">
+                    <input type="hidden" name="codice" value="@s.Codice" />
+                    <input type="hidden" name="idCliente" value="" />
+                    <input type="hidden" name="ragioneSociale" value="" />
+                    <div style="position:relative">
+                        <input type="search" class="cerca-cliente" placeholder="cerca: nome, comune, P.IVA, codice…" autocomplete="off" style="min-width:22rem" />
+                        <div class="suggerimenti" style="position:absolute;z-index:10;background:#fff;border:1px solid #d1d5db;max-height:18rem;overflow:auto;min-width:22rem;display:none"></div>
+                    </div>
+                    <button type="submit" class="pulsante" disabled>Aggiungi</button>
+                </form>
+            </div>
+        }
+    </section>
+}
+
+@section Script {
+<script>
+// 20/12/2026: conferme e ricerca dei clienti di prova (motore di «Codice cliente portale»).
+document.querySelectorAll('.form-stato').forEach(f => f.addEventListener('submit', e => {
+    const stato = e.submitter?.dataset.stato;
+    if (f.dataset.sezione === 'condizioni' && stato !== 'Tutti' &&
+        !confirm('Con «Condizioni e firme» non accesa per tutti, i link di approvazione già mandati ai clienti fuori dall’elenco smettono di funzionare (vedono «non disponibile»). Continuare?'))
+        e.preventDefault();
+    else if (stato === 'Spenta' && f.dataset.sezione !== 'condizioni' &&
+        !confirm('La sezione sparisce dal portale per tutti i clienti. Continuare?'))
+        e.preventDefault();
+}));
+const modo = document.getElementById('form-modo-ordini');
+if (modo) {
+    const b = modo.querySelector('button');
+    modo.addEventListener('submit', e => {
+        const testo = b.dataset.verso === 'manuale'
+            ? 'In modo manuale il cliente vede solo gli Ordini pubblicati: quelli che vede oggi spariscono finché non li pubblichi (in Ordini di Accettazione c’è «Pubblica tutti i lotti pronti»). Continuare?'
+            : 'In modo automatico il cliente vede tutti i suoi lotti ricevuti, anche quelli mai pubblicati o ritirati. Continuare?';
+        if (!confirm(testo)) e.preventDefault();
+    });
+}
+const esc = s => (s ?? '').toString().replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+document.querySelectorAll('.form-cliente').forEach(f => {
+    const campo = f.querySelector('.cerca-cliente'), box = f.querySelector('.suggerimenti'), invia = f.querySelector('button[type=submit]');
+    let attesa = null, n = 0;
+    campo.addEventListener('input', () => {
+        f.idCliente.value = ''; f.ragioneSociale.value = ''; invia.disabled = true;
+        clearTimeout(attesa);
+        const q = campo.value.trim();
+        if (q.length < 3) { box.style.display = 'none'; return; }
+        attesa = setTimeout(async () => {
+            const mio = ++n;
+            const r = await fetch('/api/pubblicazione-portale/clienti/cerca?q=' + encodeURIComponent(q));
+            if (!r.ok || mio !== n) return;
+            const elenco = await r.json();
+            box.innerHTML = elenco.length ? elenco.map(c => `<div class="voce" data-id="${c.id}" data-nome="${esc(c.nome)}" style="padding:0.3rem 0.5rem;cursor:pointer;${c.attivo ? '' : 'opacity:0.6'}">
+                <strong>${esc(c.nome)}</strong> <span class="sottotesto">${esc(c.codice || '')} ${esc(c.comuni || '')}${c.attivo ? '' : ' · non attivo'}</span></div>`).join('')
+                : '<div class="sottotesto" style="padding:0.3rem 0.5rem">Nessun cliente trovato.</div>';
+            box.style.display = 'block';
+        }, 250);
+    });
+    box.addEventListener('click', e => {
+        const v = e.target.closest('.voce');
+        if (!v) return;
+        f.idCliente.value = v.dataset.id; f.ragioneSociale.value = v.dataset.nome; campo.value = v.dataset.nome;
+        box.style.display = 'none'; invia.disabled = false;
+    });
+});
+</script>
+}

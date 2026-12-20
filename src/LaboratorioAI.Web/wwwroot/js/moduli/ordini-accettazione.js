@@ -112,10 +112,143 @@ function render() {
             <td>${esc(l.insediamento || '')}${l.insediamentoCitta ? ` <span class="sottotesto">${esc(l.insediamentoCitta)}</span>` : ''}</td>
             <td class="numerico">${l.campioniConParametri}/${l.numeroCampioni}</td>
             <td>${etichettaStato(l)}</td>
+            <td class="cella-portale" data-lotto="${l.idLotto}">${cellaPortale(l)}</td>
             <td style="white-space:nowrap">${azioni}</td>`;
         tb.appendChild(tr);
     }
+    controllaModificati();
 }
+
+// ── Portale clienti (20/12/2026): pubblicazione manuale degli Ordini ──
+
+const tabellaLotti = $('tabella-lotti');
+const MANUALI = tabellaLotti.dataset.manuali === 'true';
+const PUO_PUBBLICARE = tabellaLotti.dataset.puoPubblicare === 'true';
+let modificati = new Set();
+
+function cellaPortale(l) {
+    const p = l.portale;
+    if (!MANUALI) return '<span class="sottotesto">automatica</span>';
+    const storico = p ? ` <a href="#" class="link-storico" data-lotto="${l.idLotto}" data-cod="${esc(l.codLotto)}" title="Versioni pubblicate">v${p.versione}</a>` : '';
+    let stato;
+    if (!p) stato = '<span class="sottotesto">non pubblicato</span>';
+    else if (p.ritirato) stato = `<span class="etichetta" style="background:#f3f4f6;color:#374151" title="Ritirato il ${esc(dataOra(p.dataRitiro))} da ${esc(p.ritiratoDa || '')}: ${esc(p.motivoRitiro || '')}">Ritirato</span>`;
+    else if (modificati.has(l.idLotto)) stato = `<span class="etichetta" style="background:#fef3c7;color:#92400e" title="I dati del lotto in ArcLab sono cambiati dopo la pubblicazione del ${esc(dataOra(p.data))}">⚠ modificato dopo la pubblicazione</span>`;
+    else stato = `<span class="etichetta" style="background:#e7f5e7;color:#256029" title="Pubblicato il ${esc(dataOra(p.data))} da ${esc(p.da || '')}">Pubblicato</span>`;
+    let pulsanti = '';
+    if (PUO_PUBBLICARE && l.pronto && !l.privato) {
+        if (!p || p.ritirato) pulsanti = `<button class="pulsante pulsante-tenue btn-pubblica" data-lotto="${l.idLotto}">Pubblica</button>`;
+        else pulsanti = `<button class="pulsante pulsante-tenue btn-pubblica" data-lotto="${l.idLotto}" data-ripubblica="1" title="Nuova versione con i dati di oggi">Ripubblica</button>
+                         <button class="pulsante pulsante-tenue btn-ritira" data-lotto="${l.idLotto}" data-cod="${esc(l.codLotto)}">Ritira</button>`;
+    }
+    return `${stato}${storico}${pulsanti ? '<br>' + pulsanti : ''}`;
+}
+
+function aggiornaCelle() {
+    for (const td of tabellaLotti.querySelectorAll('.cella-portale')) {
+        const l = ultimiLotti.find(x => x.idLotto === Number(td.dataset.lotto));
+        if (l) td.innerHTML = cellaPortale(l);
+    }
+}
+
+// Controllo «modificato dopo la pubblicazione» dei lotti pubblicati mostrati (rilegge ArcLab: in un secondo momento).
+async function controllaModificati() {
+    if (!MANUALI) return;
+    const ids = ultimiLotti.filter(l => l.portale && !l.portale.ritirato).map(l => l.idLotto);
+    if (!ids.length) return;
+    try {
+        const r = await api('/api/ordini-accettazione/portale/modificati', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idLotti: ids })
+        });
+        modificati = new Set(r);
+        aggiornaCelle();
+        if (r.length) msg($('msg').textContent + ` ${r.length} lotti pubblicati sono stati modificati dopo la pubblicazione.`);
+    } catch { /* il controllo è un aiuto: in caso di errore la tabella resta com'è */ }
+}
+
+async function ricaricaLotto(idLotto) {
+    // Rilegge l'elenco con gli stessi filtri e mantiene la posizione.
+    ultimiLotti = await api('/api/ordini-accettazione/lotti?' + paramsPeriodo().toString());
+    modificati.delete(idLotto);
+    render();
+}
+
+tabellaLotti.addEventListener('click', async e => {
+    const pub = e.target.closest('.btn-pubblica'), rit = e.target.closest('.btn-ritira'), sto = e.target.closest('.link-storico');
+    if (sto) { e.preventDefault(); apriStorico(Number(sto.dataset.lotto), sto.dataset.cod); return; }
+    if (pub) {
+        const id = Number(pub.dataset.lotto);
+        if (pub.dataset.ripubblica && !confirm('Ripubblicare? Il cliente vedrà una nuova versione con i dati di oggi; la precedente resta nello storico.')) return;
+        pub.disabled = true; pub.textContent = 'Pubblicazione…';
+        try { const r = await api(`/api/ordini-accettazione/${id}/pubblica`, { method: 'POST' }); await ricaricaLotto(id); msg(r.messaggio); }
+        catch (err) { msg(err.message, true); pub.disabled = false; pub.textContent = 'Pubblica'; }
+    }
+    if (rit) {
+        const motivo = prompt(`Ritirare dal portale l'Ordine del lotto ${rit.dataset.cod}?\nScrivi il motivo (resta nello storico):`);
+        if (motivo === null) return;
+        const id = Number(rit.dataset.lotto);
+        try {
+            const r = await api(`/api/ordini-accettazione/${id}/ritira`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ motivo })
+            });
+            await ricaricaLotto(id); msg(r.messaggio);
+        } catch (err) { msg(err.message, true); }
+    }
+});
+
+async function apriStorico(idLotto, cod) {
+    $('dlgp-titolo').textContent = `Lotto ${cod}: versioni pubblicate nel portale`;
+    const tb = $('dlgp-tabella').querySelector('tbody');
+    tb.innerHTML = '<tr><td colspan="5">Caricamento…</td></tr>';
+    $('dlg-portale').showModal();
+    try {
+        const v = await api(`/api/ordini-accettazione/${idLotto}/portale`);
+        tb.innerHTML = v.map((x, i) => `<tr>
+            <td>v${x.versione}${i === 0 ? ' <span class="sottotesto">(corrente)</span>' : ''}</td>
+            <td>${esc(dataOra(x.data))}</td><td>${esc(x.da || '')}</td>
+            <td>${x.ritirato ? `ritirata il ${esc(dataOra(x.dataRitiro))} da ${esc(x.ritiratoDa || '')}: ${esc(x.motivoRitiro || '')}` : (i === 0 ? 'visibile al cliente' : 'sostituita')}</td>
+            <td><a class="pulsante pulsante-tenue" href="/api/ordini-accettazione/portale/versioni/${x.id}/pdf" target="_blank">PDF</a></td></tr>`).join('');
+    } catch (err) { tb.innerHTML = `<tr><td colspan="5">${esc(err.message)}</td></tr>`; }
+}
+$('dlgp-chiudi').addEventListener('click', () => $('dlg-portale').close());
+
+// «Pubblica tutti i lotti pronti» (solo modo manuale, permesso ordini.pubblica): a blocchi di 10, con avanzamento.
+let daPubblicare = [], fermare = false;
+const ptMsg = t => { if ($('pt-msg')) $('pt-msg').textContent = t; };
+$('btn-pt-conta')?.addEventListener('click', async () => {
+    $('btn-pt-pubblica').disabled = true;
+    ptMsg('Conto i lotti…');
+    try {
+        const r = await api(`/api/ordini-accettazione/portale/da-pubblicare?dal=${$('pt-dal').value}&al=${$('pt-al').value}`);
+        daPubblicare = r.lotti;
+        ptMsg(`${daPubblicare.length} lotti pronti da pubblicare (i privati si saltano durante la pubblicazione). PDF nella cartella: ${r.cartella || '— non impostata: impostala in Impostazioni documenti —'}`);
+        $('btn-pt-pubblica').textContent = `Pubblica ${daPubblicare.length} lotti`;
+        $('btn-pt-pubblica').disabled = daPubblicare.length === 0 || !r.cartella;
+    } catch (err) { ptMsg(err.message); }
+});
+$('btn-pt-ferma')?.addEventListener('click', () => { fermare = true; ptMsg('Mi fermo alla fine del blocco in corso…'); });
+$('btn-pt-pubblica')?.addEventListener('click', async () => {
+    if (!confirm(`Pubblicare nel portale ${daPubblicare.length} Ordini di accettazione? I clienti li vedranno subito.`)) return;
+    fermare = false;
+    $('btn-pt-pubblica').disabled = true; $('btn-pt-conta').disabled = true; $('btn-pt-ferma').style.display = '';
+    let fatti = 0, pubblicati = 0, saltati = 0;
+    const errori = [];
+    for (let i = 0; i < daPubblicare.length && !fermare; i += 10) {
+        const blocco = daPubblicare.slice(i, i + 10).map(l => l.idLotto);
+        try {
+            const esiti = await api('/api/ordini-accettazione/portale/pubblica-blocco', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idLotti: blocco })
+            });
+            for (const x of esiti) { if (!x.ok) errori.push(x.messaggio); else if (x.saltato) saltati++; else pubblicati++; }
+        } catch (err) { errori.push(err.message); }
+        fatti += blocco.length;
+        ptMsg(`${fatti} di ${daPubblicare.length}: ${pubblicati} pubblicati, ${saltati} già pubblicati, ${errori.length} non pubblicati…`);
+    }
+    $('btn-pt-ferma').style.display = 'none'; $('btn-pt-conta').disabled = false;
+    ptMsg(`${fermare ? 'Fermato' : 'Finito'}: ${pubblicati} pubblicati, ${saltati} già pubblicati, ${errori.length} non pubblicati.`
+        + (errori.length ? ' Non pubblicati: ' + errori.slice(0, 20).join(' · ') + (errori.length > 20 ? ' …' : '') : ''));
+    if (ultimiLotti.length) caricaLotti();
+});
 
 // ── Consegnati ai privati ──
 

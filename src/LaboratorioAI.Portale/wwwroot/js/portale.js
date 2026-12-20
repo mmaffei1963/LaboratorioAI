@@ -145,7 +145,33 @@ async function mostraApplicazione() {
 
     impostaPeriodoPredefinito();
     await caricaFiltri();
-    await cerca();
+    // 20/12/2026: solo le sezioni accese per questo cliente; si apre la prima.
+    const visibili = await caricaSezioni();
+    document.getElementById('nessuna-sezione').classList.toggle('nascosto', visibili.length > 0);
+    if (!visibili.length) {
+        for (const id of ['sezione-campioni', 'sezione-offerte', 'sezione-ordini', 'sezione-documenti'])
+            document.getElementById(id).classList.add('nascosto');
+        return;
+    }
+    mostraScheda(visibili[0]);
+    if (visibili[0] === 'sezione-campioni') await cerca();
+}
+
+// 20/12/2026 («Pubblicazione nel portale»): schede da mostrare. All'operatore tutte, con la nota «spenta per i clienti» /
+// «solo clienti di prova». Se l'elenco non si legge, restano tutte (il portale risponde comunque «non disponibile»).
+async function caricaSezioni() {
+    let elenco = null;
+    try { elenco = await api('/api/accesso/sezioni'); } catch { /* restano tutte */ }
+    const visibili = [];
+    document.querySelectorAll('.scheda').forEach(b => {
+        if (!b.dataset.nome) b.dataset.nome = b.textContent.trim();
+        const s = elenco?.find(x => x.codice === b.dataset.sezione);
+        const vede = !s || s.visibile;
+        b.classList.toggle('nascosto', !vede);
+        b.textContent = b.dataset.nome + (s?.nota ? ` (${s.nota})` : '');
+        if (vede) visibili.push(b.dataset.scheda);
+    });
+    return visibili;
 }
 
 function impostaPeriodoPredefinito() {

@@ -181,6 +181,7 @@ public static class MenuApplicazione
         new("Impostazioni", "Impostazioni e controllo", "Configurazioni e registro", Icone.Gear, new List<VoceMenu>
         {
             new("Impostazioni documenti", "/Impostazioni", Permessi.AmministrazioneConfigurazioni, "Revisioni delle condizioni, moduli e impostazioni dei documenti."),
+            new("Pubblicazione nel portale", "/PubblicazionePortale", Permessi.PortalePubblicazione, "Cosa vedono i clienti nel portale: sezioni spente, solo per i clienti di prova o accese per tutti; Ordini di accettazione automatici o manuali."),
             new("Voci preventivi (accessori, pagamenti)", "/VociPreventivo", Permessi.AmministrazioneConfigurazioni, "Voci accessorie e condizioni di pagamento delle offerte."),
             new("Sigle laboratori esterni", "/SigleLaboratori", Permessi.AmministrazioneConfigurazioni, "Sigle e parole chiave dei laboratori esterni per i nomi dei certificati."),
             new("Responsabili clienti", "/PreventiviConsulenza/Responsabili", Permessi.PreventiviConsulenza, "Sigle di zona dell'anagrafica AZW e nome del responsabile cliente MARE.A, riportato nei contratti di consulenza."),

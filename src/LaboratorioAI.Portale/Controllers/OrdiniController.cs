@@ -1,3 +1,4 @@
+using LaboratorioAI.Core.PubblicazionePortale;
 using LaboratorioAI.Portale.Autenticazione;
 using LaboratorioAI.Portale.Servizi;
 using Microsoft.AspNetCore.Mvc;
@@ -11,6 +12,7 @@ namespace LaboratorioAI.Portale.Controllers;
 [ApiController]
 [Route("api/ordini")]
 [RichiedeSessione]
+[SezionePortale(SezioniPortale.Ordini)]   // 20/12/2026: Pubblicazione nel portale
 public class OrdiniController : ControllerBase
 {
     private readonly ServizioOrdiniPortale _servizio;
