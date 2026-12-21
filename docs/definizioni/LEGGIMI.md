@@ -20,6 +20,7 @@ Servono a Claude Code per sapere *perché* una funzione è fatta così. Regole:
 | definizione-compensi-soci.md | Direzione: compensi soci |
 | definizione-docenze-orarie.md | Spettanze consulenti: docenze a ore nei corsi pubblici (19/12/2026) |
 | definizione-pubblicazione-portale.md | Portale: sezioni accese/spente/di prova, Ordini di accettazione pubblicati a mano (20/12/2026) |
+| definizione-rapporti-taratura-emessi.md | Tarature (termometri, incubatori, mappatura, bilance): rapporti emessi con PDF fisso e revisioni (21/12/2026) |
 | definizione-consuntivi.md | Amministrazione: consuntivo per area |
 | definizione-ricerca-documenti-azw.md | Amministrazione: ricerca documenti AZW |
 | limiti-normativi-validazione.md, definizione-limiti-fase1.md, definizione-limiti-fase1b.md | Limiti normativi e segnalazioni in Da Validare |
@@ -27,6 +28,8 @@ Servono a Claude Code per sapere *perché* una funzione è fatta così. Regole:
 | definizione-richieste-analisi-privati.md | Richieste analisi privati (Mod. Com. 05B) |
 | definizione-invio-campioni-lab-esterni.md | Invio campioni ai laboratori esterni |
 | definizione-richieste-lab-esterni.md | Richieste a laboratori esterni |
+| definizione-ricerca-controlli-parametri.md | Preventivi, Preventivi consulenza, Proposta controlli: ricerca dei controlli anche dai parametri (21/12/2026) |
+| definizione-compenso-hse.md | Compenso al partner HSE sui clienti con codice venditore HSE: base riscosso/fatturato, eccezioni, registro pagamenti (21/12/2026) |
 | definizione-proposta-controlli-preventivi.md | Proposta controlli: ricerca metodi, accorpamento, metodi nuovi, uso nel preventivo |
 | definizione-laboratori-esterni-documenti-cliente.md | Laboratori esterni: mai il nome nei documenti per il cliente; usabili solo se Attivi e con Frase in ArcLab |
 | analisi-titoli-cliente-controlli.md | Titoli dei controlli per il cliente: analisi, decisioni e realizzazione (approvata il 10/12/2026) |

@@ -1,0 +1,256 @@
+@using System.Globalization
+@using LaboratorioAI.Core.Entita
+@using LaboratorioAI.Core.Provvigioni
+@using LaboratorioAI.Web.Controllers
+@model ModelloCompensoHse
+@{
+    // 21/12/2026 (definizione-compenso-hse.md): compenso al partner HSE.
+    ViewData["Titolo"] = "Compenso HSE";
+    var it = CultureInfo.GetCultureInfo("it-IT");
+    string Euro(decimal v) => v.ToString("N2", it) + " €";
+    var p = Model.Parametri;
+    var r = Model.Risultato;
+    var ritorno = Context.Request.Path + Context.Request.QueryString;
+    var eccPerCliente = Model.Eccezioni.ToDictionary(e => e.CodiceCliente);
+    var baseRiscosso = p.Base == BaseCompensoPartner.Riscosso;
+    var concluso = p.Al < DateOnly.FromDateTime(DateTime.Today);
+}
+
+<style>
+    .hse-avviso { background: #fff4e5; border-left: 4px solid #b26a00; padding: .5rem .8rem; margin: .4rem 0; }
+    .hse-errore { background: #fdecea; border-left: 4px solid #b3261e; padding: .5rem .8rem; margin: .4rem 0; }
+    .hse-ok { background: #e8f5e9; border-left: 4px solid #1a7f37; padding: .5rem .8rem; margin: .4rem 0; }
+    .hse-totali { display: flex; flex-wrap: wrap; gap: .6rem; margin: .6rem 0; }
+    .hse-totali div { background: var(--grigio-100); border-radius: 6px; padding: .5rem .8rem; min-width: 9rem; }
+    .hse-totali strong { display: block; font-size: 1.15rem; }
+    .hse-totali .compenso { background: #e8f5e9; }
+    table.tabella td.num, table.tabella th.num { text-align: right; white-space: nowrap; }
+    tr.hse-escluso td { color: var(--grigio-500); }
+    .marca-prima { background: #fff4e5; color: #8a5300; border-radius: 4px; padding: 0 .35rem; font-size: .8rem; white-space: nowrap; }
+    details.hse-dettaglio summary { cursor: pointer; }
+    .hse-sotto { font-size: .82rem; }
+</style>
+
+<div class="barra-strumenti">
+    <div>
+        <h1>Compenso HSE</h1>
+        <p class="sottotitolo">Compenso al partner HSE sui clienti che ci porta (codice venditore <strong>HSE</strong> in AZW). Imponibile di tutti i
+            servizi del cliente, IVA esclusa. Base <strong>riscosso</strong>: incassi con data nel periodo; base <strong>fatturato</strong>: fatture del
+            periodo meno note di credito.</p>
+    </div>
+    <div style="display:flex;gap:.4rem;flex-wrap:wrap">
+        <a class="pulsante pulsante-tenue" href="/CompensoHse/Excel?dal=@p.Dal.ToString("yyyy-MM-dd")&al=@p.Al.ToString("yyyy-MM-dd")&base=@p.Base&perc=@p.Percentuale.ToString(CultureInfo.InvariantCulture)">Esporta Excel</a>
+    </div>
+</div>
+
+@if (Model.UltimaImportazioneAzw is DateTime imp)
+{
+    <p class="sottotesto">Dati AZW importati il @imp.ToLocalTime().ToString("dd/MM/yyyy HH:mm").</p>
+}
+@if (TempData["Messaggio"] is string msg) { <div class="hse-ok">@msg</div> }
+@if (TempData["Errore"] is string err) { <div class="hse-errore">@err</div> }
+
+<section class="riquadro">
+    <form method="get" action="/CompensoHse" class="griglia-filtri">
+        <label>Dal <input type="date" name="dal" value="@p.Dal.ToString("yyyy-MM-dd")" required /></label>
+        <label>Al <input type="date" name="al" value="@p.Al.ToString("yyyy-MM-dd")" required /></label>
+        <label>Percentuale (%) <input type="number" name="perc" min="0" max="100" step="0.01" value="@p.Percentuale.ToString(CultureInfo.InvariantCulture)" required /></label>
+        <label>Base
+            <select name="base">
+                <option value="Riscosso" selected="@baseRiscosso">Riscosso (incassi del periodo)</option>
+                <option value="Fatturato" selected="@(!baseRiscosso)">Fatturato (fatture meno note di credito)</option>
+            </select>
+        </label>
+        <div style="align-self:end"><button type="submit" class="pulsante">Calcola</button></div>
+    </form>
+    <p class="sottotesto">Inizio della collaborazione con HSE: @p.InizioCollaborazione.ToString("dd/MM/yyyy") (si cambia in Impostazioni).
+        @if (Model.Verifica.ProssimoInizio is DateOnly pi) { <span>Il prossimo periodo da pagare parte dal <strong>@pi.ToString("dd/MM/yyyy")</strong>.</span> }</p>
+</section>
+
+@if (Model.Errore is not null)
+{
+    <div class="hse-errore">@Model.Errore</div>
+}
+else if (Model.Verifica.Stato == StatoPeriodoCompenso.GiaPagato && Model.Registrato is not null)
+{
+    var pag = Model.Verifica.Pagamento!;
+    <div class="hse-avviso"><strong>Periodo già pagato</strong>: compreso nel pagamento registrato dal @pag.DataDal.ToString("dd/MM/yyyy") al @pag.DataAl.ToString("dd/MM/yyyy")
+        (@(pag.Base == BaseCompensoPartner.Riscosso ? "riscosso" : "fatturato"), @pag.Percentuale.ToString("0.##", it)%) da @pag.RegistratoDa il @pag.DataRegistrazione.ToLocalTime().ToString("dd/MM/yyyy").
+        Qui sotto i dati registrati, che non si ricalcolano.</div>
+    <div class="hse-totali">
+        <div>Base<strong>@Euro(pag.ImportoBase)</strong></div>
+        <div class="compenso">Compenso pagato<strong>@Euro(pag.ImportoCompenso)</strong></div>
+        <div>Clienti con importi<strong>@pag.NumeroClienti</strong></div>
+    </div>
+    <table class="tabella">
+        <thead><tr><th>Cliente</th><th>Eccezione</th><th class="num">Fatturato</th><th class="num">Note di credito</th><th class="num">Riscosso</th><th class="num">Base</th><th class="num">Compenso</th></tr></thead>
+        <tbody>
+            @foreach (var c in Model.Registrato.Where(c => c.Base != 0 || c.Fatturato != 0 || c.Riscosso != 0))
+            {
+                <tr><td>@c.Codice — @c.RagioneSociale</td><td>@c.Eccezione</td><td class="num">@Euro(c.Fatturato)</td><td class="num">@Euro(c.NoteCredito)</td>
+                    <td class="num">@Euro(c.Riscosso)</td><td class="num">@Euro(c.Base)</td><td class="num">@Euro(c.Compenso)</td></tr>
+            }
+        </tbody>
+    </table>
+}
+else if (r is not null)
+{
+    @if (Model.Verifica.Stato == StatoPeriodoCompenso.Sovrapposto)
+    {
+        var pag = Model.Verifica.Pagamento!;
+        <div class="hse-avviso"><strong>Attenzione</strong>: il periodo si sovrappone al pagamento già registrato dal @pag.DataDal.ToString("dd/MM/yyyy") al @pag.DataAl.ToString("dd/MM/yyyy").
+            Il calcolo è solo informativo e non si può registrare: scegli un periodo che parte dopo il @pag.DataAl.ToString("dd/MM/yyyy").</div>
+    }
+    @foreach (var a in r.Avvisi) { <div class="hse-avviso">⚠ @a</div> }
+
+    <div class="hse-totali">
+        <div>Fatturato<strong>@Euro(r.Fatturato)</strong></div>
+        <div>Note di credito<strong>@Euro(r.NoteCredito)</strong></div>
+        <div>Riscosso<strong>@Euro(r.Riscosso)</strong></div>
+        <div>Da incassare<strong>@Euro(r.DaIncassare)</strong><span class="hse-sotto">fatture del periodo, solo informativo</span></div>
+        <div>Base (@(baseRiscosso ? "riscosso" : "fatturato"))<strong>@Euro(r.Base)</strong></div>
+        <div class="compenso">Compenso @p.Percentuale.ToString("0.##", it)%<strong>@Euro(r.Compenso)</strong></div>
+    </div>
+
+    @if (Model.Verifica.Stato == StatoPeriodoCompenso.Libero)
+    {
+        <details class="riquadro">
+            <summary style="cursor:pointer;font-weight:600">Registra pagamento di questo periodo</summary>
+            @if (!concluso)
+            {
+                <p class="hse-avviso">Il periodo non è ancora concluso (la data finale è oggi o dopo): si registra solo un periodo già finito.</p>
+            }
+            else
+            {
+                <form method="post" action="/CompensoHse/RegistraPagamento" class="griglia-filtri"
+                      onsubmit="return confirm('Registro il pagamento di @Euro(r.Compenso) per il periodo @p.Dal.ToString("dd/MM/yyyy")–@p.Al.ToString("dd/MM/yyyy")? Dopo il periodo non si ricalcola più.')">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="dal" value="@p.Dal.ToString("yyyy-MM-dd")" />
+                    <input type="hidden" name="al" value="@p.Al.ToString("yyyy-MM-dd")" />
+                    <input type="hidden" name="base" value="@p.Base" />
+                    <input type="hidden" name="perc" value="@p.Percentuale.ToString(CultureInfo.InvariantCulture)" />
+                    <input type="hidden" name="ritorno" value="@ritorno" />
+                    <label>Riferimento (es. fattura HSE n.) <input type="text" name="riferimento" maxlength="100" /></label>
+                    <label style="grid-column:1/-1">Note <input type="text" name="note" maxlength="1000" /></label>
+                    <div><button type="submit" class="pulsante">Registra pagamento (@Euro(r.Compenso))</button></div>
+                </form>
+            }
+        </details>
+    }
+
+    <h2>Clienti HSE (@r.Clienti.Count)</h2>
+    <p class="sottotesto">Clicca un cliente per vedere fatture, incassi e righe e per impostare un'eccezione (escluso, incluso da una data, incluso confermato).</p>
+    <table class="tabella">
+        <thead><tr><th>Cliente</th><th class="num">Fatturato</th><th class="num">Note cr.</th><th class="num">Riscosso</th><th class="num">Da incassare</th><th class="num">Base</th><th class="num">Compenso</th></tr></thead>
+        <tbody>
+        @foreach (var c in r.Clienti)
+        {
+            eccPerCliente.TryGetValue(c.Codice, out var ecc);
+            <tr class="@(c.Escluso ? "hse-escluso" : "")">
+                <td>
+                    <details class="hse-dettaglio">
+                        <summary><strong>@c.Codice</strong> — @c.RagioneSociale
+                            @if (c.AvvisoPresentePrima) { <span class="marca-prima" title="Prima fattura AZW o prima commessa ArcLab precedente all'inizio della collaborazione">cliente già presente prima di HSE</span> }
+                            @if (c.Eccezione is not null) { <span class="sottotesto">· @CompensoHseController.DescriviEccezione(c)</span> }
+                        </summary>
+                        <div class="hse-sotto" style="margin:.4rem 0 .6rem">
+                            @if (c.MotivoEccezione is not null) { <p>Motivo dell'eccezione: @c.MotivoEccezione</p> }
+                            @foreach (var a in c.Avvisi) { <p class="hse-avviso">⚠ @a</p> }
+                            @if (c.Fatture.Count == 0 && c.Note.Count == 0) { <p>Nessuna fattura né incasso nel periodo.</p> }
+                            @foreach (var f in c.Fatture)
+                            {
+                                <p style="margin:.3rem 0 .1rem"><strong>Fattura @f.Numero del @f.Data.ToString("dd/MM/yyyy")</strong> — imponibile @Euro(f.Netto), totale @Euro(f.Lordo)@(f.LordoStimato ? " (stimato)" : "")
+                                    @if (!f.NelPeriodo) { <span>· emessa fuori periodo, incassata nel periodo</span> }
+                                    @if (!f.Conta) { <span>· non conta (eccezione)</span> }</p>
+                                <div>Incassi nel periodo: @(f.Incassi.Count == 0 ? "nessuno" : string.Join("; ", f.Incassi.Select(i => $"{i.Data:dd/MM/yyyy} {Euro(i.ImportoLordo)} (imponibile {Euro(i.Imponibile)})")))
+                                    @if (f.DaIncassareImponibile > 0) { <span>· da incassare (imponibile) @Euro(f.DaIncassareImponibile)</span> }</div>
+                                var righeF = Model.Righe?[f.Chiave].ToList() ?? new();
+                                if (righeF.Count > 0)
+                                {
+                                    <table class="tabella" style="margin:.2rem 0 .4rem"><tbody>
+                                    @foreach (var x in righeF) { <tr><td style="width:6rem">@x.Voce</td><td>@x.Descrizione</td><td class="num">@Euro(x.Importo)</td></tr> }
+                                    </tbody></table>
+                                }
+                            }
+                            @foreach (var n in c.Note) { <p>Nota di credito @n.Riferimento del @n.Data.ToString("dd/MM/yyyy"): @Euro(n.Netto)@(baseRiscosso ? " (con base riscosso non si toglie)" : "")</p> }
+
+                            <form method="post" action="/CompensoHse/Eccezione" class="griglia-filtri" style="margin-top:.5rem">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="codiceCliente" value="@c.Codice" />
+                                <input type="hidden" name="ritorno" value="@ritorno" />
+                                <label>Eccezione
+                                    <select name="tipo">
+                                        <option value="InclusoConfermato" selected="@(ecc?.Tipo == TipoEccezioneCompenso.InclusoConfermato)">Incluso (confermato)</option>
+                                        <option value="InclusoDal" selected="@(ecc?.Tipo == TipoEccezioneCompenso.InclusoDal)">Incluso dal…</option>
+                                        <option value="Escluso" selected="@(ecc?.Tipo == TipoEccezioneCompenso.Escluso)">Escluso</option>
+                                    </select>
+                                </label>
+                                <label>Dal (solo «incluso dal») <input type="date" name="dataDal" value="@(ecc?.DataDal?.ToString("yyyy-MM-dd"))" /></label>
+                                <label style="grid-column:span 2">Motivo <input type="text" name="motivo" maxlength="500" required minlength="5" value="@ecc?.Motivo" /></label>
+                                <div style="align-self:end;display:flex;gap:.3rem">
+                                    <button type="submit" class="pulsante pulsante-secondario">Salva eccezione</button>
+                                </div>
+                            </form>
+                            @if (ecc is not null)
+                            {
+                                <form method="post" action="/CompensoHse/Eccezione/Disattiva" style="margin-top:.3rem">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@ecc.IdEccezioneCompensoPartner" />
+                                    <input type="hidden" name="ritorno" value="@ritorno" />
+                                    <button type="submit" class="pulsante pulsante-tenue">Togli l'eccezione</button>
+                                    <span class="sottotesto">Inserita da @ecc.CreataDa il @ecc.DataCreazione.ToLocalTime().ToString("dd/MM/yyyy")@(ecc.ModificataDa is null ? "" : $", modificata da {ecc.ModificataDa} il {ecc.DataModifica?.ToLocalTime():dd/MM/yyyy}")</span>
+                                </form>
+                            }
+                        </div>
+                    </details>
+                </td>
+                <td class="num">@Euro(c.Fatturato)</td><td class="num">@Euro(c.NoteCredito)</td><td class="num">@Euro(c.Riscosso)</td>
+                <td class="num">@Euro(c.DaIncassare)</td><td class="num"><strong>@Euro(c.Base)</strong></td><td class="num">@Euro(c.Compenso)</td>
+            </tr>
+        }
+        </tbody>
+        <tfoot><tr><th>Totale</th><th class="num">@Euro(r.Fatturato)</th><th class="num">@Euro(r.NoteCredito)</th><th class="num">@Euro(r.Riscosso)</th>
+            <th class="num">@Euro(r.DaIncassare)</th><th class="num">@Euro(r.Base)</th><th class="num">@Euro(r.Compenso)</th></tr></tfoot>
+    </table>
+}
+
+<h2>Pagamenti registrati</h2>
+@if (Model.Pagamenti.Count == 0)
+{
+    <p class="sottotesto">Nessun pagamento registrato.</p>
+}
+else
+{
+    <table class="tabella">
+        <thead><tr><th>Periodo</th><th>Base</th><th class="num">%</th><th class="num">Base €</th><th class="num">Compenso</th><th>Riferimento</th><th>Registrato</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var x in Model.Pagamenti)
+        {
+            <tr style="@(x.Annullato ? "text-decoration:line-through;color:var(--grigio-500)" : "")">
+                <td><a href="/CompensoHse?dal=@x.DataDal.ToString("yyyy-MM-dd")&al=@x.DataAl.ToString("yyyy-MM-dd")&base=@x.Base&perc=@x.Percentuale.ToString(CultureInfo.InvariantCulture)">@x.DataDal.ToString("dd/MM/yyyy") – @x.DataAl.ToString("dd/MM/yyyy")</a></td>
+                <td>@(x.Base == BaseCompensoPartner.Riscosso ? "riscosso" : "fatturato")</td>
+                <td class="num">@x.Percentuale.ToString("0.##", it)</td><td class="num">@Euro(x.ImportoBase)</td><td class="num">@Euro(x.ImportoCompenso)</td>
+                <td>@x.Riferimento
+                    @if (x.Note is not null) { <span class="sottotesto">· @x.Note</span> }
+                </td>
+                <td>@x.RegistratoDa, @x.DataRegistrazione.ToLocalTime().ToString("dd/MM/yyyy")
+                    @if (x.Annullato) { <div class="sottotesto">Annullato da @x.AnnullatoDa il @x.DataAnnullamento?.ToLocalTime().ToString("dd/MM/yyyy"): @x.MotivoAnnullamento</div> }</td>
+                <td>
+                    @if (!x.Annullato)
+                    {
+                        <form method="post" action="/CompensoHse/AnnullaPagamento" onsubmit="const m=prompt('Motivo dell\'annullamento (registrato per errore…):'); if(!m) return false; this.motivo.value=m; return true;">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@x.IdPagamentoCompensoPartner" />
+                            <input type="hidden" name="motivo" />
+                            <input type="hidden" name="ritorno" value="@ritorno" />
+                            <button type="submit" class="pulsante pulsante-tenue" title="Solo se registrato per errore: non si cancella, resta barrato">Annulla</button>
+                        </form>
+                    }
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}
+
+<p class="nota">I compensi si calcolano sui dati AZW importati ogni notte. Dubbi sul calcolo: Amministrazione. Problemi con il programma: Mirko Maffei.</p>

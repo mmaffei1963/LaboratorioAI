@@ -121,6 +121,50 @@ public class RepositoryControlli : IRepositoryControlli
         return (await cn.QueryAsync<VoceControlloEsistente>(new CommandDefinition(sql, cancellationToken: ct))).ToList();
     }
 
+    /// <summary>21/12/2026 (definizione-ricerca-controlli-parametri.md): SOLA LETTURA, quattro SELECT.</summary>
+    public async Task<DatiIndiceControlli> DatiIndiceRicercaAsync(CancellationToken ct = default)
+    {
+        const string sqlControlli = """
+            SELECT IdControllo, LTRIM(RTRIM(CONVERT(nvarchar(1000), Controllo))) AS Controllo
+            FROM Controllo WHERE Attivo = 1 AND Controllo IS NOT NULL
+            """;
+        const string sqlRighe = """
+            SELECT rm.IdControllo, m.IdParametro,
+                   LTRIM(RTRIM(CONVERT(nvarchar(400), p.NomeParametro)))     AS NomeParametro,
+                   LTRIM(RTRIM(CONVERT(nvarchar(400), rm.DenominazioneRiga))) AS DenominazioneRiga,
+                   LTRIM(RTRIM(CONVERT(nvarchar(300), m.RifMetodo)))         AS RifMetodo,
+                   LTRIM(RTRIM(CONVERT(nvarchar(300), m.RifBiblio)))         AS RifBiblio,
+                   LTRIM(RTRIM(CONVERT(nvarchar(100), m.Acronimo)))          AS Acronimo
+            FROM rigametodo rm
+                INNER JOIN Controllo c ON c.IdControllo = rm.IdControllo AND c.Attivo = 1
+                INNER JOIN metodo m    ON m.IdMetodo = rm.IdMetodo
+                LEFT  JOIN Parametro p ON p.IdParametro = m.IdParametro
+            """;
+        const string sqlMatrici = """
+            SELECT cpm.IdControllo, LTRIM(RTRIM(CONVERT(nvarchar(300), mt.Matrice))) AS Matrice
+            FROM ControlloPerMatrice cpm
+                INNER JOIN Controllo c ON c.IdControllo = cpm.IdControllo AND c.Attivo = 1
+                INNER JOIN Matrice mt  ON mt.IdMatrice = cpm.IdMatrice
+            WHERE ISNULL(cpm.Esclusione, 0) = 0 AND mt.Matrice IS NOT NULL
+            """;
+        const string sqlUso = """
+            SELECT rm.IdControllo, COUNT(DISTINCT pr.IdCampione) AS Campioni
+            FROM prove pr
+                INNER JOIN rigametodo rm ON rm.IdRigametodo = pr.IdRigaMetodo
+                INNER JOIN Campione ca   ON ca.IdCampione = pr.IdCampione
+                INNER JOIN Lotto l       ON l.IdLotto = ca.IdLotto
+            WHERE l.DataRic >= DATEADD(year, -2, GETDATE())
+            GROUP BY rm.IdControllo
+            """;
+        using var cn = await _fabbrica.ApriAsync(ct);
+        var controlli = (await cn.QueryAsync<VoceControlloEsistente>(new CommandDefinition(sqlControlli, cancellationToken: ct))).ToList();
+        var righe = (await cn.QueryAsync<RigaIndiceControllo>(new CommandDefinition(sqlRighe, cancellationToken: ct, commandTimeout: 120))).ToList();
+        var matrici = (await cn.QueryAsync<(int, string)>(new CommandDefinition(sqlMatrici, cancellationToken: ct))).ToList();
+        var uso = (await cn.QueryAsync<(int IdControllo, int Campioni)>(new CommandDefinition(sqlUso, cancellationToken: ct, commandTimeout: 180)))
+            .ToDictionary(x => x.IdControllo, x => x.Campioni);
+        return new DatiIndiceControlli(controlli, righe, matrici, uso);
+    }
+
     public async Task<IReadOnlyList<VoceMetodo>> RigheDiControlloAsync(int idControllo, CancellationToken ct = default)
     {
         const string sql = """

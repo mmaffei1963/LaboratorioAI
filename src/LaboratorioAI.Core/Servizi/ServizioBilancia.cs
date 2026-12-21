@@ -7,7 +7,8 @@ namespace LaboratorioAI.Core.Servizi;
 /// <remarks>
 /// Riproduce il foglio storico «Modulo Statistico 45» secondo EURAMET cg-18,
 /// verificato sull'esempio della guida (pag. 64):
-/// - eccentricità: scostamento massimo dalla prima posizione, conforme se &lt; 15 divisioni;
+/// - eccentricità: scostamento massimo dalla prima posizione, conforme se ≤ 15 divisioni (21/12/2026; criteri in CriteriBilancia);
+/// - giudizio complessivo: conforme solo se eccentricità, ripetibilità e linearità sono tutte conformi (21/12/2026);
 /// - ripetibilità: scarto tipo delle letture; u_rip composta = √(s² + uf²/12);
 /// - errore d'indicazione E = lettura − valore convenzionale;
 /// - budget per carico: u(E) = √(u_dig0² + u_digL² + u_rip² + u_ecc² + u_mc² + w_mb² + u_md²),
@@ -34,7 +35,8 @@ public class ServizioBilancia : IServizioBilancia
             eccMax = ecc.Max(x => Math.Abs(x - primo));
             eccMedia = ecc.Average();
         }
-        bool eccConforme = eccMax < 15 * uf;
+        // 21/12/2026: «inaccettabile se superiore a 15 uf» (IO 4-05 §6.3): 15 divisioni esatte sono accettate (prima era «< 15»).
+        bool eccConforme = eccMax <= CriteriBilancia.DivisioniEccentricita * uf * (1 + 1e-9);
 
         // ── Ripetibilità ───────────────────────────────────────────
         double urep = DeviazioneStandardCampionaria(d.Ripetibilita);
@@ -92,15 +94,52 @@ public class ServizioBilancia : IServizioBilancia
         // 16/11/2026: criterio del laboratorio (come scritto nel rapporto): incertezza estesa massima inferiore alla
         // percentuale ammessa del carico minimo testato nella prova di linearità. Prima si confrontava con il valore
         // come se fosse in grammi.
-        double percentuale = d.MaxIncertezzaAmmessa > 0 ? d.MaxIncertezzaAmmessa : 2;
+        double percentuale = d.MaxIncertezzaAmmessa > 0 ? d.MaxIncertezzaAmmessa : CriteriBilancia.PercentualePredefinita;
         double caricoMin = punti.Where(x => x.CaricoNominale > 0).Select(x => x.CaricoNominale).DefaultIfEmpty(0).Min();
         double limite = caricoMin * percentuale / 100.0;
+
+        // 21/12/2026: esito di ogni prova con il suo criterio; il giudizio complessivo è conforme solo se lo sono tutte e tre.
+        var ci = System.Globalization.CultureInfo.GetCultureInfo("it-IT");
+        string G(double v) => v.ToString("0.######", ci);
+
+        int nEcc = ecc.Count;
+        var esitoEcc = nEcc < CriteriBilancia.PosizioniEccentricita
+            ? new EsitoProvaBilancia { Conforme = false, Criterio = CriteriBilancia.CriterioEccentricita(uf),
+                Dettaglio = $"servono {CriteriBilancia.PosizioniEccentricita} posizioni: ne hai {nEcc}" }
+            : new EsitoProvaBilancia { Conforme = eccConforme, Criterio = CriteriBilancia.CriterioEccentricita(uf),
+                Dettaglio = $"scostamento massimo {G(eccMax)} g" };
+
+        int nRip = d.Ripetibilita.Count;
+        bool ripConforme = nRip >= CriteriBilancia.LettureRipetibilita
+            && urep <= CriteriBilancia.DivisioniRipetibilita * uf * (1 + 1e-9);
+        var esitoRip = new EsitoProvaBilancia
+        {
+            Conforme = ripConforme, Criterio = CriteriBilancia.CriterioRipetibilita(uf),
+            Dettaglio = nRip < CriteriBilancia.LettureRipetibilita
+                ? $"servono {CriteriBilancia.LettureRipetibilita} letture: ne hai {nRip}"
+                : $"scarto tipo {G(urep)} g"
+        };
+
+        int nLin = punti.Count;
+        bool linConforme = nLin >= CriteriBilancia.PuntiLinearita && caricoMin > 0 && maxU < limite;
+        var esitoLin = new EsitoProvaBilancia
+        {
+            Conforme = linConforme, Criterio = CriteriBilancia.CriterioLinearita(percentuale, caricoMin, limite),
+            Dettaglio = nLin < CriteriBilancia.PuntiLinearita
+                ? $"servono {CriteriBilancia.PuntiLinearita} punti: ne hai {nLin}"
+                : caricoMin <= 0 ? "nessun carico diverso da zero" : $"U massima {G(maxU)} g"
+        };
 
         return new RisultatoBilancia
         {
             EccentricitaScostamentoMax = eccMax,
             EccentricitaMedia = eccMedia,
-            EccentricitaConforme = eccConforme,
+            EccentricitaConforme = esitoEcc.Conforme,
+            RipetibilitaConforme = esitoRip.Conforme,
+            LinearitaConforme = esitoLin.Conforme,
+            EsitoEccentricita = esitoEcc,
+            EsitoRipetibilita = esitoRip,
+            EsitoLinearita = esitoLin,
             RipetibilitaScartoTipo = urep,
             RipetibilitaComposta = uripComb,
             Punti = punti,
@@ -109,7 +148,7 @@ public class ServizioBilancia : IServizioBilancia
             CaricoMinimoLinearita = caricoMin,
             PercentualeAmmessa = percentuale,
             LimiteIncertezza = limite,
-            Conforme = caricoMin > 0 && maxU < limite
+            Conforme = esitoEcc.Conforme && esitoRip.Conforme && esitoLin.Conforme
         };
     }
 

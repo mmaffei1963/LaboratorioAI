@@ -1,0 +1,185 @@
+@model LaboratorioAI.Web.Controllers.ModelloProceduraBilance
+@using LaboratorioAI.Core.Servizi
+@{
+    // 21/12/2026: procedura di taratura delle bilance, scritta dalle regole che il programma usa davvero
+    // (CriteriBilancia, ServizioBilancia, ServizioControlliBilancia) e dalla IO 4-05 rev. 9. BOZZA finché in
+    // Impostazioni documenti lo stato non è APPROVATA.
+    ViewData["Titolo"] = "Procedura di taratura bilance";
+    var it = System.Globalization.CultureInfo.GetCultureInfo("it-IT");
+    string N(double v) => v.ToString("0.###", it);
+    var oggi = DateTime.Today.ToString("dd/MM/yyyy");
+    var riferimento = Model.Riferimento ?? "Codice e revisione da assegnare";
+}
+<style>
+    .proc { max-width: 900px; line-height: 1.45; }
+    .proc h2 { margin-top: 1.1rem; font-size: 1.1rem; border-bottom: 1px solid #ccc; padding-bottom: 2px; }
+    .proc h3 { margin-top: 0.7rem; font-size: 1rem; }
+    .proc table { border-collapse: collapse; margin: 0.4rem 0; }
+    .proc td, .proc th { border: 1px solid #bbb; padding: 3px 7px; font-size: 0.9rem; vertical-align: top; }
+    .proc th { background: #f3f3f3; text-align: left; }
+    .proc .formula { font-family: Consolas, monospace; background: #f7f7f7; padding: 2px 6px; display: inline-block; }
+    .proc-testata { display: flex; justify-content: space-between; align-items: flex-start; border: 1px solid #999; padding: 6px 10px; }
+    .proc-bozza { color: #b3261e; font-weight: 700; border: 2px solid #b3261e; padding: 4px 10px; margin: 0.5rem 0; }
+    @@media print {
+        .proc-nostampa { display: none !important; }
+        .riquadro { box-shadow: none !important; border: none !important; padding: 0 !important; }
+        @@page {
+            size: A4 portrait; margin: 14mm 12mm 16mm 12mm;
+            @@bottom-left { content: "MARE.A srl – @(riferimento + (Model.Approvata ? "" : " – BOZZA non in vigore"))"; font-size: 7pt; color: #555; }
+            @@bottom-right { content: "Pagina " counter(page) " di " counter(pages); font-size: 8pt; }
+        }
+        .proc { font-size: 9.5pt; max-width: none; }
+        .proc-bozza { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+</style>
+
+<section class="riquadro proc">
+    <div class="proc-nostampa" style="display:flex;gap:.4rem;justify-content:flex-end">
+        <button type="button" class="pulsante pulsante-tenue" onclick="window.print()">Stampa / PDF</button>
+    </div>
+
+    <div class="proc-testata">
+        <div><strong>MARE.A srl</strong> — Laboratorio di prova<br />
+            <span style="font-size:1.25rem;font-weight:700">PROCEDURA DI TARATURA DELLE BILANCE</span></div>
+        <div style="text-align:right">@riferimento<br /><span class="sottotesto">stampata il @oggi</span></div>
+    </div>
+    @if (!Model.Approvata)
+    {
+        <p class="proc-bozza">BOZZA – non in vigore. Codice e revisione da assegnare; da rivedere e approvare (Impostazioni documenti → stato APPROVATA).</p>
+    }
+
+    <h2>1. Scopo e campo di applicazione</h2>
+    <p>Descrive come si tarano le bilance elettroniche a un solo campo di pesatura, del laboratorio e dei clienti, per confronto con le
+        masse campione della pesiera: prova di <strong>eccentricità</strong>, di <strong>ripetibilità</strong> e di <strong>linearità</strong>
+        (errore d'indicazione), calcolo dell'incertezza, giudizio di conformità e rapporto di taratura.
+        Tutti i dati si registrano nella scheda «Taratura bilance» di LaboratorioAI, che fa i calcoli e prepara il rapporto.</p>
+
+    <h2>2. Riferimenti</h2>
+    <ul>
+        <li>EURAMET Calibration Guide n. 18, versione 4.0 (11/2015) – taratura degli strumenti per pesare non automatici.</li>
+        <li>IO 4-05 Taratura bilance (rev. 9).</li>
+        <li>UNI EN ISO 6887-1 e ISO 7218 (limite d'incertezza in % della massa minima).</li>
+        <li>OIML R 111-1 (classi delle masse campione).</li>
+    </ul>
+
+    <h2>3. Strumenti e pesi</h2>
+    <ul>
+        <li><strong>Masse campione</strong> con certificato LAT in corso di validità (taratura presso centro LAT ogni 5 anni). Il programma
+            avvisa se una massa usata ha il certificato scaduto alla data della taratura: in quel caso la taratura non è valida.</li>
+        <li>Per eccentricità e ripetibilità si possono usare anche <strong>masse non tarate</strong>, purché stabili; per la linearità solo masse tarate.</li>
+        <li><strong>Termometro</strong> con certificato LAT, per la temperatura all'inizio e alla fine.</li>
+    </ul>
+    @if (Model.Masse.Count > 0)
+    {
+        <p>Pesiera registrata nel programma: <strong>@Model.Pesiera</strong></p>
+        <table>
+            <thead><tr><th>Nominale (g)</th><th>Classe OIML</th><th>Certificato LAT</th><th>Scadenza</th></tr></thead>
+            <tbody>
+                @foreach (var m in Model.Masse)
+                {
+                    <tr><td style="text-align:right">@N(m.Nominale)</td><td>@(m.Classe ?? "—")</td><td>@(m.Certificato ?? "—")</td>
+                        <td>@(m.Scadenza?.ToString("dd/MM/yyyy") ?? "—")</td></tr>
+                }
+            </tbody>
+        </table>
+        <p class="sottotesto">Somma delle masse: @N(Model.Masse.Sum(m => m.Nominale)) g. Per carichi maggiori servono altri pesi.</p>
+    }
+
+    <h2>4. Condizioni ambientali e operazioni preliminari</h2>
+    <ul>
+        <li>Bilancia accesa da almeno 12 ore; pesi vicino alla bilancia da almeno 12 ore, per stabilizzarsi termicamente.</li>
+        <li>Luogo idoneo (lontano da fonti di calore e correnti d'aria, appoggio stabile); bilancia in bolla, pulita, display leggibile.
+            Vicino alla bilancia un becher con circa 250 ml d'acqua, per mantenere costante l'umidità.</li>
+        <li>Temperatura misurata all'inizio e alla fine. Se varia più di <strong>±@N(CriteriBilancia.VariazioneTemperaturaMassima) °C</strong> la taratura
+            va ripetuta (il programma lo segnala).</li>
+        <li>Niente autoregolazione con massa interna e niente regolazione manuale prima o durante la taratura.</li>
+        <li>Masse maneggiate con pinze o guanti, mai a mani nude.</li>
+    </ul>
+
+    <h2>5. Dati della bilancia nella scheda</h2>
+    <table>
+        <tbody>
+            <tr><th>Portata (Max)</th><td>Portata massima in grammi.</td></tr>
+            <tr><th>Divisione d (unità di formato)</th><td><strong>Obbligatoria, senza valore predefinito</strong>: si legge sul display/targhetta.
+                Il programma avvisa se d non è coerente con la portata (più di 10 milioni o meno di 100 divisioni) o con le letture
+                (letture con almeno 2 decimali in meno di d, o con più decimali di d).</td></tr>
+            <tr><th>Campo di taratura</th><td>Massimo del campo di applicazione; se vuoto vale la portata.</td></tr>
+            <tr><th>Coefficiente di sensibilità termica</th><td>Proposto dal programma secondo il numero di divisioni (portata/d): meno di 60.000 → 8 ppm/K;
+                da 60.000 a 300.000 → 5 ppm/K; oltre 300.000 → 2 ppm/K. Modificabile. Entra solo nell'incertezza d'uso, non nel giudizio.</td></tr>
+            <tr><th>Max incertezza ammessa</th><td>In % del carico minimo della linearità: strumenti interni sempre @N(CriteriBilancia.PercentualePredefinita)%;
+                bilance dei clienti dal 2 al 5% secondo il loro autocontrollo, in assenza di dati 3%.</td></tr>
+        </tbody>
+    </table>
+
+    <h2>6. Sequenza delle prove</h2>
+    <p>Il programma propone i carichi <strong>consigliati</strong>, scelti tra quelli ottenibili con la pesiera scelta; si possono cambiare in base ai pesi disponibili.</p>
+
+    <h3>6.1 Eccentricità</h3>
+    <ul>
+        <li>Massa pari o superiore a <strong>Max/3</strong>.</li>
+        <li>Azzerare, poi @CriteriBilancia.PosizioniEccentricita pesate nell'ordine: 1 centro, 2 sinistra avanti, 3 sinistra indietro, 4 destra avanti, 5 destra indietro.</li>
+        <li>Si registrano carico, valore convenzionale (se massa tarata) e le @CriteriBilancia.PosizioniEccentricita letture.</li>
+    </ul>
+
+    <h3>6.2 Ripetibilità</h3>
+    <ul>
+        <li>Massa tra <strong>0,5 Max e Max</strong> (Max = campo di taratura, se indicato, altrimenti portata).</li>
+        <li>@CriteriBilancia.LettureRipetibilita pesate della stessa massa al centro: si appoggia, si legge, si toglie e si azzera.</li>
+        <li>Si registra la <strong>massa impiegata</strong> (riportata nel rapporto) e le @CriteriBilancia.LettureRipetibilita letture.</li>
+    </ul>
+
+    <h3>6.3 Linearità (errore d'indicazione)</h3>
+    <ul>
+        <li><strong>@CriteriBilancia.PuntiLinearita punti</strong>: zero e 4 carichi a circa 25, 50, 75 e 100% di Max, in ordine crescente, solo masse tarate.</li>
+        <li>Masse al centro del piatto; carichi composti con le masse sovrapposte, se possibile.</li>
+        <li>Dopo ogni rimozione controllare che la bilancia torni a zero; altrimenti azzerare.</li>
+        <li>Valore convenzionale, incertezza e mpe del carico li calcola il programma dalla pesiera (colonna «Composizione»).</li>
+    </ul>
+
+    <h2>7. Calcoli</h2>
+    <p>Secondo EURAMET cg-18. Il calcolo del programma è validato sull'esempio ufficiale della guida (pag. 64) con la funzione «Valida calcoli».</p>
+    <ul>
+        <li>Eccentricità: scostamento massimo dalla prima posizione (centro) <span class="formula">ΔI_ecc,max = max |I_i − I_1|</span>.</li>
+        <li>Ripetibilità: scarto tipo delle letture <span class="formula">s</span>; incertezza composta <span class="formula">u_rip = √(s² + d²/12)</span>.</li>
+        <li>Errore d'indicazione per ogni carico: <span class="formula">E = I − m_conv</span>.</li>
+        <li>Incertezza dell'errore: <span class="formula">u(E) = √(u_dig0² + u_digL² + s² + u_ecc² + u_mc² + w_mb² + u_md²)</span>, con
+            u_dig = d/√12 (zero e carico), u_ecc effetto eccentricità proporzionale al carico, u_mc incertezza della massa (certificato),
+            w_mb spinta dell'aria, u_md deriva della massa.</li>
+        <li>Incertezza estesa <span class="formula">U(E) = k · u(E)</span>, con k dai gradi di libertà effettivi (livello di fiducia 95,45%).</li>
+        <li>Incertezza d'uso: comprende anche errore non corretto, ripetibilità, eccentricità ed effetto della temperatura
+            (Δt tra utilizzo e taratura × coefficiente termico × carico).</li>
+    </ul>
+
+    <h2>8. Criteri di accettazione</h2>
+    <table>
+        <thead><tr><th>Prova</th><th>Conforme se</th><th>Fonte</th></tr></thead>
+        <tbody>
+            <tr><td>Eccentricità</td><td>scostamento massimo ≤ <strong>@N(CriteriBilancia.DivisioniEccentricita) divisioni</strong> (15 · d), con @CriteriBilancia.PosizioniEccentricita posizioni</td><td>IO 4-05 §6.3</td></tr>
+            <tr><td>Ripetibilità</td><td>scarto tipo delle @CriteriBilancia.LettureRipetibilita letture ≤ <strong>@N(CriteriBilancia.DivisioniRipetibilita) divisioni</strong> (2 · d)</td><td>criterio del laboratorio (21/12/2026)</td></tr>
+            <tr><td>Linearità</td><td>incertezza estesa massima U <strong>&lt; % ammessa del carico minimo</strong> di linearità (diverso da zero), con almeno @CriteriBilancia.PuntiLinearita punti</td><td>IO 4-05 §8.1</td></tr>
+        </tbody>
+    </table>
+    <p>Una prova con meno posizioni, letture o punti di quelli richiesti è <strong>non conforme</strong>.</p>
+
+    <h2>9. Giudizio</h2>
+    <p>La taratura è <strong>CONFORME solo se sono conformi tutte e tre le prove</strong>. Il programma mostra l'esito di ogni prova e il giudizio
+        complessivo mentre si inseriscono i dati; il rapporto riporta l'esito di ogni prova, i criteri e il giudizio complessivo.</p>
+
+    <h2>10. Se una prova non è conforme</h2>
+    <ol>
+        <li>Controllare i dati inseriti (divisione d, carichi, letture) e gli avvisi della scheda.</li>
+        <li>Ripetere la prova una seconda volta.</li>
+        <li>Se resta non conforme: la taratura è NON CONFORME. Bilancia interna: non usarla, segnarla fuori uso e contattare l'assistenza indicata
+            sul gestionale; eccentricità fuori limite indica di solito un intervento di manutenzione sulla meccanica.
+            Bilancia di un cliente: rapporto NON CONFORME, da comunicare al cliente.</li>
+        <li>Avvisare il Responsabile, che valuta se aprire una non conformità e se ci sono effetti sulle prove eseguite con la bilancia.</li>
+        <li>Un errore trovato dopo la consegna del rapporto si corregge con una nuova revisione del rapporto, con il motivo.</li>
+    </ol>
+
+    <h2>11. Registrazioni</h2>
+    <ul>
+        <li>Scheda della taratura in LaboratorioAI (registro tarature) con tutti i dati delle prove.</li>
+        <li>Rapporto di taratura (PDF) con committente, bilancia, pesiera e termometro usati, condizioni, risultati, incertezze, criteri e giudizio.</li>
+        <li>Data di scadenza: di norma un anno dopo la taratura. Controllo di funzionamento intermedio settimanale, come da IO 4-05 §5.2.</li>
+    </ul>
+</section>

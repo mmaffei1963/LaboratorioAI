@@ -29,7 +29,7 @@
         <li><strong>Misure:</strong> premi <span class="tasto">Aggiungi 10 letture</span> e scrivi in ogni riga la temperatura del CDR e quella del misuratore.</li>
         <li>Premi <span class="tasto">Calcola</span>: nei <strong>Risultati</strong> trovi correzione, incertezza, la fascia consigliata per gli <strong>allarmi</strong>
             e l'esito <strong style="color:#1a7f37">CONFORME</strong> o <strong style="color:#b3261e">NON CONFORME</strong>.</li>
-        <li>Premi <span class="tasto">Salva taratura</span> e poi <span class="tasto">Rapporto PDF</span> (o Word).</li>
+        <li>Premi <span class="tasto">Salva taratura</span> e poi <span class="tasto">Emetti rapporto</span> (vedi sotto «Emettere il rapporto»).</li>
     </ol>
     <img class="schermata" src="/img/guide/incubatori-risultati.png" alt="Taratura incubatore: condizioni di esercizio, misure, risultati con allarmi e conformità" loading="lazy" />
     <p class="dopo"><strong>Se è NON CONFORME:</strong> l'apparecchiatura non sta nella tolleranza. Non usarla per le prove e avvisa subito il Responsabile o la Qualità.</p>
@@ -51,6 +51,35 @@
     <summary>Riaprire una taratura, ristampare il rapporto, controllo AI</summary>
     <p>Clicca la riga nel <strong>Registro tarature</strong> per riaprirla. Dopo il salvataggio, <span class="tasto">Analizza (AI)</span> segnala
         problemi come poche letture o CDR scaduto: è un aiuto, la decisione resta tua.</p>
+</details>
+
+<details class="situazione">
+    <summary>Che cosa vogliono dire i colori dei campi</summary>
+    <p>In cima alla scheda c'è una piccola legenda.</p>
+    <ul>
+        <li><strong>Bianco</strong>: campo da compilare.</li>
+        <li><strong>Asterisco rosso e bordo a sinistra</strong>: campo obbligatorio (campione di riferimento, misuratore, apparecchiatura, temperatura di esercizio, tolleranza e data); resta <strong>giallo chiaro</strong> finché è vuoto.</li>
+        <li><strong>Grigio</strong>: non si modifica (calcolato dal programma, preso dalla pesiera o dal CDR, da ArcLab, oppure rapporto già emesso).
+            Passa il mouse sopra il campo per sapere perché.</li>
+        <li>Il N° rapporto lo assegna sempre il programma al salvataggio (progressivo per modulo e anno): è grigio anche sulle tarature nuove e non cambia più, nemmeno se correggi la data.</li>
+        <li>Con il rapporto emesso tutta la scheda è grigia: per cambiare qualcosa usa <span class="tasto">Correggi (nuova revisione)</span>.</li>
+    </ul>
+    <p>Gli stessi colori restano se stampi la pagina della scheda (non nel rapporto PDF per il cliente).</p>
+</details>
+<details class="situazione">
+    <summary>Emettere il rapporto e correggerlo dopo (revisioni)</summary>
+    <ol>
+        <li>Controlla con <span class="tasto">Anteprima PDF</span>: la scritta rossa «ANTEPRIMA» ricorda che non è il rapporto valido.</li>
+        <li>Salva, poi nel riquadro <em>Rapporto emesso</em> premi <span class="tasto">Emetti rapporto</span>. Il PDF ufficiale viene salvato
+            e non cambia più: è quello da consegnare (link <em>PDF</em> nello storico). Da quel momento la scheda non si modifica.</li>
+        <li>Errore in un rapporto già emesso? <span class="tasto">Correggi (nuova revisione)</span>, scrivi il motivo, correggi i dati,
+            <span class="tasto">Salva</span> e <span class="tasto">Emetti la rev. 1</span>. Il nuovo PDF dice «Sostituisce il rapporto n. … rev. 0»
+            e riporta il motivo; la revisione vecchia resta nello storico.</li>
+        <li>Correzione aperta per sbaglio: <span class="tasto">Annulla correzione</span> (resta valida la revisione emessa).</li>
+        <li><span class="tasto">Già consegnato prima dell'archivio…</span> serve solo per i rapporti consegnati al cliente prima del 21/12/2026:
+            registra la rev. 0 con la data di consegna, poi si corregge con la rev. 1. Se il rapporto non è mai stato consegnato
+            non usarlo: correggi i dati ed emetti normalmente.</li>
+    </ol>
 </details>
 
 @if (valida)

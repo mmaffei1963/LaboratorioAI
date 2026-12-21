@@ -1,3 +1,4 @@
+using LaboratorioAI.Web.Servizi;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -189,8 +190,11 @@ public class MappaturaController : Controller
     }
 
     [HttpPost("api/mappatura/salva")]
-    public async Task<IActionResult> Salva([FromBody] RichiestaSalvaMappatura req, CancellationToken ct)
+    public async Task<IActionResult> Salva([FromBody] RichiestaSalvaMappatura req, [FromServices] ServizioRapportiEmessi rapporti, CancellationToken ct)
     {
+        // 21/12/2026: dopo l'emissione la taratura non si modifica, salvo correzione aperta (nuova revisione)
+        if (req.Id is int idBlocco && await rapporti.BloccoModificaAsync(ModuliRapportiTaratura.Mappatura, idBlocco, ct) is string blocco)
+            return BadRequest(new { messaggio = blocco });
         if (string.IsNullOrWhiteSpace(req.ApparecchiaturaIdentificazione))
             return BadRequest(new { messaggio = "L'identificazione dell'apparecchiatura è obbligatoria." });
         if (req.IdCampioneRiferimento <= 0)
@@ -227,10 +231,9 @@ public class MappaturaController : Controller
         t.DatiMisure = JsonSerializer.Serialize(req.Misure ?? new(), JsonOpts);
         t.IdUtente = _utente.IdUtente;
         t.VersioneApplicazione = _versione.Versione;
-        if (string.IsNullOrWhiteSpace(t.NumeroRapporto))
-            t.NumeroRapporto = string.IsNullOrWhiteSpace(req.NumeroRapporto) ? await NumeroAsync(req.DataMappatura, ct) : req.NumeroRapporto.Trim();
-
-        await _ctx.SaveChangesAsync(ct);
+        // 21/12/2026: il numero lo assegna sempre il programma (quello scritto nella pagina si ignora); una taratura già
+        // numerata lo tiene anche se cambia l'anno; con due salvataggi insieme l'indice univoco fa riprovare.
+        await NumeratoreRapporti.SalvaAsync(_ctx, t.NumeroRapporto, NumerazioneRapporti.Mappatura, req.DataMappatura, NumeriUsatiAsync, n => t.NumeroRapporto = n, ct);
         await _audit.RegistraAsync(
             AreaFunzionale.Mappatura, "mappatura.salvata", EsitoOperazione.Successo,
             tipoEntita: "TaraturaMappatura", idEntita: t.IdMappatura.ToString(),
@@ -238,26 +241,27 @@ public class MappaturaController : Controller
         return Json(new { t.IdMappatura, t.NumeroRapporto });
     }
 
-    [HttpPost("api/mappatura/{id:int}/rapporto")]
-    public async Task<IActionResult> Rapporto(int id, [FromBody] RichiestaRapportoMappatura? req, CancellationToken ct)
+    // 21/12/2026 (definizione-rapporti-taratura-emessi.md): dati del rapporto, comuni ad anteprima ed emissione.
+    // Il responsabile indicato ora si salva sulla taratura solo se è ancora modificabile.
+    private async Task<(DatiRapportoMappatura? Dati, IActionResult? Errore)> DatiRapportoAsync(int id, string? responsabile, bool salvaResponsabile, CancellationToken ct)
     {
         var t = await _ctx.Mappature.FirstOrDefaultAsync(x => x.IdMappatura == id, ct);
-        if (t is null) return NotFound(new { messaggio = "Mappatura non trovata." });
+        if (t is null) return (null, NotFound(new { messaggio = "Mappatura non trovata." }));
 
         var misure = JsonSerializer.Deserialize<List<RigaMisuraMappaturaDto>>(t.DatiMisure, JsonOpts) ?? new();
         var (dati, cdr, errore) = await ComponiAsync(t.IdCampioneRiferimento, t.ValoreNominale, t.Tolleranza, t.RisoluzioneCdr, misure, ct);
-        if (errore is not null) return errore;
+        if (errore is not null) return (null, errore);
 
         var risultato = _calcolo.Calcola(dati!);
         var redattoDa =
-            !string.IsNullOrWhiteSpace(req?.Responsabile) ? req!.Responsabile!.Trim()
+            !string.IsNullOrWhiteSpace(responsabile) ? responsabile!.Trim()
             : !string.IsNullOrWhiteSpace(t.Responsabile) ? t.Responsabile!
             : _utente.NomeCompleto == "Utente di sviluppo" ? "" : _utente.NomeCompleto;
 
-        if (!string.IsNullOrWhiteSpace(req?.Responsabile) &&
-            !string.Equals(req!.Responsabile!.Trim(), t.Responsabile, StringComparison.Ordinal))
+        if (salvaResponsabile && !string.IsNullOrWhiteSpace(responsabile) &&
+            !string.Equals(responsabile!.Trim(), t.Responsabile, StringComparison.Ordinal))
         {
-            t.Responsabile = req.Responsabile!.Trim();
+            t.Responsabile = responsabile!.Trim();
             t.DataUltimaModifica = DateTime.UtcNow;
             await _ctx.SaveChangesAsync(ct);
         }
@@ -283,9 +287,43 @@ public class MappaturaController : Controller
             Risultato = risultato
         };
 
+        return (dr, null);
+    }
+
+    /// <summary>21/12/2026: ANTEPRIMA del rapporto (PDF o Word), non valida come rapporto. Il rapporto ufficiale è il PDF emesso.</summary>
+    [HttpPost("api/mappatura/{id:int}/rapporto")]
+    public async Task<IActionResult> Rapporto(int id, [FromBody] RichiestaRapportoMappatura? req, [FromServices] ServizioRapportiEmessi rapporti, CancellationToken ct)
+    {
+        var modificabile = await rapporti.BloccoModificaAsync(ModuliRapportiTaratura.Mappatura, id, ct) is null;
+        var (dr, errore) = await DatiRapportoAsync(id, req?.Responsabile, modificabile, ct);
+        if (errore is not null) return errore;
         bool word = string.Equals(req?.Formato, "word", StringComparison.OrdinalIgnoreCase);
-        var contenuto = word ? _generatore.GeneraWord(dr, _ambiente.WebRootPath) : _generatore.GeneraPdf(dr, _ambiente.WebRootPath);
-        return File(contenuto, word ? MimeRtf : MimePdf, _generatore.NomeFile(dr, word ? "rtf" : "pdf"));
+        var contenuto = word ? _generatore.GeneraWord(dr!, _ambiente.WebRootPath) : _generatore.GeneraPdf(dr!, _ambiente.WebRootPath);
+        return File(contenuto, word ? MimeRtf : MimePdf, "ANTEPRIMA_" + _generatore.NomeFile(dr!, word ? "rtf" : "pdf"));
+    }
+
+    /// <summary>
+    /// 21/12/2026 (definizione-rapporti-taratura-emessi.md): emette il rapporto. Genera il PDF definitivo con revisione e
+    /// «sostituisce…» e lo salva nel database; da quel momento la taratura non si modifica più (si corregge con una nuova revisione).
+    /// </summary>
+    [HttpPost("api/mappatura/{id:int}/emetti")]
+    public async Task<IActionResult> Emetti(int id, [FromBody] RichiestaRapportoMappatura? req, [FromServices] ServizioRapportiEmessi rapporti, CancellationToken ct)
+    {
+        if (await rapporti.BloccoModificaAsync(ModuliRapportiTaratura.Mappatura, id, ct) is not null)
+            return BadRequest(new { messaggio = "Il rapporto è già emesso. Per cambiarlo usa «Correggi (nuova revisione)»." });
+        var (dr, errore) = await DatiRapportoAsync(id, req?.Responsabile, true, ct);
+        if (errore is not null) return errore;
+        var dr0 = dr!;
+        bool? conforme = dr0.Risultato.RipianiTuttiEntro;
+        var e = await rapporti.EmettiAsync(ModuliRapportiTaratura.Mappatura, id, dr0.NumeroRapporto, conforme, MotoreRapportiEmessi.ImprontaDati(dr0),
+            emissione =>
+            {
+                var definitivo = dr0 with { Emissione = emissione };
+                var nome = System.IO.Path.GetFileNameWithoutExtension(_generatore.NomeFile(definitivo, "pdf")) + $"_rev{emissione.Revisione}.pdf";
+                return (_generatore.GeneraPdf(definitivo, _ambiente.WebRootPath), nome);
+            }, ct);
+        return e.Ok ? Json(new { messaggio = $"Rapporto n. {e.Riga!.NumeroRapporto} rev. {e.Riga.Revisione} emesso.", idRapportoEmesso = e.Riga.IdRapportoEmesso })
+                    : BadRequest(new { messaggio = e.Errore });
     }
 
     // ── Validazione del calcolo ─────────────────────────────────────
@@ -454,11 +492,10 @@ public class MappaturaController : Controller
         IncertezzaEstesa = p.IncertezzaEstesa, IncertezzaTipo = p.IncertezzaTipo
     };
 
-    private async Task<string> NumeroAsync(DateOnly data, CancellationToken ct)
-    {
-        var conteggio = await _ctx.Mappature.CountAsync(t => t.DataMappatura.Year == data.Year, ct);
-        return $"M{data:yy}-{conteggio + 1:000}";
-    }
+    /// <summary>21/12/2026: numeri già usati con la radice indicata (anche tarature eliminate dal registro).</summary>
+    private Task<List<string?>> NumeriUsatiAsync(string radice, CancellationToken ct) =>
+        _ctx.Mappature.AsNoTracking().Where(x => x.NumeroRapporto != null && x.NumeroRapporto.StartsWith(radice))
+            .Select(x => x.NumeroRapporto).ToListAsync(ct);
 
     private static object AnomalieJson(string? json)
     {

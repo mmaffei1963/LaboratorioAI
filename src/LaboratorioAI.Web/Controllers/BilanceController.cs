@@ -1,3 +1,4 @@
+using LaboratorioAI.Web.Servizi;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -55,10 +56,44 @@ public class BilanceController : Controller
         _anagrafiche = anagrafiche; _utente = utente; _versione = versione; _audit = audit;
     }
 
-    public IActionResult Index()
+    public async Task<IActionResult> Index(CancellationToken ct)
     {
         ViewData["Titolo"] = "Taratura bilance";
+        ViewData["ProceduraApprovata"] = (await StatoProceduraAsync(ct)).Approvata;
         return View();
+    }
+
+    // ── Procedura (21/12/2026) ──────────────────────────────────────
+    // Pagina stampabile scritta dalle regole che il programma usa (CriteriBilancia). BOZZA finché in Impostazioni
+    // lo stato non è APPROVATA: intanto la vede solo chi ha il permesso di validazione bilance.
+    public const string ChiaveProceduraRiferimento = "Bilance.ProceduraRiferimento";
+    public const string ChiaveProceduraStato = "Bilance.ProceduraStato";
+
+    private async Task<(bool Approvata, string? Riferimento)> StatoProceduraAsync(CancellationToken ct)
+    {
+        var cfg = await _ctx.Configurazioni.AsNoTracking()
+            .Where(c => c.Chiave == ChiaveProceduraRiferimento || c.Chiave == ChiaveProceduraStato)
+            .ToDictionaryAsync(c => c.Chiave, c => c.Valore, ct);
+        cfg.TryGetValue(ChiaveProceduraRiferimento, out var rif);
+        cfg.TryGetValue(ChiaveProceduraStato, out var stato);
+        bool approvata = string.Equals(stato?.Trim(), "APPROVATA", StringComparison.OrdinalIgnoreCase)
+            && !string.IsNullOrWhiteSpace(rif);
+        return (approvata, string.IsNullOrWhiteSpace(rif) ? null : rif.Trim());
+    }
+
+    [HttpGet("Bilance/Procedura")]
+    public async Task<IActionResult> Procedura(CancellationToken ct)
+    {
+        var (approvata, rif) = await StatoProceduraAsync(ct);
+        if (!approvata && !_utente.HaPermesso(Permessi.BilanceValidazione))
+            return View("ProceduraNonDisponibile");
+        var pesiera = await _ctx.Pesiere.AsNoTracking().Include(p => p.Masse).Where(p => p.Attivo)
+            .OrderByDescending(p => p.IdPesiera).FirstOrDefaultAsync(ct);
+        ViewData["Titolo"] = "Procedura di taratura bilance";
+        return View(new ModelloProceduraBilance(approvata, rif,
+            pesiera?.Identificazione,
+            pesiera?.Masse.OrderBy(m => m.Ordine).Select(m => (m.ValoreNominale, m.ClasseOiml, m.CertificatoLat, m.DataScadenza)).ToList()
+                ?? new List<(double, string?, string?, DateTime?)>()));
     }
 
     // 18/12/2026: ricerca dei clienti con il motore di «Codice cliente portale» (sostituisce l'elenco completo nella datalist).
@@ -238,18 +273,36 @@ public class BilanceController : Controller
         });
     }
 
+    // 21/12/2026: chiamato anche mentre si scrive (esito subito accanto a ogni prova): restituisce il risultato e gli avvisi
+    // dei controlli (coerenza di d, carichi, temperatura). Con dati incompleti risponde con un messaggio, non con un errore.
     [HttpPost("api/bilance/calcola")]
     public IActionResult Calcola([FromBody] RichiestaCalcoloBilancia req)
     {
+        if (req.UnitaFormato <= 0)
+            return Json(new { incompleto = true, messaggio = "Scrivi la divisione d (unità di formato) della bilancia." });
         var dati = Componi(req);
-        return Json(_calcolo.Calcola(dati));
+        if (dati.Linearita.Count == 0)
+            return Json(new { incompleto = true, messaggio = "Inserisci i punti di linearità." });
+        var r = _calcolo.Calcola(dati);
+        var avvisi = _controlli.Controlla(dati, r).Anomalie
+            .Where(a => !a.Messaggio.StartsWith("Eccentricità non superata") && !a.Messaggio.StartsWith("Ripetibilità non superata"))
+            .Select(a => new { livello = a.Livello.ToString(), a.Punto, a.Messaggio });
+        return Json(new { incompleto = false, risultato = r, avvisi });
     }
 
     [HttpPost("api/bilance/salva")]
-    public async Task<IActionResult> Salva([FromBody] RichiestaSalvaBilancia req, CancellationToken ct)
+    public async Task<IActionResult> Salva([FromBody] RichiestaSalvaBilancia req, [FromServices] ServizioRapportiEmessi rapporti, CancellationToken ct)
     {
+        // 21/12/2026: dopo l'emissione la taratura non si modifica, salvo correzione aperta (nuova revisione)
+        if (req.Id is int idBlocco && await rapporti.BloccoModificaAsync(ModuliRapportiTaratura.Bilance, idBlocco, ct) is string blocco)
+            return BadRequest(new { messaggio = blocco });
         if (string.IsNullOrWhiteSpace(req.BilanciaIdentificazione))
             return BadRequest(new { messaggio = "L'identificazione della bilancia è obbligatoria." });
+        // 21/12/2026: d senza valore predefinito, obbligatoria; linearità con almeno 5 punti (IO 4-05).
+        if (req.UnitaFormato <= 0)
+            return BadRequest(new { messaggio = "Scrivi la divisione d (unità di formato) della bilancia: è obbligatoria." });
+        if ((req.Prove?.Linearita?.Count ?? 0) < CriteriBilancia.PuntiLinearita)
+            return BadRequest(new { messaggio = $"La prova di linearità deve avere almeno {CriteriBilancia.PuntiLinearita} punti (zero e 4 carichi)." });
 
         var ora = DateTime.UtcNow;
         TaraturaBilancia t;
@@ -292,10 +345,9 @@ public class BilanceController : Controller
         t.DatiProve = JsonSerializer.Serialize(req.Prove ?? new(), JsonOpts);
         t.IdUtente = _utente.IdUtente;
         t.VersioneApplicazione = _versione.Versione;
-        if (string.IsNullOrWhiteSpace(t.NumeroRapporto))
-            t.NumeroRapporto = string.IsNullOrWhiteSpace(req.NumeroRapporto) ? await NumeroAsync(req.DataTaratura, ct) : req.NumeroRapporto.Trim();
-
-        await _ctx.SaveChangesAsync(ct);
+        // 21/12/2026: il numero lo assegna sempre il programma (quello scritto nella pagina si ignora); una taratura già
+        // numerata lo tiene anche se cambia l'anno; con due salvataggi insieme l'indice univoco fa riprovare.
+        await NumeratoreRapporti.SalvaAsync(_ctx, t.NumeroRapporto, NumerazioneRapporti.Bilance, req.DataTaratura, NumeriUsatiAsync, n => t.NumeroRapporto = n, ct);
         await _audit.RegistraAsync(
             AreaFunzionale.Bilance, "bilance.salvata", EsitoOperazione.Successo,
             tipoEntita: "TaraturaBilancia", idEntita: t.IdTaratura.ToString(),
@@ -303,22 +355,23 @@ public class BilanceController : Controller
         return Json(new { t.IdTaratura, t.NumeroRapporto });
     }
 
-    [HttpPost("api/bilance/{id:int}/rapporto")]
-    public async Task<IActionResult> Rapporto(int id, [FromBody] RichiestaRapportoBilancia? req, CancellationToken ct)
+    // 21/12/2026 (definizione-rapporti-taratura-emessi.md): dati del rapporto, comuni ad anteprima ed emissione.
+    // Il responsabile indicato ora si salva sulla taratura solo se è ancora modificabile.
+    private async Task<(DatiRapportoBilancia? Dati, IActionResult? Errore)> DatiRapportoAsync(int id, string? responsabile, bool salvaResponsabile, CancellationToken ct)
     {
         var t = await _ctx.TaratureBilance.FirstOrDefaultAsync(x => x.IdTaratura == id, ct);
-        if (t is null) return NotFound(new { messaggio = "Taratura non trovata." });
+        if (t is null) return (null, NotFound(new { messaggio = "Taratura non trovata." }));
         var prove = JsonSerializer.Deserialize<ProveBilanciaDto>(t.DatiProve, JsonOpts) ?? new();
         var dati = Componi(t, prove);
         var risultato = _calcolo.Calcola(dati);
 
         var redattoDa =
-            !string.IsNullOrWhiteSpace(req?.Responsabile) ? req!.Responsabile!.Trim()
+            !string.IsNullOrWhiteSpace(responsabile) ? responsabile!.Trim()
             : !string.IsNullOrWhiteSpace(t.Responsabile) ? t.Responsabile!
             : _utente.NomeCompleto == "Utente di sviluppo" ? "" : _utente.NomeCompleto;
-        if (!string.IsNullOrWhiteSpace(req?.Responsabile) && !string.Equals(req!.Responsabile!.Trim(), t.Responsabile, StringComparison.Ordinal))
+        if (salvaResponsabile && !string.IsNullOrWhiteSpace(responsabile) && !string.Equals(responsabile!.Trim(), t.Responsabile, StringComparison.Ordinal))
         {
-            t.Responsabile = req.Responsabile!.Trim(); t.DataUltimaModifica = DateTime.UtcNow; await _ctx.SaveChangesAsync(ct);
+            t.Responsabile = responsabile!.Trim(); t.DataUltimaModifica = DateTime.UtcNow; await _ctx.SaveChangesAsync(ct);
         }
 
         string? pesiera = null;
@@ -370,13 +423,49 @@ public class BilanceController : Controller
             Pesiera = righePesiera,
             Eccentricita = dati.Eccentricita,
             Ripetibilita = dati.Ripetibilita,
+            RipetibilitaCaricoNominale = dati.RipetibilitaCaricoNominale,
+            RipetibilitaValoreConvenzionale = dati.RipetibilitaValoreConvenzionale,
             TermometroUtilizzato = t.TermometroUtilizzato,
             Risultato = risultato
         };
 
+        return (dr, null);
+    }
+
+    /// <summary>21/12/2026: ANTEPRIMA del rapporto (PDF o Word), non valida come rapporto. Il rapporto ufficiale è il PDF emesso.</summary>
+    [HttpPost("api/bilance/{id:int}/rapporto")]
+    public async Task<IActionResult> Rapporto(int id, [FromBody] RichiestaRapportoBilancia? req, [FromServices] ServizioRapportiEmessi rapporti, CancellationToken ct)
+    {
+        var modificabile = await rapporti.BloccoModificaAsync(ModuliRapportiTaratura.Bilance, id, ct) is null;
+        var (dr, errore) = await DatiRapportoAsync(id, req?.Responsabile, modificabile, ct);
+        if (errore is not null) return errore;
         bool word = string.Equals(req?.Formato, "word", StringComparison.OrdinalIgnoreCase);
-        var contenuto = word ? _generatore.GeneraWord(dr, _ambiente.WebRootPath) : _generatore.GeneraPdf(dr, _ambiente.WebRootPath);
-        return File(contenuto, word ? MimeRtf : MimePdf, _generatore.NomeFile(dr, word ? "rtf" : "pdf"));
+        var contenuto = word ? _generatore.GeneraWord(dr!, _ambiente.WebRootPath) : _generatore.GeneraPdf(dr!, _ambiente.WebRootPath);
+        return File(contenuto, word ? MimeRtf : MimePdf, "ANTEPRIMA_" + _generatore.NomeFile(dr!, word ? "rtf" : "pdf"));
+    }
+
+    /// <summary>
+    /// 21/12/2026 (definizione-rapporti-taratura-emessi.md): emette il rapporto. Genera il PDF definitivo con revisione e
+    /// «sostituisce…» e lo salva nel database; da quel momento la taratura non si modifica più (si corregge con una nuova revisione).
+    /// </summary>
+    [HttpPost("api/bilance/{id:int}/emetti")]
+    public async Task<IActionResult> Emetti(int id, [FromBody] RichiestaRapportoBilancia? req, [FromServices] ServizioRapportiEmessi rapporti, CancellationToken ct)
+    {
+        if (await rapporti.BloccoModificaAsync(ModuliRapportiTaratura.Bilance, id, ct) is not null)
+            return BadRequest(new { messaggio = "Il rapporto è già emesso. Per cambiarlo usa «Correggi (nuova revisione)»." });
+        var (dr, errore) = await DatiRapportoAsync(id, req?.Responsabile, true, ct);
+        if (errore is not null) return errore;
+        var dr0 = dr!;
+        bool? conforme = dr0.Risultato.Conforme;
+        var e = await rapporti.EmettiAsync(ModuliRapportiTaratura.Bilance, id, dr0.NumeroRapporto, conforme, MotoreRapportiEmessi.ImprontaDati(dr0),
+            emissione =>
+            {
+                var definitivo = dr0 with { Emissione = emissione };
+                var nome = System.IO.Path.GetFileNameWithoutExtension(_generatore.NomeFile(definitivo, "pdf")) + $"_rev{emissione.Revisione}.pdf";
+                return (_generatore.GeneraPdf(definitivo, _ambiente.WebRootPath), nome);
+            }, ct);
+        return e.Ok ? Json(new { messaggio = $"Rapporto n. {e.Riga!.NumeroRapporto} rev. {e.Riga.Revisione} emesso.", idRapportoEmesso = e.Riga.IdRapportoEmesso })
+                    : BadRequest(new { messaggio = e.Errore });
     }
 
     // ── Validazione ─────────────────────────────────────────────────
@@ -497,17 +586,20 @@ public class BilanceController : Controller
     // ── Helper ─────────────────────────────────────────────────────
     private static DatiBilancia Componi(RichiestaCalcoloBilancia r) => Costruisci(
         r.Portata, r.UnitaFormato, r.CoefficienteSensibilitaTermica, r.MaxIncertezzaAmmessa,
-        r.TemperaturaTaratura, r.TemperaturaUtilizzo, r.Prove ?? new());
+        r.TemperaturaTaratura, r.TemperaturaUtilizzo, r.MaxVariazioneTemperatura, r.Prove ?? new());
 
     private static DatiBilancia Componi(TaraturaBilancia t, ProveBilanciaDto prove) => Costruisci(
         t.Portata, t.UnitaFormato, t.CoefficienteSensibilitaTermica, t.MaxIncertezzaAmmessa,
-        t.TemperaturaTaratura, t.TemperaturaUtilizzo, prove);
+        t.TemperaturaTaratura, t.TemperaturaUtilizzo, t.MaxVariazioneTemperatura, prove);
 
     private static DatiBilancia Costruisci(double portata, double uf, double coeff, double maxU,
-        double tTar, double tUso, ProveBilanciaDto prove) => new()
+        double tTar, double tUso, double maxVar, ProveBilanciaDto prove) => new()
     {
         Portata = portata, UnitaFormato = uf, CoefficienteSensibilitaTermica = coeff,
         MaxIncertezzaAmmessa = maxU <= 0 ? 2 : maxU, TemperaturaTaratura = tTar, TemperaturaUtilizzo = tUso,
+        MaxVariazioneTemperatura = maxVar,
+        RipetibilitaCaricoNominale = prove.RipetibilitaCarico?.CaricoNominale ?? 0,
+        RipetibilitaValoreConvenzionale = prove.RipetibilitaCarico?.ValoreConvenzionale ?? 0,
         Eccentricita = new ProvaEccentricita
         {
             CaricoNominale = prove.Eccentricita?.CaricoNominale ?? 0,
@@ -522,11 +614,10 @@ public class BilanceController : Controller
         }).ToList()
     };
 
-    private async Task<string> NumeroAsync(DateOnly data, CancellationToken ct)
-    {
-        var conteggio = await _ctx.TaratureBilance.CountAsync(t => t.DataTaratura.Year == data.Year, ct);
-        return $"B{data:yy}-{conteggio + 1:000}";
-    }
+    /// <summary>21/12/2026: numeri già usati con la radice indicata (anche tarature eliminate dal registro).</summary>
+    private Task<List<string?>> NumeriUsatiAsync(string radice, CancellationToken ct) =>
+        _ctx.TaratureBilance.AsNoTracking().Where(x => x.NumeroRapporto != null && x.NumeroRapporto.StartsWith(radice))
+            .Select(x => x.NumeroRapporto).ToListAsync(ct);
 
     private static object AnomalieJson(string? json)
     {
@@ -562,7 +653,8 @@ public class BilanceController : Controller
         sb.AppendLine();
         sb.AppendLine($"Bilancia: {t.BilanciaIdentificazione}, portata {t.Portata.ToString("0.###", ci)} g, risoluzione {t.UnitaFormato.ToString("0.####", ci)} g.");
         sb.AppendLine($"Eccentricità: scostamento max {r.EccentricitaScostamentoMax.ToString("0.#####", ci)} g ({(r.EccentricitaConforme ? "conforme" : "non conforme")}).");
-        sb.AppendLine($"Ripetibilità: scarto tipo {r.RipetibilitaScartoTipo.ToString("0.######", ci)} g.");
+        sb.AppendLine($"Ripetibilità: scarto tipo {r.RipetibilitaScartoTipo.ToString("0.######", ci)} g ({(r.RipetibilitaConforme ? "conforme" : "non conforme")}).");
+        sb.AppendLine($"Giudizio complessivo del programma: {(r.Conforme ? "conforme" : "NON conforme")}.");
         sb.AppendLine("Errori d'indicazione per carico:");
         foreach (var p in r.Punti)
             sb.AppendLine($"- {p.CaricoNominale.ToString("0.#", ci)} g: errore {p.Errore.ToString("0.#####", ci)} g, U {p.IncertezzaEstesa.ToString("0.#####", ci)} g");
@@ -579,6 +671,10 @@ public class BilanceController : Controller
 }
 
 // ── DTO ─────────────────────────────────────────────────────────────
+/// <summary>21/12/2026: dati della pagina «Procedura» (stato, riferimento, masse della pesiera attiva).</summary>
+public record ModelloProceduraBilance(bool Approvata, string? Riferimento, string? Pesiera,
+    List<(double Nominale, string? Classe, string? Certificato, DateTime? Scadenza)> Masse);
+
 public record MassaDto
 {
     public double ValoreNominale { get; init; }
@@ -608,6 +704,12 @@ public record EccentricitaDto
     public List<double>? Letture { get; init; }
 }
 
+public record CaricoProvaDto
+{
+    public double CaricoNominale { get; init; }
+    public double ValoreConvenzionale { get; init; }
+}
+
 public record PuntoLinearitaDto
 {
     public double CaricoNominale { get; init; }
@@ -621,6 +723,8 @@ public record ProveBilanciaDto
 {
     public EccentricitaDto? Eccentricita { get; init; }
     public List<double>? Ripetibilita { get; init; }
+    /// <summary>21/12/2026: massa impiegata nella ripetibilità (nelle tarature precedenti manca: «non indicata»).</summary>
+    public CaricoProvaDto? RipetibilitaCarico { get; init; }
     public List<PuntoLinearitaDto>? Linearita { get; init; }
 }
 
@@ -632,6 +736,7 @@ public record RichiestaCalcoloBilancia
     public double MaxIncertezzaAmmessa { get; init; } = 2;
     public double TemperaturaTaratura { get; init; }
     public double TemperaturaUtilizzo { get; init; }
+    public double MaxVariazioneTemperatura { get; init; }
     public ProveBilanciaDto? Prove { get; init; }
 }
 

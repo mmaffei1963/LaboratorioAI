@@ -3,6 +3,13 @@ namespace LaboratorioAI.Core.Modelli;
 /// <summary>Dati per generare il Rapporto di Taratura di una bilancia (Modulo 45, EURAMET cg-18).</summary>
 public record DatiRapportoBilancia
 {
+    /// <summary>
+    /// 21/12/2026: emissione (revisione, «sostituisce…», motivo) oppure anteprima. Non fa parte dei dati misurati:
+    /// è esclusa dall'impronta dei dati (vedi MotoreRapportiEmessi.ImprontaDati).
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public LaboratorioAI.Core.Servizi.DatiEmissioneRapporto Emissione { get; init; } = LaboratorioAI.Core.Servizi.DatiEmissioneRapporto.DiAnteprima;
+
     public string NumeroRapporto { get; init; } = "";
     public DateOnly DataTaratura { get; init; }
     public DateOnly? DataScadenza { get; init; }
@@ -37,6 +44,9 @@ public record DatiRapportoBilancia
     public ProvaEccentricita? Eccentricita { get; init; }
     /// <summary>Letture della prova di ripetibilità (per il dettaglio nel report).</summary>
     public IReadOnlyList<double> Ripetibilita { get; init; } = new List<double>();
+    /// <summary>21/12/2026: massa impiegata nella ripetibilità (0 = non indicata, tarature precedenti).</summary>
+    public double RipetibilitaCaricoNominale { get; init; }
+    public double RipetibilitaValoreConvenzionale { get; init; }
     /// <summary>Termometro/strumento di misura temperatura usato.</summary>
     public string? TermometroUtilizzato { get; init; }
 

@@ -2820,3 +2820,145 @@ Decisioni di Mirko del 20/12/2026. Definizione: docs/definizioni/definizione-pub
   Controllers/AccessoController.cs, CampioniController.cs, OfferteController.cs, OrdiniController.cs, DocumentiController.cs, FirmaController.cs,
   IndicaController.cs, Servizi/ServizioOrdiniPortale.cs, Views/Shared/NonDisponibile.cshtml (nuova), Views/Home/Index.cshtml, wwwroot/js/portale.js,
   Program.cs; docs/definizioni/definizione-pubblicazione-portale.md (nuova), LEGGIMI.md; HANDOFF_LaboratorioAI.md; tests.
+
+## 21/12/2026 — Taratura bilance: esito subito, giudizio complessivo corretto, d obbligatoria, carichi consigliati, Procedura (bozza); mappatura: ripiani fuori intervallo
+
+- **Difetto corretto (giudizio)**: il giudizio «conforme» guardava solo l'incertezza della linearità; una taratura con eccentricità fuori
+  (es. B26-014) risultava conforme. Ora la taratura è **conforme solo se eccentricità, ripetibilità e linearità sono tutte conformi**
+  (scheda e rapporto). Il rapporto si ricalcola a ogni stampa: ristampando le tarature vecchie si applicano i criteri nuovi
+  (i rapporti fissi con revisioni sono nella voce successiva).
+- **Criteri** in un solo punto (`CriteriBilancia`): eccentricità entro 15 divisioni (ora 15 esatte sono accettate, IO 4-05 «inaccettabile se
+  superiore»); **ripetibilità: scarto tipo entro 2 divisioni** (la IO 4-05 rev. 9 non ha un criterio: scelta di Mirko); linearità come prima
+  (U massima sotto la % del carico minimo). Servono 5 posizioni, 5 letture e 5 punti, altrimenti la prova è non conforme.
+- **Esito subito**: mentre si scrive, accanto a ogni prova CONFORME / NON CONFORME con il valore trovato e il criterio; in alto il giudizio
+  complessivo e gli avvisi ⚠. Il calcolo è quello del server (`api/bilance/calcola`, ora restituisce risultato e avvisi).
+- **Divisione d obbligatoria**, senza valore predefinito (prima 0,0001 g, rimasta anche su bilance da 6–15 kg). Avvisi: d incoerente con
+  la portata (più di 10 milioni o meno di 100 divisioni) o con le letture (decimali); carico dell'eccentricità o della ripetibilità diverso
+  dalle letture di oltre il 5% (caso B26-002); variazione di temperatura oltre ±2 °C (IO 4-05); masse della pesiera usate con certificato scaduto.
+- **Linearità sempre con 5 righe** (zero + 4 carichi); il salvataggio richiede almeno 5 punti. «Aggiungi 5 punti» → «Usa carichi consigliati».
+- **Carichi consigliati ottenibili con la pesiera** scelta (somme delle masse registrate), con la regola dell'IO 4-05: eccentricità ≥ Max/3,
+  ripetibilità tra 0,5 Max e Max, linearità 25/50/75/100%; scritta «valori consigliati: puoi cambiarli in base ai pesi disponibili» e avviso se la
+  pesiera non arriva al carico. I campi scritti a mano non vengono toccati.
+- **Ripetibilità: massa impiegata** (nominale e valore convenzionale dalla pesiera) nella scheda e nel rapporto («non indicata» per le vecchie).
+  Salvata nel JSON delle prove: nessuna migrazione.
+- **Rapporto**: riga d'esito di ogni prova (con criterio) e giudizio complessivo con le prove non conformi; criteri scritti a parole.
+- **Procedura** (`/Bilance/Procedura`, pulsante nella scheda): pagina stampabile/PDF scritta dalle regole del programma e dall'IO 4-05.
+  **BOZZA** finché in Impostazioni documenti `Bilance.ProceduraStato` non è APPROVATA (con `Bilance.ProceduraRiferimento` compilato):
+  intanto la vede solo chi ha `bilance.validazione`.
+- Analisi AI: il testo inviato riporta anche l'esito della ripetibilità e il giudizio complessivo.
+- **Mappatura**: sotto il giudizio dei test statistici, riga «Tutti i ripiani entro l'intervallo ammesso» / «Ripiani fuori intervallo: …»
+  (pagina e rapporto). Termometri (nessun giudizio) e incubatori (un solo criterio) non avevano il difetto.
+- Provato in Edge su LaboratorioAI_Test: dati della B26-014 con d = 0,0001 → eccentricità NON CONFORME, giudizio NON CONFORME e due avvisi su d;
+  con d = 1 → tutto conforme, nessun avviso; carichi consigliati 1000/3000/4000/5000 g (pesiera fino a 5.131 g); rapporto PDF e pagina Procedura.
+- Test: `BilanciaCriteriTest` (13). 1114 test superati. Nessuna migrazione.
+- File: Core/Servizi/CriteriBilancia.cs (nuovo), ServizioBilancia.cs, ServizioControlliBilancia.cs, Modelli/ModelliBilancia.cs, ModelliRapportoBilancia.cs,
+  ModelliMappatura.cs; Documenti/GeneratoreRapportoBilancia.cs, GeneratoreRapportoMappatura.cs; Web/Controllers/BilanceController.cs, ImpostazioniController.cs,
+  Views/Bilance/Index.cshtml, Procedura.cshtml e ProceduraNonDisponibile.cshtml (nuove), wwwroot/js/moduli/bilance.js, mappatura.js,
+  Views/Guide/_Bilance.cshtml, _Mappatura.cshtml, Navigazione/Guide.cs; tests/BilanciaCriteriTest.cs (nuovo).
+
+## 21/12/2026 — Tarature: rapporti emessi con PDF fisso e revisioni (termometri, incubatori, mappatura, bilance)
+Definizione: `docs/definizioni/definizione-rapporti-taratura-emessi.md`.
+- **Emetti rapporto** (riquadro «Rapporto emesso» sotto la scheda): genera il PDF definitivo con i dati salvati e lo conserva nel database
+  con impronta SHA-256. È l'unico documento ufficiale; da quel momento la scheda è bloccata (Salva rifiutato anche dal server).
+- **Anteprima PDF / Anteprima Word** (prima «Rapporto PDF/Word»): solo controllo, con la scritta rossa «ANTEPRIMA – non valido».
+- **Correggi (nuova revisione)**: motivo obbligatorio, scheda di nuovo modificabile, poi «Emetti la rev. n». Il PDF porta in testata la
+  revisione e all'inizio «Sostituisce il rapporto n. … rev. m del …» con il motivo. Le revisioni precedenti restano nello storico con il loro PDF.
+  **Annulla correzione** la segna «Annullata» (niente cancellazioni; il numero di revisione non si riusa).
+- **Già consegnato prima dell'archivio…**: registra la rev. 0 senza PDF con data di consegna, solo per rapporti consegnati prima di oggi
+  (decisione: sì per B26-002 e B26-003; no per B26-014…021, mai consegnati, che si emettono come rev. 0 normale).
+- Audit: rapporti.emesso, rapporti.revisione.emessa, rapporti.correzione.aperta/annullata, rapporti.precedente.registrato.
+- **Migrazione `RapportiTaraturaEmessi`**: nuova tabella `tarature.RapportiEmessi` (IdRapportoEmesso, Modulo, IdTaratura, NumeroRapporto,
+  Revisione, IdRapportoSostituito, Motivo, Stato, Conforme, PdfContenuto varbinary(max), NomeFile, HashPdf, ImprontaDati, EmessoDa, IdUtente,
+  DataEmissione); indice unico (Modulo, IdTaratura, Revisione), indice su NumeroRapporto. Applicata solo a LaboratorioAI_Test; in produzione
+  si applica da sola alla pubblicazione.
+- Provato su LaboratorioAI_Test (tutti e quattro i moduli): emissione rev. 0, riemissione rifiutata, Salva bloccato, motivo corto rifiutato,
+  correzione e rev. 1 con «Sostituisce…» nel PDF, «prima dell'archivio» + correzione annullata + rev. 2, anteprima con scritta rossa;
+  riquadro verificato in Edge. Test: `RapportiEmessiTest` (11). 1125 test superati.
+- File: Core/Entita/RapportoEmesso.cs, Core/Servizi/MotoreRapportiEmessi.cs (nuovi), Modelli/ModelliRapporto{Taratura,Incubatore,Mappatura,Bilancia}.cs;
+  Dati/Configurazioni/ConfigurazioneRapportoEmesso.cs (nuovo), ContestoLaboratorioAI.cs, Migrations/20261221102654_RapportiTaraturaEmessi;
+  Documenti/CartaIntestataRapporti.cs e i 4 generatori; Web/Servizi/ServizioRapportiEmessi.cs, Controllers/RapportiEmessiController.cs (nuovi),
+  Taratura/Incubatori/Mappatura/BilanceController.cs, Program.cs, le 4 Views/*/Index.cshtml, wwwroot/js/moduli/rapporti-emessi.js (nuovo),
+  Views/Guide/_Taratura, _Incubatori, _Mappatura, _Bilance, Navigazione/Guide.cs; docs/definizioni (definizione + LEGGIMI);
+  tests/RapportiEmessiTest.cs (nuovo).
+
+## 21/12/2026 — Ricerca dei controlli anche dai parametri (Preventivi, Preventivi consulenza, Proposta controlli)
+Definizione: `docs/definizioni/definizione-ricerca-controlli-parametri.md`.
+- Quando si aggiunge un controllo, la ricerca trova il controllo anche da **parametri** (ArcLab, riga, glossario), titolo per il
+  cliente, metodo/norma, matrice e ID: es. «legionella», «e. coli», «istamina», «ph cloro». Parole parziali, in qualunque ordine,
+  tutte presenti, senza maiuscole e accenti; le parole di 1–2 lettere valgono come inizio di parola.
+- Suggerimenti: ID, titolo, matrice, «usato N volte in 2 anni», titolo per il cliente se diverso, parametri trovati evidenziati.
+  In cima l'ID esatto, poi i controlli più usati negli ultimi 2 anni. Solo controlli attivi.
+- Vale in Preventivi («Aggiungi controllo esistente»; «cerca solo per ID» invariato), Preventivi consulenza (analisi di
+  laboratorio e pacchetti) e Proposta controlli («Parti da un controllo», «Aggiungi i metodi di un altro controllo», che
+  passano dalla tendina del browser ai suggerimenti).
+- Provato con i dati veri di ArcLab (sola lettura) e in Edge sulle tre pagine. Test: `RicercaControlliTest` (10). 1135 test superati.
+  Nessuna migrazione.
+- File: Core/Servizi/RicercaControlli.cs (nuovo), Core/Repository/IRepositoryControlli.cs, Dati/ArcLab/Repository/RepositoryControlli.cs;
+  Web/Servizi/ServizioRicercaControlli.cs, Controllers/RicercaControlliController.cs, wwwroot/js/ricerca-controlli.js (nuovi), Program.cs,
+  wwwroot/js/moduli/preventivi.js, preventivi-consulenza.js, controlli.js, Views/Preventivi/Index.cshtml, Views/Controlli/Index.cshtml,
+  Views/Guide/_Preventivi, _PreventiviConsulenza, _Controlli, Navigazione/Guide.cs; docs/definizioni (definizione + LEGGIMI);
+  tests/RicercaControlliTest.cs (nuovo).
+
+## 21/12/2026 — Compenso HSE (pagina nuova)
+Definizione: `docs/definizioni/definizione-compenso-hse.md`.
+- Nuova pagina **Amministrazione › Compenso HSE** (`/CompensoHse`), per chi ha `direzione.consulta` o `provvigioni.gestisci`:
+  compenso al partner HSE sui clienti con codice venditore HSE in AZW, su tutto il fatturato del cliente (imponibile, IVA esclusa).
+- Periodo a scelta; percentuale proposta 15%; base **riscosso** (incassi del periodo riportati a imponibile; parziali solo per la
+  parte pagata; insoluti a zero, mostrati come «da incassare») oppure **fatturato** (fatture meno note di credito del periodo).
+- Elenco clienti con fatturato, note di credito, riscosso, da incassare, base e compenso; aprendo un cliente: fatture, incassi
+  del periodo, righe di fattura (voce, descrizione, importo). Excel con fogli Clienti, Fatture, Righe fattura, Totali.
+- Avviso «cliente già presente prima di HSE» (prima fattura o commessa ArcLab prima dell'inizio della collaborazione): oggi
+  3293, 4945, 4952, 6296, restano inclusi. Eccezioni per cliente (escluso, incluso dal, incluso confermato) con motivo e audit.
+- «Registra pagamento» per periodi conclusi: un periodo pagato mostra i dati registrati e non si ricalcola; periodi sovrapposti
+  bloccati; annullamento con motivo, nessuna cancellazione.
+- Nuove impostazioni: `CompensoHse.InizioCollaborazione` (01/01/2026), `CompensoHse.PercentualePredefinita` (15).
+- **Migrazione `20261221112030_CompensoPartnerHse`** (applicata su LaboratorioAI_Test): tabelle `provv.EccezioniCompensoPartner`
+  (indice unico per venditore+cliente sulle attive) e `provv.PagamentiCompensoPartner`.
+- Provato su LaboratorioAI_Test con i dati AZW veri: eccezione, pagamento, periodo già pagato, sovrapposto, annullamento, Excel,
+  audit. Test: `CompensoPartnerTest` (11). 1146 test superati.
+- File: Core/Entita/CompensoPartner.cs, Core/Provvigioni/MotoreCompensoPartner.cs (nuovi); Dati/Configurazioni/ConfigurazioniCompensoPartner.cs
+  (nuovo), ContestoLaboratorioAI.cs, Migrations/20261221112030_CompensoPartnerHse; Web/Servizi/ServizioCompensoPartner.cs,
+  Controllers/CompensoHseController.cs, Views/CompensoHse/Index.cshtml, Views/Guide/_CompensoHse.cshtml (nuovi), Program.cs,
+  Controllers/ImpostazioniController.cs, Navigazione/MenuApplicazione.cs, Navigazione/Guide.cs; docs/definizioni (definizione + LEGGIMI);
+  tests/CompensoPartnerTest.cs (nuovo).
+
+## 21/12/2026 — Schede di taratura: colori dei campi (termometri, incubatori, mappatura, bilance)
+- Nella scheda si distingue a colpo d'occhio che cosa si compila: **bianco** = da compilare; **asterisco rosso e bordo a sinistra**
+  = obbligatorio, **giallo chiaro finché è vuoto**; **grigio** (bordo tratteggiato, cursore «non consentito») = non modificabile,
+  con un suggerimento al passaggio del mouse («dalla pesiera…», «assegnato dal programma al salvataggio», «si sceglie dopo il
+  cliente (da ArcLab)», «rapporto emesso…»). Piccola legenda in cima alla scheda. Stessi colori in stampa della pagina (il
+  rapporto PDF per il cliente non cambia).
+- Obbligatori: termometri CDR, strumento, data; incubatori CDR, misuratore, apparecchiatura, temperatura di esercizio,
+  tolleranza, data; mappatura CDR, apparecchiatura, temperatura di esercizio, tolleranza, data; bilance pesiera, data,
+  identificazione, portata, divisione d.
+- Fissi: bilance valore convenzionale di eccentricità e ripetibilità e colonne della pesiera nella linearità; N° rapporto dopo il
+  salvataggio; con il rapporto emesso tutta la scheda (campi e pulsanti delle righe) finché non si apre una correzione.
+- Provato in Edge sui quattro moduli (nuova scheda, scheda con rapporto emesso, duplicato). Nessuna migrazione.
+- File: wwwroot/js/campi-scheda.js (nuovo), wwwroot/js/moduli/rapporti-emessi.js, wwwroot/js/moduli/bilance.js, wwwroot/css/sito.css,
+  Views/{Taratura,Incubatori,Mappatura,Bilance}/Index.cshtml, Views/Guide/_Taratura, _Incubatori, _Mappatura, _Bilance.
+- Aggiunta (21/12/2026, stesso giorno): **bilance**, avviso in cima alla scheda quando un carico non si ottiene con le masse
+  della pesiera registrata. Per la linearità serve controllare il carico o aggiornare la pesiera. Per eccentricità e ripetibilità
+  va bene solo con una massa non tarata. Il valore convenzionale dell'eccentricità resta vuoto se il carico non si ottiene,
+  come già succedeva per la ripetibilità. Provato in Edge. File: wwwroot/js/moduli/bilance.js, Views/Bilance/Index.cshtml,
+  Views/Guide/_Bilance.cshtml.
+
+## 21/12/2026 — N° rapporto di taratura sempre assegnato dal programma, senza doppioni
+- Termometri, incubatori, mappatura, bilance: il **N° rapporto** è sempre grigio («assegnato dal programma al salvataggio»),
+  anche sulle tarature nuove. Un numero inviato dalla pagina si ignora. Prima di toglierlo ho controllato la produzione:
+  tutti i numeri 2026 erano già quelli automatici, nessuno scritto a mano.
+- Numero = il più alto già usato per modulo e anno + 1. Contano anche le tarature eliminate dal registro, così un numero
+  non si riusa mai. Prima il numero veniva dal conteggio delle tarature; con i dati attuali il risultato è lo stesso.
+- Una taratura già numerata **tiene il suo numero** anche se si cambia l'anno della data.
+- **Indice univoco** sul numero in ciascuno dei quattro moduli. Se due persone salvano insieme e prendono lo stesso numero, il
+  database rifiuta il secondo e il programma riprova con il numero successivo (fino a 5 volte).
+- **Migrazione `20261221114421_NumeroRapportoUnivoco`** (applicata su LaboratorioAI_Test): indici univoci filtrati
+  (`NumeroRapporto IS NOT NULL`) su `taratura.Tarature`, `taratura.TaratureIncubatori`, `taratura.Mappature`,
+  `bilance.TaratureBilance`. Solo indici, nessuna colonna. Verificato prima che in produzione e in prova non ci fossero numeri
+  doppi o vuoti.
+- Provato in Edge su LaboratorioAI_Test (mappatura): numero assegnato al salvataggio; «M26-999» scritto a mano ignorato; due
+  salvataggi contemporanei → M26-006 e M26-007, con il doppio rifiutato dall'indice e ripetuto; data portata al 2027 → il numero
+  resta M26-004. Test: `NumerazioneRapportiTest` (5). 1151 test superati.
+- File: Core/Servizi/NumerazioneRapporti.cs, Web/Servizi/NumeratoreRapporti.cs (nuovi); Controllers/Taratura, Incubatori,
+  Mappatura, BilanceController.cs; Dati/Configurazioni/ConfigurazioniTaratura.cs, ConfigurazioniBilancia.cs, Migrations;
+  Views/{Taratura,Incubatori,Mappatura,Bilance}/Index.cshtml, Views/Guide/_Taratura, _Incubatori, _Mappatura, _Bilance;
+  tests/NumerazioneRapportiTest.cs (nuovo).

@@ -69,6 +69,7 @@ public class GeneratoreRapportoBilancia : IGeneratoreRapportoBilancia
 
         var sec = doc.AddSection();
         CartaIntestataRapporti.Applica(sec, percorsoWwwRoot, margineLato: 1.5, margineMinimo: 0.8);   // 03/11/2026: come i termometri
+        CartaIntestataRapporti.Emissione(sec, d.Emissione, d.NumeroRapporto);   // 21/12/2026: revisione o anteprima
 
         var tit = sec.AddParagraph("RAPPORTO DI TARATURA — BILANCIA");
         tit.Format.Alignment = ParagraphAlignment.Center; tit.Format.Font.Bold = true; tit.Format.Font.Size = 13;
@@ -118,14 +119,16 @@ public class GeneratoreRapportoBilancia : IGeneratoreRapportoBilancia
         var ecInfo = TabellaInfo(sec);
         RigaInfo(ecInfo, "Max differenza dovuta all'eccentricità", $"{Num(r.EccentricitaScostamentoMax, 5)} g",
             "Media letture", $"{Num(r.EccentricitaMedia, 5)} g");
-        var giudEcc = sec.AddParagraph(r.EccentricitaConforme
-            ? "La prova di decentramento del carico è positiva: la massima differenza dovuta all'eccentricità non supera le 15 divisioni."
-            : "La prova di decentramento NON è positiva: la differenza dovuta all'eccentricità supera le 15 divisioni.");
-        giudEcc.Format.Font.Italic = true; giudEcc.Format.Font.Size = 8.5;
-        giudEcc.Format.Font.Color = r.EccentricitaConforme ? new Color(0xFF1A7F37) : new Color(0xFFB3261E);
+        EsitoProva(sec, "Eccentricità", r.EsitoEccentricita);
 
         // ── Prova di ripetibilità ──
         Titolo(sec, "Prova di ripetibilità");
+        // 21/12/2026: massa impiegata (nelle tarature precedenti non era registrata)
+        var massaRip = sec.AddParagraph(d.RipetibilitaCaricoNominale > 0
+            ? $"Massa impiegata: {Num(d.RipetibilitaCaricoNominale, 4)} g"
+              + (d.RipetibilitaValoreConvenzionale > 0 ? $" (valore convenzionale {Num(d.RipetibilitaValoreConvenzionale, 7)} g)" : "")
+            : "Massa impiegata: non indicata");
+        massaRip.Format.Font.Size = 8.5; massaRip.Format.SpaceAfter = "0.05cm";
         if (d.Ripetibilita.Count > 0)
         {
             var tr = sec.AddTable();
@@ -151,6 +154,7 @@ public class GeneratoreRapportoBilancia : IGeneratoreRapportoBilancia
         var ripInfo = TabellaInfo(sec);
         RigaInfo(ripInfo, "Incertezza di ripetibilità u(rep)", $"{Num(r.RipetibilitaScartoTipo, 6)} g",
             "Incertezza composta (u rep+dig)", $"{Num(r.RipetibilitaComposta, 6)} g");
+        EsitoProva(sec, "Ripetibilità", r.EsitoRipetibilita);
 
         // ── Grafico dell'incertezza/errore d'indicazione (prima del giudizio) ──
         string? grafico = DisegnaGrafico(r);
@@ -163,19 +167,23 @@ public class GeneratoreRapportoBilancia : IGeneratoreRapportoBilancia
             img.Width = Unit.FromCentimeter(11);
         }
 
+        EsitoProva(sec, "Linearità (errore d'indicazione)", r.EsitoLinearita);
+
         // ── Giudizio di conformità (fine pagina 1) ──
+        // 21/12/2026: conforme solo se eccentricità, ripetibilità e linearità sono tutte conformi.
+        var nonConformi = new[] { ("eccentricità", r.EsitoEccentricita), ("ripetibilità", r.EsitoRipetibilita), ("linearità", r.EsitoLinearita) }
+            .Where(x => !x.Item2.Conforme).Select(x => x.Item1).ToList();
         var giudizio = sec.AddParagraph(r.Conforme
-            ? "LA TARATURA È CONFORME ai criteri del laboratorio."
-            : "LA TARATURA NON È CONFORME ai criteri del laboratorio.");
+            ? "LA TARATURA È CONFORME ai criteri del laboratorio: eccentricità, ripetibilità e linearità conformi."
+            : $"LA TARATURA NON È CONFORME ai criteri del laboratorio (prove non conformi: {string.Join(", ", nonConformi)}).");
         giudizio.Format.SpaceBefore = "0.25cm"; giudizio.Format.Font.Bold = true;
         giudizio.Format.Font.Color = r.Conforme ? new Color(0xFF1A7F37) : new Color(0xFFB3261E);
         giudizio.Format.Shading.Color = new Color(0xFFF3F3F3);
 
         var criteri = sec.AddParagraph(
-            "La taratura è ritenuta conforme secondo i criteri stabiliti dal laboratorio quando il max valore di "
-            + $"incertezza estesa U risulta inferiore al {Num(r.PercentualeAmmessa, 2)}% del carico minimo testato nella prova di linearità "
-            + $"({Num(r.CaricoMinimoLinearita, 4)} g, limite {Num(r.LimiteIncertezza, 5)} g). "
-            + "La prova di eccentricità è ritenuta superata quando la max differenza dovuta all'eccentricità non supera le 15 divisioni.");
+            "La taratura è ritenuta conforme secondo i criteri stabiliti dal laboratorio quando sono conformi tutte e tre le prove: "
+            + $"eccentricità ({r.EsitoEccentricita.Criterio}); ripetibilità ({r.EsitoRipetibilita.Criterio}); "
+            + $"linearità ({r.EsitoLinearita.Criterio}).");
         criteri.Format.Font.Italic = true; criteri.Format.Font.Size = 8; criteri.Format.SpaceBefore = "0.1cm";
 
         // ── Pagina 2: incertezza dell'errore, pesiera utilizzata, note ──
@@ -261,6 +269,17 @@ public class GeneratoreRapportoBilancia : IGeneratoreRapportoBilancia
     }
 
     /// <summary>Disegna il grafico errore vs carico con banda ±U in PNG; ritorna il percorso temporaneo.</summary>
+    /// <summary>21/12/2026: riga d'esito di una prova (CONFORME / NON CONFORME, valore trovato e criterio).</summary>
+    private static void EsitoProva(Section sec, string prova, EsitoProvaBilancia e)
+    {
+        var par = sec.AddParagraph();
+        par.Format.Font.Size = 8.5; par.Format.SpaceBefore = "0.05cm";
+        var t = par.AddFormattedText($"{prova}: {(e.Conforme ? "CONFORME" : "NON CONFORME")}");
+        t.Bold = true; t.Color = e.Conforme ? new Color(0xFF1A7F37) : new Color(0xFFB3261E);
+        var c = par.AddFormattedText($" — {e.Dettaglio}; criterio: {e.Criterio}.");
+        c.Italic = true;
+    }
+
     private static string? DisegnaGrafico(RisultatoBilancia r)
     {
         var punti = r.Punti;

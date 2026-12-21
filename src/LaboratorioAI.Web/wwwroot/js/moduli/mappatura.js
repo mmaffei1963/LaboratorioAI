@@ -163,6 +163,8 @@ function renderRisultato(r) {
     const col = r.differenzeSignificative ? '#b3261e' : '#1a7f37';
     $('risultati-giudizio').innerHTML =
         `<p><strong style="color:${col}">${testo(r.giudizio)}</strong></p>`
+        // 21/12/2026: riga dei ripiani fuori intervallo
+        + `<p><strong style="color:${r.ripianiTuttiEntro ? '#1a7f37' : '#b3261e'}">${testo(r.testoRipiani)}</strong></p>`
         + `<p class="sottotesto">Test F = ${gg(r.fisherF, 3)} (critico ${gg(r.fisherFCritico, 3)}); varianze ${r.varianzeOmogenee ? 'omogenee' : 'non omogenee'}; Kruskal-Wallis p = ${gg(r.kruskalWallisP, 4)}</p>`;
     $('pannello-risultati-taratura').classList.remove('nascosto');
 }

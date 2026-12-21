@@ -3,7 +3,7 @@
 
 import { chiamaApi, inviaJson, testo, avvisa, occupa } from '../comune.js';
 import { creaCommittente } from './committente-taratura.js';
-import { righeMancanti, urlElenco, conteggioRegistro, classeRiga, marcaEliminata, collegaRipristino, eliminaDalRegistro } from '../registro-strumenti.js';
+import { urlElenco, conteggioRegistro, classeRiga, marcaEliminata, collegaRipristino, eliminaDalRegistro } from '../registro-strumenti.js';
 
 const $ = (id) => document.getElementById(id);
 const num = (v) => { const x = parseFloat(String(v).replace(',', '.')); return isNaN(x) ? 0 : x; };
@@ -105,7 +105,8 @@ async function caricaMasseSelezionate() {
     masseSel = [];
     if (id) { try { const p = await chiamaApi('/api/bilance/pesiera/' + id); masseSel = p.masse ?? []; } catch { masseSel = []; } }
     linPunti.forEach(p => risolviPunto(p)); renderLin();
-    risolviEccentricita();
+    risolviEccentricita(); risolviRipetibilita();
+    applicaConsigli();
 }
 
 // Trova la combinazione di masse che somma al nominale (subset-sum, min numero di masse).
@@ -131,7 +132,8 @@ function risolviCarico(nominale) {
         valoreConvenzionale: sel.reduce((a, m) => a + m.valoreConvenzionale, 0),
         incertezzaMassa: sel.reduce((a, m) => a + (m.incertezzaTipo || 0), 0) / 1000, // mg → g
         mpeMassa: sel.reduce((a, m) => a + (m.mpe || 0), 0) / 1000,                    // mg → g
-        composizione: sel.map(m => gg(m.valoreNominale, m.valoreNominale < 1 ? 3 : 0)).join(' + ')
+        composizione: sel.map(m => gg(m.valoreNominale, m.valoreNominale < 1 ? 3 : 0)).join(' + '),
+        masse: sel
     };
 }
 function risolviPunto(p) {
@@ -142,20 +144,126 @@ function risolviPunto(p) {
 function risolviEccentricita() {
     const c = num($('e-carico').value);
     const r = risolviCarico(c);
+    // 21/12/2026: campo fisso (dalla pesiera): se il carico non si ottiene con la pesiera resta vuoto, come nella ripetibilità.
     if (r) $('e-conv').value = r.valoreConvenzionale;
+    else if (masseSel.length) $('e-conv').value = '';
+    aggiornaAvvisoPesiera();
 }
+// 21/12/2026: massa della ripetibilità (valore convenzionale dalla pesiera; se la massa non è tarata resta vuoto).
+function risolviRipetibilita() {
+    const c = num($('r-carico').value);
+    const r = risolviCarico(c);
+    $('r-conv').value = r && c > 0 ? r.valoreConvenzionale : '';
+    aggiornaAvvisoPesiera();
+}
+
+// 21/12/2026: avviso nella scheda se un carico non si ottiene con le masse della pesiera registrata
+// (così si capisce che va aggiornata la pesiera, o corretto il carico).
+function aggiornaAvvisoPesiera() {
+    const box = $('avvisi-pesiera');
+    if (!box) return;
+    if (!masseSel.length) { box.innerHTML = ''; return; }
+    const nome = $('t-pesiera').selectedOptions[0]?.text || 'scelta';
+    const fuori = (c) => c > 0 && !risolviCarico(c);
+    const gc = (c) => Number(c).toLocaleString('it-IT', { maximumFractionDigits: 4 });
+    const msg = [];
+    const lin = linPunti.map(p => p.caricoNominale).filter(fuori);
+    if (lin.length)
+        msg.push(`Linearità: ${lin.map(gc).join(', ')} g non ottenibili con le masse della pesiera «${nome}». Controlla il carico; se le masse usate ci sono davvero, aggiorna la pesiera (masse e certificati).`);
+    const e = num($('e-carico').value), r = num($('r-carico').value);
+    const altre = [fuori(e) ? `eccentricità ${gc(e)} g` : null, fuori(r) ? `ripetibilità ${gc(r)} g` : null].filter(Boolean);
+    if (altre.length)
+        msg.push(`Carico non ottenibile con la pesiera «${nome}» (${altre.join('; ')}): va bene solo se usi una massa non tarata; altrimenti aggiorna la pesiera.`);
+    box.innerHTML = msg.map(m => `<li>⚠ ${testo(m)}</li>`).join('');
+}
+
+// ══ Carichi consigliati (21/12/2026) ══
+// Ottenibili con la pesiera scelta: somme delle sue masse (solo masse «grandi» rispetto al carico, per avere numeri tondi).
+// IO 4-05: eccentricità ≥ Max/3; ripetibilità tra 0,5 Max e Max; linearità zero, 25, 50, 75, 100% di Max.
+function sommePesiera(soglia, massimo) {
+    const masse = masseSel.filter(m => m.valoreNominale >= soglia).map(m => m.valoreNominale);
+    const somme = new Set();
+    const n = Math.min(masse.length, 14);
+    for (let k = 1; k < (1 << n); k++) {
+        let s = 0;
+        for (let i = 0; i < n; i++) if (k & (1 << i)) s += masse[i];
+        s = Math.round(s * 1e6) / 1e6;
+        if (s <= massimo + 1e-9) somme.add(s);
+    }
+    return [...somme].sort((a, b) => a - b);
+}
+const totalePesiera = () => Math.round(masseSel.reduce((a, m) => a + m.valoreNominale, 0) * 1e6) / 1e6;
+const arrotonda = (x, portata) => portata >= 20 ? Math.round(x) : Math.round(x * 1000) / 1000;
+
+function consigliLinearita(portata) {
+    if (portata <= 0) return null;
+    if (!masseSel.length) return [0, ...QUOTE_LINEARITA.slice(1).map(q => arrotonda(portata * q, portata))];
+    const base = Math.min(portata, totalePesiera());
+    const somme = sommePesiera(base / 20, portata);
+    const scelti = [0]; let prec = 0;
+    for (const q of QUOTE_LINEARITA.slice(1)) {
+        const t = base * q;
+        const candidati = somme.filter(x => x > prec + 1e-9);
+        if (!candidati.length) return null;
+        const c = candidati.reduce((a, b) => Math.abs(b - t) < Math.abs(a - t) ? b : a);
+        scelti.push(c); prec = c;
+    }
+    return scelti;
+}
+// Il carico più piccolo ottenibile ≥ minimo (entro massimo); se la pesiera non ci arriva, il più grande possibile.
+function consiglioMinimo(minimo, massimo) {
+    if (!masseSel.length || massimo <= 0) return null;
+    const somme = sommePesiera(Math.max(minimo, 1e-9) / 20, massimo);
+    if (!somme.length) return null;
+    return somme.find(x => x >= minimo - 1e-9) ?? somme[somme.length - 1];
+}
+const CONSIGLIATO = 'Sono valori consigliati: puoi cambiarli in base ai pesi disponibili.';
+
+// Applica i consigli ai campi vuoti o riempiti in automatico (data-auto); quelli scritti a mano non si toccano.
+function applicaConsigli(forza = false) {
+    const portata = num($('t-portata').value);
+    const campo = num($('t-campo').value);
+    const maxRip = campo > 0 ? campo : portata;
+    const ecc = consiglioMinimo(portata / 3, portata);
+    if (ecc != null && (forza || !$('e-carico').value || $('e-carico').dataset.auto === '1')) {
+        $('e-carico').value = ecc; $('e-carico').dataset.auto = '1'; risolviEccentricita();
+    }
+    const rip = consiglioMinimo(maxRip / 2, maxRip);
+    if (rip != null && (forza || !$('r-carico').value || $('r-carico').dataset.auto === '1')) {
+        $('r-carico').value = rip; $('r-carico').dataset.auto = '1'; risolviRipetibilita();
+    }
+    const lin = consigliLinearita(portata);
+    if (lin) {
+        let cambiati = false;
+        linPunti.forEach((p, i) => {
+            if (i < lin.length && (p.auto || forza)) { p.caricoNominale = lin[i]; p.auto = true; risolviPunto(p); cambiati = true; }
+        });
+        if (cambiati) renderLin();
+    }
+    aggiornaHints();
+}
+// 21/12/2026: consigli ottenibili con la pesiera scelta, con la regola della IO 4-05 e la scritta «consigliati».
 function aggiornaHints() {
     const portata = num($('t-portata').value);
-    if (portata > 0) {
-        $('hint-ecc').textContent = `Massa consigliata per l'eccentricità: circa ${gg(portata / 3, 0)} g (portata/3).`;
-        $('hint-lin').textContent = `Carichi consigliati per la linearità: circa ${gg(portata * 0.25, 0)}, ${gg(portata * 0.5, 0)}, ${gg(portata * 0.75, 0)}, ${gg(portata, 0)} g (25/50/75/100% della portata), più lo zero.`;
-    } else { $('hint-ecc').textContent = ''; $('hint-lin').textContent = ''; }
-    // Ripetibilità (12/10/2026): carico massimo del campo di applicazione (campo di taratura) se compilato, altrimenti la portata.
     const campo = num($('t-campo').value);
-    const caricoRip = campo > 0 ? campo : portata;
-    $('hint-rip').textContent = caricoRip > 0
-        ? `Carico consigliato per la ripetibilità: ${gg(caricoRip, 0)} g (${campo > 0 ? 'massimo del campo di applicazione' : 'portata: campo di applicazione non indicato'}).`
-        : '';
+    const maxRip = campo > 0 ? campo : portata;
+    const g = (x) => gg(x, x < 1 ? 3 : x < 20 ? 1 : 0);
+    const tot = totalePesiera();
+    const notaPesiera = !masseSel.length ? ' Scegli la pesiera per avere carichi ottenibili con le nostre masse.'
+        : (portata > tot ? ` La pesiera arriva al massimo a ${g(tot)} g: oltre servono altri pesi.` : '');
+    if (portata > 0) {
+        const ecc = consiglioMinimo(portata / 3, portata);
+        $('hint-ecc').textContent = `Consigliato: ${ecc != null ? g(ecc) : 'circa ' + g(portata / 3)} g (IO 4-05: almeno portata/3 = ${g(portata / 3)} g; va bene anche una massa non tarata). ${CONSIGLIATO}`
+            + (ecc != null && ecc < portata / 3 - 1e-9 ? ' Attenzione: con la pesiera non si arriva a portata/3.' : '');
+        const lin = consigliLinearita(portata);
+        $('hint-lin').textContent = (lin ? `Carichi consigliati: ${lin.slice(1).map(g).join(', ')} g, più lo zero (IO 4-05: 25, 50, 75 e 100% della portata). `
+            : 'Con questa pesiera non trovo 4 carichi diversi: scrivili a mano. ') + CONSIGLIATO + notaPesiera;
+    } else { $('hint-ecc').textContent = ''; $('hint-lin').textContent = ''; }
+    if (maxRip > 0) {
+        const rip = consiglioMinimo(maxRip / 2, maxRip);
+        $('hint-rip').textContent = `Consigliata: ${rip != null ? g(rip) : 'tra ' + g(maxRip / 2) + ' e ' + g(maxRip)} g (IO 4-05: tra metà e il massimo del ${campo > 0 ? 'campo di applicazione' : 'campo, qui la portata'}, ${g(maxRip / 2)}–${g(maxRip)} g; va bene anche una massa non tarata). ${CONSIGLIATO}`
+            + (rip != null && rip < maxRip / 2 - 1e-9 ? ' Attenzione: con la pesiera non si arriva a metà del massimo.' : '');
+    } else $('hint-rip').textContent = '';
 }
 function autoCoeff() {
     const portata = num($('t-portata').value), uf = num($('t-uf').value);
@@ -163,7 +271,7 @@ function autoCoeff() {
         const nDiv = portata / uf;
         $('t-coeff').value = nDiv < 60000 ? 0.000008 : (nDiv > 300000 ? 0.000002 : 0.000005);
     }
-    aggiornaHints();
+    applicaConsigli();
 }
 async function apriPesiera(id) {
     try {
@@ -187,39 +295,35 @@ async function salvaPesiera(pulsante) {
 
 // ══ Taratura ══
 function nuova() {
-    ['t-id', 't-numero', 't-scadenza', 'b-identificazione', 'b-modello', 'b-tipo', 'b-sda', 't-termometro', 't-portata', 't-campo', 'e-carico', 'e-conv'].forEach(id => $(id).value = '');
+    ['t-id', 't-numero', 't-scadenza', 'b-identificazione', 'b-modello', 'b-tipo', 'b-sda', 't-termometro', 't-portata', 't-campo', 'e-carico', 'e-conv', 'r-carico', 'r-conv'].forEach(id => $(id).value = '');
+    ['e-carico', 'r-carico'].forEach(id => delete $(id).dataset.auto);
     $('t-pesiera').value = ''; $('t-istruzione').value = 'IO 4-05'; $('b-origine').value = 'interno';
     committente.svuota();
-    $('t-uf').value = '0.0001'; $('t-coeff').value = '0.0000015'; $('t-maxu').value = '2'; $('t-ttar').value = '21'; $('t-tuso').value = '22';
+    // 21/12/2026: nessun valore predefinito per d (obbligatoria): prima restava 0,0001 anche su bilance da chilogrammi.
+    $('t-uf').value = ''; $('t-coeff').value = '0.0000015'; $('t-maxu').value = '2'; $('t-ttar').value = '21'; $('t-tuso').value = '22';
     $('t-stab').value = '2'; $('t-intervallo').value = '30'; $('t-maxvar').value = '0';
     $('t-data').value = new Date().toISOString().substring(0, 10);
     aggiornaDatalist();
     masseSel = [];
-    eccLetture = [0, 0, 0, 0, 0]; ripLetture = [0, 0, 0, 0, 0]; linPunti = [puntoLin(0)];
-    renderEcc(); renderRip(); renderLin(); aggiornaHints();
+    // 21/12/2026: linearità sempre con 5 righe (zero + 4 carichi consigliati appena c'è la portata).
+    eccLetture = [0, 0, 0, 0, 0]; ripLetture = [0, 0, 0, 0, 0];
+    linPunti = QUOTE_LINEARITA.map(() => ({ ...puntoLin(0), auto: true }));
+    renderEcc(); renderRip(); renderLin(); aggiornaHints(); aggiornaEsito();
     $('taratura-numero').textContent = '';
     $('pannello-risultati-taratura').classList.add('nascosto'); $('pannello-analisi-ai').classList.add('nascosto');
     $('taratura-titolo').textContent = 'Nuova taratura';
     $('pannello-taratura').classList.remove('nascosto'); $('pannello-pesiera').classList.add('nascosto');
     $('b-identificazione').focus();
 }
-// «Aggiungi 5 punti» (09/10/2026): porta i punti al multiplo di 5 successivo (1 presente → ne aggiunge 4).
-// Con la portata compilata propone i carichi 0, 25, 50, 75, 100% secondo la posizione nel gruppo da 5,
-// arrotondati e risolti sulla pesiera; restano modificabili. Senza portata il carico resta 0.
+// Quote della linearità (IO 4-05): zero, 25, 50, 75 e 100% della portata. 21/12/2026: «Aggiungi 5 punti» sostituito
+// da «Usa carichi consigliati» (carichi ottenibili con la pesiera).
 const QUOTE_LINEARITA = [0, 0.25, 0.5, 0.75, 1];
-function aggiungiPuntiLinearita() {
-    const portata = num($('t-portata').value);
-    const quanti = righeMancanti(linPunti.length, 5);
-    for (let k = 0; k < quanti; k++) {
-        const posizione = linPunti.length % 5;
-        // al grammo; per portate piccole (sotto 20 g) al milligrammo, per non azzerare i carichi
-        const quota = portata * QUOTE_LINEARITA[posizione];
-        const carico = portata <= 0 ? 0 : portata >= 20 ? Math.round(quota) : Math.round(quota * 1000) / 1000;
-        const p = puntoLin(carico);
-        risolviPunto(p);
-        linPunti.push(p);
-    }
-    renderLin();
+// 21/12/2026: «Usa carichi consigliati»: porta i punti ad almeno 5 e rimette i carichi consigliati (le letture restano).
+function usaCarichiConsigliati() {
+    while (linPunti.length < QUOTE_LINEARITA.length) linPunti.push({ ...puntoLin(0), auto: true });
+    if (num($('t-portata').value) <= 0) { avvisa('Scrivi prima la portata.', 'errore'); renderLin(); return; }
+    applicaConsigli(true);
+    aggiornaEsito();
 }
 function puntoLin(c) { return { caricoNominale: c, valoreConvenzionale: 0, lettura: 0, incertezzaMassa: 0, mpeMassa: 0 }; }
 
@@ -242,15 +346,16 @@ function renderLin() {
         <td class="numerico" style="color:#888">${i + 1}</td>
         <td><input type="text" inputmode="decimal" data-i="${i}" data-c="caricoNominale" value="${p.caricoNominale}" style="width:7rem" /></td>
         <td class="numerico"><input type="text" inputmode="decimal" data-i="${i}" data-c="lettura" value="${p.lettura}" style="width:8rem" /></td>
-        <td class="numerico">${gg(p.valoreConvenzionale, 4)}</td>
-        <td class="numerico">${gg(p.incertezzaMassa, 6)}</td>
-        <td class="numerico">${gg(p.mpeMassa, 6)}</td>
-        <td class="sottotesto">${testo(p.composizione) || '—'}</td>
+        <td class="numerico cella-fissa" title="dalla pesiera">${gg(p.valoreConvenzionale, 4)}</td>
+        <td class="numerico cella-fissa" title="dalla pesiera">${gg(p.incertezzaMassa, 6)}</td>
+        <td class="numerico cella-fissa" title="dalla pesiera">${gg(p.mpeMassa, 6)}</td>
+        <td class="sottotesto cella-fissa" title="masse della pesiera scelte dal programma">${testo(p.composizione) || '—'}</td>
         <td><button type="button" class="pulsante pulsante-tenue lin-rm" data-i="${i}">×</button></td></tr>`).join('');
+    aggiornaAvvisoPesiera();
     $('tabella-lin').querySelectorAll('input').forEach(inp => inp.addEventListener('input', () => {
         const p = linPunti[Number(inp.dataset.i)];
         p[inp.dataset.c] = num(inp.value);
-        if (inp.dataset.c === 'caricoNominale') { risolviPunto(p); renderLin(); }
+        if (inp.dataset.c === 'caricoNominale') { p.auto = false; risolviPunto(p); renderLin(); }
     }));
     $('tabella-lin').querySelectorAll('.lin-rm').forEach(b => b.addEventListener('click', () => { linPunti.splice(Number(b.dataset.i), 1); renderLin(); }));
 }
@@ -272,14 +377,18 @@ async function apri(id) {
         const pr = t.prove || {};
         $('e-carico').value = pr.eccentricita?.caricoNominale ?? '';
         $('e-conv').value = pr.eccentricita?.valoreConvenzionale ?? '';
+        $('r-carico').value = pr.ripetibilitaCarico?.caricoNominale || '';
+        $('r-conv').value = pr.ripetibilitaCarico?.valoreConvenzionale || '';
+        ['e-carico', 'r-carico'].forEach(id => delete $(id).dataset.auto);
         eccLetture = pr.eccentricita?.letture ?? [0, 0, 0, 0, 0];
         ripLetture = pr.ripetibilita ?? [0, 0, 0, 0, 0];
-        linPunti = (pr.linearita ?? [puntoLin(0)]).map(p => ({ ...p }));
+        linPunti = (pr.linearita ?? [puntoLin(0)]).map(p => ({ ...p, auto: false }));
         renderEcc(); renderRip(); renderLin(); aggiornaHints();
         await caricaMasseSelezionate();
         $('taratura-numero').textContent = t.numeroRapporto ? 'N° ' + t.numeroRapporto : '';
         $('pannello-risultati-taratura').classList.add('nascosto'); $('pannello-analisi-ai').classList.add('nascosto');
         $('taratura-titolo').textContent = 'Modifica taratura';
+        aggiornaEsito();
         $('pannello-taratura').classList.remove('nascosto'); $('pannello-pesiera').classList.add('nascosto');
         $('pannello-taratura').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (e) { avvisa(e.message, 'errore'); }
@@ -289,29 +398,91 @@ function proveDto() {
     return {
         eccentricita: { caricoNominale: num($('e-carico').value), valoreConvenzionale: num($('e-conv').value), letture: eccLetture },
         ripetibilita: ripLetture,
-        linearita: linPunti
+        ripetibilitaCarico: { caricoNominale: num($('r-carico').value), valoreConvenzionale: num($('r-conv').value) },
+        linearita: linPunti.map(({ auto, composizione, ...p }) => p)
     };
 }
 function corpoBase() {
     return {
         portata: num($('t-portata').value), unitaFormato: num($('t-uf').value),
         coefficienteSensibilitaTermica: num($('t-coeff').value), maxIncertezzaAmmessa: num($('t-maxu').value),
-        temperaturaTaratura: num($('t-ttar').value), temperaturaUtilizzo: num($('t-tuso').value), prove: proveDto()
+        temperaturaTaratura: num($('t-ttar').value), temperaturaUtilizzo: num($('t-tuso').value),
+        maxVariazioneTemperatura: num($('t-maxvar').value), prove: proveDto()
     };
 }
 
 function renderRisultato(r) {
     $('risultati-sintesi').innerHTML =
-        `<p>Eccentricità: scostamento max ${gg(r.eccentricitaScostamentoMax)} g — <strong>${r.eccentricitaConforme ? 'conforme' : 'NON conforme'}</strong>. Ripetibilità: ${gg(r.ripetibilitaScartoTipo, 6)} g.</p>`
-        + `<p>Incertezza estesa massima <strong>${gg(r.incertezzaEstesaMax)} g</strong>, limite ${gg(r.limiteIncertezza)} g (${r.percentualeAmmessa}% del carico minimo di linearità ${gg(r.caricoMinimoLinearita)} g) — <strong style="color:${r.conforme ? '#1a7f37' : '#b3261e'}">${r.conforme ? 'CONFORME' : 'NON CONFORME'}</strong></p>`;
+        `<p>Eccentricità: scostamento max ${gg(r.eccentricitaScostamentoMax)} g — <strong>${r.eccentricitaConforme ? 'conforme' : 'NON conforme'}</strong>. Ripetibilità: scarto tipo ${gg(r.ripetibilitaScartoTipo, 6)} g — <strong>${r.ripetibilitaConforme ? 'conforme' : 'NON conforme'}</strong>.</p>`
+        + `<p>Incertezza estesa massima <strong>${gg(r.incertezzaEstesaMax)} g</strong>, limite ${gg(r.limiteIncertezza)} g (${r.percentualeAmmessa}% del carico minimo di linearità ${gg(r.caricoMinimoLinearita)} g) — <strong>${r.linearitaConforme ? 'conforme' : 'NON conforme'}</strong>.</p>`
+        + `<p>Giudizio complessivo: <strong style="color:${r.conforme ? '#1a7f37' : '#b3261e'}">${r.conforme ? 'CONFORME' : 'NON CONFORME'}</strong></p>`;
     $('tabella-risultati').querySelector('tbody').innerHTML = r.punti.map(p =>
         `<tr><td>${gg(p.caricoNominale, 1)}</td><td class="numerico">${gg(p.errore)}</td><td class="numerico">${gg(p.incertezzaEstesa)}</td><td class="numerico">${gg(p.incertezzaEstesaUso)}</td></tr>`).join('');
     $('pannello-risultati-taratura').classList.remove('nascosto');
 }
 async function calcola(pulsante) {
     const libera = occupa(pulsante, 'Calcolo…');
-    try { renderRisultato(await inviaJson('/api/bilance/calcola', corpoBase())); }
+    try {
+        const e = await inviaJson('/api/bilance/calcola', corpoBase());
+        if (e.incompleto) { avvisa(e.messaggio, 'errore'); return; }
+        renderRisultato(e.risultato); mostraEsito(e);
+    }
     catch (e) { avvisa(e.message, 'errore'); } finally { libera(); }
+}
+
+// ══ Esito subito (21/12/2026) ══
+// Mentre si scrive, il server ricalcola (stesso calcolo validato del rapporto) e accanto a ogni prova compare
+// CONFORME / NON CONFORME con il criterio; in alto il giudizio complessivo (conforme solo se lo sono tutte e tre).
+let timerEsito = null, richiestaEsito = 0;
+function aggiornaEsito() {
+    clearTimeout(timerEsito);
+    timerEsito = setTimeout(async () => {
+        if ($('pannello-taratura').classList.contains('nascosto')) return;
+        const n = ++richiestaEsito;
+        try {
+            const e = await inviaJson('/api/bilance/calcola', corpoBase());
+            if (n === richiestaEsito) mostraEsito(e);
+        } catch { /* non bloccante: resta l'esito precedente */ }
+    }, 400);
+}
+function badge(id, esito) {
+    const el = $('esito-' + id), cr = $('criterio-' + id);
+    if (!esito) { el.className = 'esito-prova attesa'; el.textContent = '—'; cr.textContent = ''; return; }
+    el.className = 'esito-prova ' + (esito.conforme ? 'ok' : 'ko');
+    el.textContent = esito.conforme ? 'CONFORME' : 'NON CONFORME';
+    cr.textContent = `${esito.dettaglio} — criterio: ${esito.criterio}.`;
+}
+function mostraEsito(e) {
+    const box = $('giudizio-complessivo');
+    if (!e || e.incompleto) {
+        ['ecc', 'rip', 'lin'].forEach(id => badge(id, null));
+        box.className = 'attesa'; box.textContent = 'Giudizio complessivo: ' + (e?.messaggio || 'inserisci i dati delle prove.');
+        mostraAvvisi([]);
+        return;
+    }
+    const r = e.risultato;
+    badge('ecc', r.esitoEccentricita); badge('rip', r.esitoRipetibilita); badge('lin', r.esitoLinearita);
+    const ko = [['eccentricità', r.esitoEccentricita], ['ripetibilità', r.esitoRipetibilita], ['linearità', r.esitoLinearita]]
+        .filter(x => !x[1].conforme).map(x => x[0]);
+    box.className = r.conforme ? 'ok' : 'ko';
+    box.textContent = r.conforme
+        ? 'Giudizio complessivo: CONFORME (eccentricità, ripetibilità e linearità conformi).'
+        : `Giudizio complessivo: NON CONFORME — prove non conformi: ${ko.join(', ')}. Ripeti la prova; se resta fuori, avvisa il Responsabile.`;
+    mostraAvvisi((e.avvisi || []).map(a => a.messaggio).concat(avvisiMasseScadute()));
+}
+function mostraAvvisi(lista) {
+    $('avvisi-taratura').innerHTML = lista.map(m => `<li>⚠ ${testo(m)}</li>`).join('');
+}
+// Masse della pesiera usate nei carichi e scadute alla data della taratura.
+function avvisiMasseScadute() {
+    const data = $('t-data').value; if (!data || !masseSel.length) return [];
+    const usate = new Set();
+    [num($('e-carico').value), num($('r-carico').value), ...linPunti.map(p => p.caricoNominale)].forEach(c => {
+        const r = c > 0 ? risolviCarico(c) : null;
+        (r?.masse || []).forEach(m => usate.add(m));
+    });
+    const scadute = [...usate].filter(m => m.dataScadenza && String(m.dataScadenza).substring(0, 10) < data);
+    return scadute.length ? [`Masse con certificato scaduto alla data della taratura: ${scadute.map(m => gg(m.valoreNominale, m.valoreNominale < 1 ? 1 : 0) + ' g').join(', ')}. Se le hai usate, la taratura non è valida.`] : [];
 }
 
 function risolviBilancia() {
@@ -321,6 +492,7 @@ function risolviBilancia() {
 }
 async function salva(pulsante) {
     if (!$('b-identificazione').value.trim()) { avvisa('Identificazione bilancia obbligatoria.', 'errore'); return; }
+    if (num($('t-uf').value) <= 0) { avvisa('Scrivi la divisione d (unità di formato): è obbligatoria.', 'errore'); $('t-uf').focus(); return; }
     const b = risolviBilancia();
     const corpo = Object.assign(corpoBase(), {
         id: $('t-id').value ? Number($('t-id').value) : null,
@@ -341,6 +513,7 @@ async function salva(pulsante) {
 
 function duplica() {
     const copia = $('t-copia-letture')?.checked ?? true;
+    const ripCarico = $('r-carico').value, ripConv = $('r-conv').value;
     const stato = { pesiera: $('t-pesiera').value, portata: $('t-portata').value, uf: $('t-uf').value, coeff: $('t-coeff').value, maxu: $('t-maxu').value, ttar: $('t-ttar').value, tuso: $('t-tuso').value, ist: $('t-istruzione').value, data: $('t-data').value, scad: $('t-scadenza').value, resp: $('t-responsabile').value, ecarico: $('e-carico').value, econv: $('e-conv').value };
     const ecc = copia ? [...eccLetture] : eccLetture.map(() => 0);
     const rip = copia ? [...ripLetture] : ripLetture.map(() => 0);
@@ -348,7 +521,8 @@ function duplica() {
     ['t-id', 't-numero', 'b-identificazione', 'b-modello', 'b-tipo', 'b-sda'].forEach(id => $(id).value = '');
     $('t-pesiera').value = stato.pesiera; $('t-portata').value = stato.portata; $('t-uf').value = stato.uf; $('t-coeff').value = stato.coeff; $('t-maxu').value = stato.maxu; $('t-ttar').value = stato.ttar; $('t-tuso').value = stato.tuso; $('t-istruzione').value = stato.ist; $('t-data').value = stato.data; $('t-scadenza').value = stato.scad; $('t-responsabile').value = stato.resp; $('e-carico').value = stato.ecarico; $('e-conv').value = stato.econv;
     aggiornaDatalist();   // 03/11/2026: committente e origine restano quelli della taratura duplicata
-    eccLetture = ecc; ripLetture = rip; linPunti = lin; renderEcc(); renderRip(); renderLin();
+    $('r-carico').value = ripCarico; $('r-conv').value = ripConv;
+    eccLetture = ecc; ripLetture = rip; linPunti = lin; renderEcc(); renderRip(); renderLin(); aggiornaEsito();
     $('taratura-numero').textContent = ''; $('pannello-risultati-taratura').classList.add('nascosto'); $('pannello-analisi-ai').classList.add('nascosto');
     $('taratura-titolo').textContent = 'Nuova taratura (duplicata)'; $('b-identificazione').focus();
     avvisa('Duplicata: inserisci la nuova bilancia.', 'successo');
@@ -426,8 +600,13 @@ $('b-identificazione')?.addEventListener('change', () => {
 $('t-pesiera')?.addEventListener('change', caricaMasseSelezionate);
 $('t-portata')?.addEventListener('input', autoCoeff);
 $('t-uf')?.addEventListener('input', autoCoeff);
-$('t-campo')?.addEventListener('input', aggiornaHints);
-$('e-carico')?.addEventListener('input', risolviEccentricita);
+$('t-campo')?.addEventListener('input', applicaConsigli);
+$('e-carico')?.addEventListener('input', () => { delete $('e-carico').dataset.auto; risolviEccentricita(); });
+$('r-carico')?.addEventListener('input', () => { delete $('r-carico').dataset.auto; risolviRipetibilita(); });
+// 21/12/2026: ogni modifica nella scheda ricalcola l'esito (con un attimo di attesa)
+$('pannello-taratura')?.addEventListener('input', aggiornaEsito);
+$('pannello-taratura')?.addEventListener('change', aggiornaEsito);
+$('pannello-taratura')?.addEventListener('click', (ev) => { if (ev.target.closest('.ecc-rm, .rip-rm, .lin-rm, #btn-ecc-riga, #btn-rip-riga, #btn-lin-riga')) aggiornaEsito(); });
 $('btn-nuova-pesiera')?.addEventListener('click', nuovaPesiera);
 $('btn-massa-riga')?.addEventListener('click', () => { masse.push(massaVuota()); renderMasse(); });
 $('btn-pesiera-predefinita')?.addEventListener('click', caricaPesieraPredefinita);
@@ -446,7 +625,7 @@ $('btn-taratura-annulla')?.addEventListener('click', () => $('pannello-taratura'
 $('btn-ecc-riga')?.addEventListener('click', () => { eccLetture.push(0); renderEcc(); });
 $('btn-rip-riga')?.addEventListener('click', () => { ripLetture.push(0); renderRip(); });
 $('btn-lin-riga')?.addEventListener('click', () => { linPunti.push(puntoLin(0)); renderLin(); });
-$('btn-lin-gruppo')?.addEventListener('click', aggiungiPuntiLinearita);
+$('btn-lin-gruppo')?.addEventListener('click', usaCarichiConsigliati);
 $('btn-calcola')?.addEventListener('click', (e) => calcola(e.currentTarget));
 $('btn-taratura-salva')?.addEventListener('click', (e) => salva(e.currentTarget));
 $('btn-taratura-duplica')?.addEventListener('click', duplica);

@@ -1097,3 +1097,32 @@ table thead th[aria-sort="descending"]::after { content: " ▼"; font-size: 0.75
 /* 17/11/2026: cliente che richiede il giudizio di conformità (Clienti.GiudizioConf) in «Da Validare». */
 .limiti.giud-conf { background: #FEF3C7; color: #92400E; font-weight: 700; }
 .avviso-giud-conf { background: #FEF3C7; border-left: 4px solid #D97706; color: #78350F; padding: .6rem .8rem; margin: .5rem 0 .7rem; border-radius: 6px; }
+
+/* ═══ Campi della scheda di taratura (21/12/2026) ═══
+   Termometri, incubatori, mappatura, bilance (js/campi-scheda.js): bianco = da compilare; asterisco e bordo a sinistra =
+   obbligatorio, giallo chiaro finché è vuoto; grigio = non modificabile (calcolato, dalla pesiera/CDR, da ArcLab,
+   rapporto emesso). Stessi colori in stampa. */
+[data-scheda-campi] input:not([type=checkbox]):not([type=radio]):not([type=hidden]),
+[data-scheda-campi] select, [data-scheda-campi] textarea { background: var(--bianco); color: var(--grigio-900); }
+[data-scheda-campi] .campo-obbligatorio { border-left: 4px solid #B26A00 !important; }
+[data-scheda-campi] .campo-obbligatorio.campo-vuoto { background: #FFF6C2 !important; }
+[data-scheda-campi] .campo-fisso,
+[data-scheda-campi] input[readonly], [data-scheda-campi] select:disabled, [data-scheda-campi] input:disabled {
+    background: #E6E8EB !important; color: #1F1F1F !important; border-style: dashed !important; border-color: #A9AEB4 !important;
+    cursor: not-allowed; opacity: 1; -webkit-text-fill-color: #1F1F1F;
+}
+[data-scheda-campi] button.campo-fisso { background: #E6E8EB !important; color: #555 !important; cursor: not-allowed; }
+[data-scheda-campi] td.cella-fissa { background: #E6E8EB; color: #1F1F1F; cursor: not-allowed; }
+[data-scheda-campi] label:has(.campo-fisso) { cursor: not-allowed; }
+[data-scheda-campi] .asterisco { color: #B3261E; font-weight: 700; }
+.legenda-campi { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; font-size: .8rem; color: var(--grigio-700);
+                 background: var(--grigio-100); border-radius: var(--raggio); padding: 6px 10px; margin: 4px 0 10px; }
+.legenda-campi .voce { display: inline-flex; align-items: center; gap: 6px; }
+.legenda-campi .campione { display: inline-block; width: 28px; height: 16px; border: 1.5px solid var(--grigio-300); border-radius: 3px; }
+.legenda-campi .campione.bianco { background: var(--bianco); }
+.legenda-campi .campione.obbligatorio { background: #FFF6C2; border-left: 4px solid #B26A00; }
+.legenda-campi .campione.fisso { background: #E6E8EB; border: 1.5px dashed #A9AEB4; }
+.scheda-bloccata .legenda-campi::after { content: "Rapporto emesso: la scheda è bloccata."; font-weight: 700; color: #B3261E; }
+@media print {
+    [data-scheda-campi], [data-scheda-campi] *, .legenda-campi, .legenda-campi * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

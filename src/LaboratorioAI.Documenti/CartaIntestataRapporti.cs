@@ -50,6 +50,36 @@ internal static class CartaIntestataRapporti
         }
     }
 
+    /// <summary>
+    /// 21/12/2026 (definizione-rapporti-taratura-emessi.md): riga di emissione su ogni pagina e, per le revisioni,
+    /// riquadro «Sostituisce il rapporto n. … rev. …» con il motivo all'inizio del rapporto. Anteprima: scritta rossa
+    /// «ANTEPRIMA – non valido come rapporto di taratura» su ogni pagina.
+    /// </summary>
+    public static void Emissione(Section sec, LaboratorioAI.Core.Servizi.DatiEmissioneRapporto e, string numeroRapporto)
+    {
+        var it = System.Globalization.CultureInfo.GetCultureInfo("it-IT");
+        var h = sec.Headers.Primary.AddParagraph();
+        h.Format.Alignment = ParagraphAlignment.Right; h.Format.Font.Size = 8;
+        if (e.Anteprima)
+        {
+            var t = h.AddFormattedText("ANTEPRIMA – non valido come rapporto di taratura");
+            t.Bold = true; t.Color = new Color(0xFFB3261E); t.Size = 10;
+            return;
+        }
+        var data = e.DataEmissione is DateTime d ? " – emesso il " + d.ToLocalTime().ToString("dd/MM/yyyy", it) : "";
+        h.AddFormattedText($"Rapporto n. {numeroRapporto} – revisione {e.Revisione}{data}").Bold = true;
+
+        if (e.Revisione > 0 && !string.IsNullOrWhiteSpace(e.Sostituisce))
+        {
+            var p = sec.AddParagraph();
+            p.Format.Font.Size = 8.5; p.Format.SpaceAfter = "0.15cm";
+            p.Format.Shading.Color = new Color(0xFFFFF4E5);
+            p.Format.Borders.Width = 0.5; p.Format.Borders.Color = new Color(0xFFB26A00);
+            p.AddFormattedText($"Revisione {e.Revisione}. {e.Sostituisce}.").Bold = true;
+            if (!string.IsNullOrWhiteSpace(e.Motivo)) p.AddText(" Motivo: " + e.Motivo.Trim());
+        }
+    }
+
     /// <summary>Committente da stampare: il cliente, oppure «MARE.A (interno)».</summary>
     public static string Committente(string? committente) =>
         string.IsNullOrWhiteSpace(committente) ? "MARE.A (interno)" : committente.Trim();

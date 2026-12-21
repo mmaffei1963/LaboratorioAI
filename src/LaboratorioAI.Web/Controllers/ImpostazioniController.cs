@@ -135,6 +135,21 @@ public class ImpostazioniController : Controller
         ("Rapportini.TestoCondizioni",
             "Rapportini — Richiamo alle Condizioni (MOD. CF 01)",
             "Rapportini", "Testo fisso del Rapporto di intervento di consulenza (modello MOD. CF 05)", LaboratorioAI.Documenti.TestiRapportino.Predefiniti.Condizioni),
+        // 21/12/2026: procedura di taratura delle bilance (pulsante «Procedura» nella scheda). In BOZZA la vede solo chi ha il
+        // permesso di validazione bilance; scrivendo APPROVATA la vedono tutti quelli che fanno tarature.
+        ("Bilance.ProceduraRiferimento",
+            "Procedura taratura bilance — codice, revisione e data (es. «PRO 4-05 Rev. 0 del 10/01/2027»)",
+            "Documenti", "Stampato in testata della pagina «Procedura» della taratura bilance.", ""),
+        // 21/12/2026 (definizione-compenso-hse.md)
+        ("CompensoHse.InizioCollaborazione",
+            "Compenso HSE — inizio della collaborazione (gg/mm/aaaa)",
+            "Provvigioni", "I clienti HSE con fatture o commesse prima di questa data hanno l'avviso «cliente già presente prima di HSE».", "01/01/2026"),
+        ("CompensoHse.PercentualePredefinita",
+            "Compenso HSE — percentuale proposta (%)",
+            "Provvigioni", "Percentuale proposta nella pagina Compenso HSE; si può cambiare a ogni calcolo.", "15"),
+        ("Bilance.ProceduraStato",
+            "Procedura taratura bilance — stato: BOZZA oppure APPROVATA (approvata = visibile a tutti)",
+            "Documenti", "Finché non è APPROVATA la procedura è una bozza, visibile solo al Responsabile (permesso di validazione bilance).", "BOZZA"),
         ("Deleghe.LegaleRappresentanteMarea",
             "Deleghe operative — legale rappresentante di MARE.A (firma)",
             "Deleghe", "Nome riportato nel riquadro di firma per MARE.A", "Daniele Vaccarini"),

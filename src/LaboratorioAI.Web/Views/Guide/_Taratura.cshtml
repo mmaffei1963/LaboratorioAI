@@ -33,7 +33,7 @@
             le nuove righe prendono la lettera B, poi C…</li>
         <li>Premi <span class="tasto">Calcola</span> e guarda la tabella <strong>Risultati</strong>.</li>
         <li>Premi <span class="tasto">Salva taratura</span>: il numero di rapporto si assegna da solo.</li>
-        <li>Premi <span class="tasto">Rapporto PDF</span> (o Word) e <span class="tasto">Etichetta</span> per stampare l'etichetta da attaccare al termometro.</li>
+        <li>Premi <span class="tasto">Anteprima PDF</span> per controllare, poi <span class="tasto">Emetti rapporto</span> (vedi sotto), e <span class="tasto">Etichetta</span> per stampare l'etichetta da attaccare al termometro.</li>
     </ol>
     <img class="schermata" src="/img/guide/taratura-misure.png" alt="Taratura termometro: misure per punto, Calcola, risultati e pulsanti Salva, Rapporto, Etichetta" loading="lazy" />
     <p class="dopo"><strong>Cosa succede dopo:</strong> la taratura compare nel <strong>Registro tarature</strong>. Se il termometro è di un cliente,
@@ -72,6 +72,35 @@
     </ol>
     <p class="nota">Un CDR <strong>scaduto</strong> è segnato in rosso nell'elenco: non usarlo finché non è stato ritarato.
         I campi <em>Instabilità</em>, <em>UE testata</em> e la <em>taratura secondaria</em> servono per incubatori e mappature: se non sai cosa mettere, chiedi alla Qualità.</p>
+</details>
+
+<details class="situazione">
+    <summary>Che cosa vogliono dire i colori dei campi</summary>
+    <p>In cima alla scheda c'è una piccola legenda.</p>
+    <ul>
+        <li><strong>Bianco</strong>: campo da compilare.</li>
+        <li><strong>Asterisco rosso e bordo a sinistra</strong>: campo obbligatorio (campione di riferimento, strumento e data); resta <strong>giallo chiaro</strong> finché è vuoto.</li>
+        <li><strong>Grigio</strong>: non si modifica (calcolato dal programma, preso dalla pesiera o dal CDR, da ArcLab, oppure rapporto già emesso).
+            Passa il mouse sopra il campo per sapere perché.</li>
+        <li>Il N° rapporto lo assegna sempre il programma al salvataggio (progressivo per modulo e anno): è grigio anche sulle tarature nuove e non cambia più, nemmeno se correggi la data.</li>
+        <li>Con il rapporto emesso tutta la scheda è grigia: per cambiare qualcosa usa <span class="tasto">Correggi (nuova revisione)</span>.</li>
+    </ul>
+    <p>Gli stessi colori restano se stampi la pagina della scheda (non nel rapporto PDF per il cliente).</p>
+</details>
+<details class="situazione">
+    <summary>Emettere il rapporto e correggerlo dopo (revisioni)</summary>
+    <ol>
+        <li>Controlla con <span class="tasto">Anteprima PDF</span>: la scritta rossa «ANTEPRIMA» ricorda che non è il rapporto valido.</li>
+        <li>Salva, poi nel riquadro <em>Rapporto emesso</em> premi <span class="tasto">Emetti rapporto</span>. Il PDF ufficiale viene salvato
+            e non cambia più: è quello da consegnare (link <em>PDF</em> nello storico). Da quel momento la scheda non si modifica.</li>
+        <li>Errore in un rapporto già emesso? <span class="tasto">Correggi (nuova revisione)</span>, scrivi il motivo, correggi i dati,
+            <span class="tasto">Salva</span> e <span class="tasto">Emetti la rev. 1</span>. Il nuovo PDF dice «Sostituisce il rapporto n. … rev. 0»
+            e riporta il motivo; la revisione vecchia resta nello storico.</li>
+        <li>Correzione aperta per sbaglio: <span class="tasto">Annulla correzione</span> (resta valida la revisione emessa).</li>
+        <li><span class="tasto">Già consegnato prima dell'archivio…</span> serve solo per i rapporti consegnati al cliente prima del 21/12/2026:
+            registra la rev. 0 con la data di consegna, poi si corregge con la rev. 1. Se il rapporto non è mai stato consegnato
+            non usarlo: correggi i dati ed emetti normalmente.</li>
+    </ol>
 </details>
 
 @if (valida)

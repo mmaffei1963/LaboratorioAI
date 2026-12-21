@@ -3,6 +3,13 @@ namespace LaboratorioAI.Core.Modelli;
 /// <summary>Dati per generare il Rapporto di Taratura di un incubatore/cella (Modulo 04-02).</summary>
 public record DatiRapportoIncubatore
 {
+    /// <summary>
+    /// 21/12/2026: emissione (revisione, «sostituisce…», motivo) oppure anteprima. Non fa parte dei dati misurati:
+    /// è esclusa dall'impronta dei dati (vedi MotoreRapportiEmessi.ImprontaDati).
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public LaboratorioAI.Core.Servizi.DatiEmissioneRapporto Emissione { get; init; } = LaboratorioAI.Core.Servizi.DatiEmissioneRapporto.DiAnteprima;
+
     public string NumeroRapporto { get; init; } = "";
     public DateOnly DataTaratura { get; init; }
     public DateOnly? DataScadenza { get; init; }

@@ -63,6 +63,7 @@ public class GeneratoreRapportoIncubatore : IGeneratoreRapportoIncubatore
 
         var sec = doc.AddSection();
         CartaIntestataRapporti.Applica(sec, percorsoWwwRoot);   // 03/11/2026: come i termometri
+        CartaIntestataRapporti.Emissione(sec, d.Emissione, d.NumeroRapporto);   // 21/12/2026: revisione o anteprima
 
         var tit = sec.AddParagraph("RAPPORTO DI TARATURA");
         tit.Format.Alignment = ParagraphAlignment.Center; tit.Format.Font.Bold = true; tit.Format.Font.Size = 13;

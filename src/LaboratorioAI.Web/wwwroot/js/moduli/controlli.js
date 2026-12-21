@@ -2,6 +2,7 @@
 // 09/12/2026: ricerca dei metodi condivisa con Metodi e controlli e accorpamento di più controlli
 // (docs/definizioni/definizione-proposta-controlli-preventivi.md §1).
 import { collegaRicercaMetodi, idDaTestoControllo } from './ricerca-metodi.js';
+import { collegaRicercaControlli } from '../ricerca-controlli.js';
 const $ = id => document.getElementById(id);
 const esc = s => (s ?? '').toString().replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const eur = n => (n == null ? '' : Number(n).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
@@ -538,6 +539,9 @@ $('btn-nuova')?.addEventListener('click', nuova);
 $('btn-annulla')?.addEventListener('click', () => $('pannello-form').classList.add('nascosto'));
 $('btn-accorpa')?.addEventListener('click', accorpa);
 $('c-accorpa')?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); accorpa(); } });
+// 21/12/2026 (definizione-ricerca-controlli-parametri.md): ricerca anche dai parametri, i più usati prima.
+collegaRicercaControlli($('c-esistente'));
+collegaRicercaControlli($('c-accorpa'));
 $('c-esistente')?.addEventListener('change', caricaEsistente);
 $('btn-nome-ai')?.addEventListener('click', proponiNome);
 $('btn-salva')?.addEventListener('click', salva);

@@ -58,6 +58,8 @@ public class ConfigurazioneTaratura : IEntityTypeConfiguration<Taratura>
         e.Property(x => x.Servizio).HasConversion<int>().HasDefaultValue(global::LaboratorioAI.Core.Tarature.ServizioTaraturaTermometro.SoloTaratura)
             .HasSentinel((global::LaboratorioAI.Core.Tarature.ServizioTaraturaTermometro)0);   // 0 non è un valore valido: il default del db serve solo alle righe esistenti
         e.Property(x => x.NumeroRapporto).HasMaxLength(50);
+        // 21/12/2026: numero del rapporto univoco nel modulo (assegnato dal programma, mai riusato).
+        e.HasIndex(x => x.NumeroRapporto).IsUnique().HasFilter("[NumeroRapporto] IS NOT NULL");
         e.Property(x => x.RiferimentoIstruzione).HasMaxLength(100);
         e.Property(x => x.Responsabile).HasMaxLength(255);
         e.Property(x => x.DatiMisure).IsRequired();
@@ -92,6 +94,8 @@ public class ConfigurazioneTaraturaIncubatore : IEntityTypeConfiguration<Taratur
         e.Property(x => x.Insediamento).HasMaxLength(255);
         e.Property(x => x.ApparecchiaturaCodice).HasMaxLength(100);
         e.Property(x => x.NumeroRapporto).HasMaxLength(50);
+        // 21/12/2026: numero del rapporto univoco nel modulo (assegnato dal programma, mai riusato).
+        e.HasIndex(x => x.NumeroRapporto).IsUnique().HasFilter("[NumeroRapporto] IS NOT NULL");
         e.Property(x => x.RiferimentoIstruzione).HasMaxLength(100);
         e.Property(x => x.Responsabile).HasMaxLength(255);
         e.Property(x => x.DatiMisure).IsRequired();
@@ -142,6 +146,8 @@ public class ConfigurazioneTaraturaMappatura : IEntityTypeConfiguration<Taratura
         e.Property(x => x.Insediamento).HasMaxLength(255);
         e.Property(x => x.ApparecchiaturaCodice).HasMaxLength(100);
         e.Property(x => x.NumeroRapporto).HasMaxLength(50);
+        // 21/12/2026: numero del rapporto univoco nel modulo (assegnato dal programma, mai riusato).
+        e.HasIndex(x => x.NumeroRapporto).IsUnique().HasFilter("[NumeroRapporto] IS NOT NULL");
         e.Property(x => x.RiferimentoIstruzione).HasMaxLength(100);
         e.Property(x => x.Responsabile).HasMaxLength(255);
         e.Property(x => x.DatiMisure).IsRequired();

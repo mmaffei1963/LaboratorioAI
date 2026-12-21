@@ -60,6 +60,7 @@ public class GeneratoreRapportoMappatura : IGeneratoreRapportoMappatura
 
         var sec = doc.AddSection();
         CartaIntestataRapporti.Applica(sec, percorsoWwwRoot, margineLato: 1.8);   // 03/11/2026: come i termometri
+        CartaIntestataRapporti.Emissione(sec, d.Emissione, d.NumeroRapporto);   // 21/12/2026: revisione o anteprima
 
         var tit = sec.AddParagraph("RAPPORTO DI MAPPATURA — APPARECCHIATURA TERMOSTATICA");
         tit.Format.Alignment = ParagraphAlignment.Center; tit.Format.Font.Bold = true; tit.Format.Font.Size = 12.5;
@@ -123,6 +124,12 @@ public class GeneratoreRapportoMappatura : IGeneratoreRapportoMappatura
         giudizio.Format.SpaceBefore = "0.25cm"; giudizio.Format.Font.Bold = true;
         giudizio.Format.Font.Color = r.DifferenzeSignificative ? new Color(0xFFB3261E) : new Color(0xFF1A7F37);
         giudizio.Format.Shading.Color = new Color(0xFFF3F3F3);
+
+        // 21/12/2026: ripiani fuori intervallo, ben visibili accanto al giudizio dei test statistici
+        var ripiani = sec.AddParagraph(r.TestoRipiani);
+        ripiani.Format.SpaceBefore = "0.1cm"; ripiani.Format.Font.Bold = true;
+        ripiani.Format.Font.Color = r.RipianiTuttiEntro ? new Color(0xFF1A7F37) : new Color(0xFFB3261E);
+        ripiani.Format.Shading.Color = new Color(0xFFF3F3F3);
 
         var dett = sec.AddParagraph(
             $"Test F di Fisher: F = {Num(r.FisherF, 3)} (critico {Num(r.FisherFCritico, 3)}); "

@@ -1,3 +1,4 @@
+import { cercaControlliServer, htmlVoceControllo } from '../ricerca-controlli.js';
 // Preventivi — composizione offerte da controlli/metodi ArcLab (sola lettura) + subappalto a campo libero.
 const $ = id => document.getElementById(id);
 const esc = s => (s ?? '').toString().replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -229,7 +230,10 @@ async function precompilaDatiCliente(idCliente) {
 //                     subito una riga). false: lascia il testo scelto nel campo (selezione che serve
 //                     più avanti in un form, es. laboratorio esterno del metodo in composizione).
 //   onScegli(d)     — chiamata con l'elemento scelto
-function creaComboRicerca({ input, box, elenco, testoFn, filtroFn, ordinaFn, risolviEsatto, svuotaDopoScelta = true, onScegli }) {
+//   cercaAsync(q)   — 21/12/2026: facoltativa, ricerca sul server (risultati già filtrati e ordinati); se restituisce
+//                     undefined si usa il filtro locale, se null (risposta superata) non si cambia niente
+//   htmlFn(d)       — 21/12/2026: facoltativa, HTML della voce (al posto del solo testo)
+function creaComboRicerca({ input, box, elenco, testoFn, filtroFn, ordinaFn, risolviEsatto, svuotaDopoScelta = true, onScegli, cercaAsync, htmlFn }) {
     function filtra(q) {
         q = q.trim().toLowerCase();
         if (!q) return [];
@@ -238,11 +242,25 @@ function creaComboRicerca({ input, box, elenco, testoFn, filtroFn, ordinaFn, ris
         if (ordinaFn) trovati.sort((a, b) => ordinaFn(a, b, q));   // 27/10/2026: es. l'ID esatto per primo
         return trovati.slice(0, 30);
     }
+    let ultimi = [], attesa = null;
     function mostra() {
-        const risultati = filtra(input.value);
+        if (!cercaAsync) { disegna(filtra(input.value)); return; }
+        clearTimeout(attesa);
+        attesa = setTimeout(async () => {
+            const q = input.value.trim();
+            if (!q) { disegna([]); return; }
+            try {
+                const dalServer = await cercaAsync(q);
+                if (dalServer === null) return;                       // arrivata una ricerca più recente
+                disegna(dalServer === undefined ? filtra(q) : dalServer);
+            } catch (e) { console.error(e); disegna(filtra(q)); }   // server non raggiungibile: filtro locale sul titolo
+        }, 200);
+    }
+    function disegna(risultati) {
+        ultimi = risultati;
         if (risultati.length === 0) { box.classList.add('nascosto'); box.innerHTML = ''; return; }
         box.innerHTML = risultati.map((d, i) =>
-            `<div class="voce-suggerimento" data-indice="${i}">${esc(testoFn(d))}</div>`).join('');
+            `<div class="voce-suggerimento" data-indice="${i}">${htmlFn ? htmlFn(d) : esc(testoFn(d))}</div>`).join('');
         box.querySelectorAll('.voce-suggerimento').forEach((el, i) => {
             // mousedown (non click): scatta prima del blur dell'input, altrimenti il menu si chiuderebbe prima.
             el.addEventListener('mousedown', ev => { ev.preventDefault(); scegli(risultati[i]); });
@@ -260,7 +278,7 @@ function creaComboRicerca({ input, box, elenco, testoFn, filtroFn, ordinaFn, ris
         // (es. l'ID digitato per intero), altrimenti usa il risultato se è l'unico.
         const v = input.value.trim();
         if (!v) return;
-        const risultati = filtra(v);
+        const risultati = cercaAsync ? ultimi : filtra(v);
         const esatto = risolviEsatto ? risolviEsatto(v) : null;
         const scelto = esatto ?? (risultati.length === 1 ? risultati[0] : null);
         if (scelto) scegli(scelto);
@@ -1109,6 +1127,15 @@ function avvia() {
             return $('ctrl-per-id').checked ? a.id - b.id : 0;
         },
         risolviEsatto: v => listaControlli.find(c => String(c.id) === v),
+        // 21/12/2026 (definizione-ricerca-controlli-parametri.md): ricerca sul server anche dai parametri, salvo «per ID»
+        cercaAsync: async q => {
+            if ($('ctrl-per-id').checked) return undefined;
+            const r = await cercaControlliServer(q);
+            return r && r.map(x => ({ ...x, nome: x.controllo, testo: `${x.controllo} (ID ${x.id})` }));
+        },
+        htmlFn: c => c.parametri !== undefined
+            ? htmlVoceControllo(c, fasciaCommesse(c.id) ? esc(fasciaCommesse(c.id)) : '')
+            : esc(c.testo + (fasciaCommesse(c.id) ? ` · ${fasciaCommesse(c.id)}` : '')),
         onScegli: aggiungiControllo
     });
     // 09/12/2026: proposte di controllo (si ricaricano a ogni ingresso nel campo: possono essere appena salvate).

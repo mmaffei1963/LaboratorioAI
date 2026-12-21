@@ -351,6 +351,12 @@ builder.Services.AddScoped<LaboratorioAI.Web.Servizi.ServizioClientiTarature>();
 // 20/12/2026: Pubblicazione nel portale (sezioni del portale, Ordini di accettazione pubblicati a mano)
 builder.Services.AddScoped<LaboratorioAI.Dati.Portale.ServizioSezioniPortale>();
 builder.Services.AddScoped<LaboratorioAI.Web.Servizi.ServizioPubblicazioneOrdini>();
+// 21/12/2026: rapporti di taratura emessi (PDF fisso, revisioni) per termometri, incubatori, mappatura e bilance
+builder.Services.AddScoped<LaboratorioAI.Web.Servizi.ServizioRapportiEmessi>();
+// 21/12/2026: ricerca dei controlli anche dai parametri (Preventivi, Preventivi consulenza, Proposta controlli)
+builder.Services.AddScoped<LaboratorioAI.Web.Servizi.ServizioRicercaControlli>();
+// 21/12/2026: compenso al partner HSE (definizione-compenso-hse.md)
+builder.Services.AddScoped<LaboratorioAI.Web.Servizi.ServizioCompensoPartner>();
 builder.Services.AddHostedService<LaboratorioAI.Web.Servizi.CollegamentoClientiTarature>();   // 18/12/2026: una sola volta
 builder.Services.AddHostedService<LaboratorioAI.Web.Servizi.AggiornamentoAbbinamentiPiscine>();
 // 19/12/2026: nomi iniziali dei consulenti (una sola volta, con audit).

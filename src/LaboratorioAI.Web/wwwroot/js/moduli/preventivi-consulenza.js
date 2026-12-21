@@ -1,3 +1,4 @@
+import { cercaControlliServer, htmlVoceControllo } from '../ricerca-controlli.js';
 // Preventivi di consulenza: filtro dell'elenco e ricerca del cliente ArcLab nel modulo.
 const $ = id => document.getElementById(id);
 
@@ -110,13 +111,22 @@ for (const campo of document.querySelectorAll('input[data-cerca-controllo]')) {
         let elenco;
         try { elenco = await caricaCatalogo(); }
         catch (e) { pannello.innerHTML = `<div class="voce-suggerimento">${escHtml(e.message)}: scrivi l'ID del controllo e premi «Aggiungi controllo».</div>`; pannello.classList.remove('nascosto'); return; }
-        const parole = normalizza(campo.value.replace(/\(ID \d+\)\s*$/, '')).split(/\s+/).filter(Boolean);
-        const trovati = parole.length ? elenco.filter(c => parole.every(w => c.chiave.includes(w))) : elenco;
+        const testo = campo.value.replace(/\(ID \d+\)\s*$/, '').trim();
+        const parole = normalizza(testo).split(/\s+/).filter(Boolean);
+        // 21/12/2026 (definizione-ricerca-controlli-parametri.md): con del testo cerca sul server anche dai parametri,
+        // i più usati prima; se il server non risponde resta il filtro sul titolo.
+        let dalServer = null;
+        if (parole.length) {
+            try { dalServer = await cercaControlliServer(testo, 50); if (dalServer === null) return; }
+            catch (e) { console.error(e); dalServer = null; }
+        }
+        const trovati = dalServer ? dalServer.map(x => ({ ...x, nome: `${x.controllo} (ID ${x.id})` }))
+            : parole.length ? elenco.filter(c => parole.every(w => c.chiave.includes(w))) : elenco;
         visibili = trovati.slice(0, MAX);
-        const intest = `<div class="sottotesto" style="padding:4px 14px">${trovati.length} controlli attivi${parole.length ? ' trovati' : ''}` +
+        const intest = `<div class="sottotesto" style="padding:4px 14px">${dalServer ? `${trovati.length} controlli trovati (anche dai parametri), i più usati prima` : `${trovati.length} controlli attivi${parole.length ? ' trovati' : ''}`}` +
             (trovati.length > MAX ? ` — ne mostro ${MAX}, scrivi per restringere` : '') + '</div>';
         pannello.innerHTML = intest + (visibili.length
-            ? visibili.map((c, i) => `<div class="voce-suggerimento" data-i="${i}"><strong>ID ${c.id}</strong> — ${escHtml(c.controllo)}</div>`).join('')
+            ? visibili.map((c, i) => `<div class="voce-suggerimento" data-i="${i}">${c.parametri !== undefined ? htmlVoceControllo(c) : `<strong>ID ${c.id}</strong> — ${escHtml(c.controllo)}`}</div>`).join('')
             : '<div class="voce-suggerimento">Nessun controllo contiene queste parole.</div>');
         pannello.querySelectorAll('.voce-suggerimento[data-i]').forEach(el =>
             el.addEventListener('mousedown', ev => { ev.preventDefault(); scegli(visibili[+el.dataset.i]); }));

@@ -77,4 +77,13 @@ public record RisultatoMappatura
 
     /// <summary>Giudizio testuale sintetico (per il rapporto).</summary>
     public string Giudizio { get; init; } = "";
+
+    /// <summary>
+    /// 21/12/2026: riga sui ripiani, accanto al giudizio dei test statistici (che non dice nulla dell'intervallo ammesso):
+    /// «Ripiani fuori intervallo: A, C» oppure «Tutti i ripiani entro l'intervallo ammesso».
+    /// </summary>
+    public bool RipianiTuttiEntro => Ripiani.All(r => r.Conforme);
+    public string TestoRipiani => RipianiTuttiEntro
+        ? "Tutti i ripiani entro l'intervallo ammesso."
+        : "Ripiani fuori intervallo: " + string.Join(", ", Ripiani.Where(r => !r.Conforme).Select(r => r.Posizione)) + ".";
 }

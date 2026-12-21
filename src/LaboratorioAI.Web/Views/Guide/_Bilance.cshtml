@@ -3,7 +3,7 @@
 @{
     var valida = Utente.HaPermesso(LaboratorioAI.Core.Costanti.Permessi.BilanceValidazione);
 }
-@* Guida «Taratura bilance» (11/10/2026). *@
+@* Guida «Taratura bilance» (11/10/2026; 21/12/2026: esito subito, giudizio complessivo, d obbligatoria, carichi consigliati, Procedura). *@
 
 <div class="guida-intro">
     <p><strong>A cosa serve.</strong> A tarare una bilancia (nostra o di un cliente) con le masse della <strong>pesiera</strong>, secondo l'IO 4-05
@@ -21,20 +21,36 @@
         <li><strong>Committente:</strong> se lo strumento è di un cliente, nel campo <em>Cliente</em> scrivi almeno 3 caratteri (nome, sede o struttura, comune, P.IVA, codice; parole anche a metà e in qualunque ordine) e scegli il cliente dai suggerimenti; se sotto il cliente compare la <em>sede</em> che cercavi, scegli quella e l'<em>Insediamento</em> si imposta da solo. Se il nome resta in rosso «non collegato ad ArcLab», non l'hai scelto dai suggerimenti. Poi controlla l'<em>Insediamento</em>.
             Lascia vuoto se è nostro. Cliente e insediamento vanno nella testata del rapporto.</li>
         <li><strong>Bilancia:</strong> scegli l'<em>Origine</em> (<em>Interno MARE.A</em> o <em>Del cliente</em>: per quelle dei clienti scrivi marca e matricola), poi modello, tipo e
-            <strong>Portata</strong> in grammi. Controlla l'<em>Unità di formato</em> (la divisione, es. 0,0001) e le temperature.</li>
-        <li><strong>Eccentricità:</strong> metti il carico indicato sotto il titolo (circa un terzo della portata) nelle diverse posizioni del piatto
-            e scrivi le letture; inserisci anche carico nominale e valore convenzionale della massa.</li>
-        <li><strong>Ripetibilità:</strong> 5 pesate dello stesso carico, una per riga. Il programma consiglia il carico massimo del
-            <em>campo di taratura</em> (campo di applicazione), se compilato; altrimenti la portata.</li>
-        <li><strong>Linearità:</strong> premi <span class="tasto">Aggiungi 5 punti</span> (propone 0, 25, 50, 75 e 100% della portata) e scrivi le letture.
+            <strong>Portata</strong> in grammi. Scrivi la <strong>divisione d</strong> (unità di formato) che leggi sul display: è <strong>obbligatoria</strong>
+            e non ha più un valore già scritto. Se non torna con la portata o con le letture, in alto compare un avviso ⚠. Poi le temperature.</li>
+        <li>Il programma propone i <strong>carichi consigliati</strong>, scelti tra quelli che si ottengono con la pesiera scelta
+            (sotto ogni prova c'è la regola dell'IO 4-05). Sono consigli: <strong>puoi cambiarli in base ai pesi disponibili</strong>.</li>
+        <li><strong>Eccentricità:</strong> massa di almeno un terzo della portata, 5 posizioni (centro, sinistra avanti, sinistra indietro,
+            destra avanti, destra indietro). Scrivi le 5 letture.</li>
+        <li><strong>Ripetibilità:</strong> 5 pesate della stessa massa, tra metà e il massimo del campo di taratura (o della portata).
+            Scrivi anche la <strong>massa impiegata</strong>: va nel rapporto.</li>
+        <li><strong>Linearità:</strong> le 5 righe ci sono già (zero e 4 carichi). Scrivi le letture.
+            <span class="tasto">Usa carichi consigliati</span> rimette i carichi proposti senza toccare le letture.
             Valore convenzionale, incertezza e masse da usare (colonna <em>Composizione</em>) li prende il programma dalla pesiera.</li>
-        <li>Premi <span class="tasto">Calcola</span>, poi <span class="tasto">Salva taratura</span> e <span class="tasto">Rapporto PDF</span> (o Word).</li>
+        <li>Mentre scrivi, accanto a ogni prova compare subito <strong style="color:#1a7f37">CONFORME</strong> o
+            <strong style="color:#b3261e">NON CONFORME</strong> con il criterio usato, e in alto il <strong>giudizio complessivo</strong>.</li>
+        <li>Premi <span class="tasto">Salva taratura</span> e poi <span class="tasto">Emetti rapporto</span> (vedi sotto «Emettere il rapporto»).</li>
     </ol>
-    <p class="dopo"><strong>Nei Risultati:</strong> se l'eccentricità è conforme e se l'incertezza estesa massima resta sotto la <em>Max incertezza ammessa</em>, cioè sotto quella percentuale del carico minimo
-        della prova di linearità (<strong style="color:#1a7f37">CONFORME</strong>). Percentuale: strumenti interni sempre 2%; bilance dei clienti
-        dal 2 al 5% secondo il loro autocontrollo, in assenza di dati 3%. Se è <strong style="color:#b3261e">NON CONFORME</strong> non usare la bilancia e avvisa il Responsabile o la Qualità.</p>
+    <p class="dopo"><strong>Criteri:</strong> eccentricità entro 15 divisioni; ripetibilità con scarto tipo entro 2 divisioni; linearità con
+        incertezza estesa massima sotto la <em>Max incertezza ammessa</em> (percentuale del carico minimo: strumenti interni sempre 2%;
+        bilance dei clienti dal 2 al 5% secondo il loro autocontrollo, in assenza di dati 3%). Servono 5 posizioni, 5 letture e 5 punti.
+        La taratura è <strong style="color:#1a7f37">CONFORME</strong> <strong>solo se lo sono tutte e tre le prove</strong>.
+        Se è <strong style="color:#b3261e">NON CONFORME</strong>: controlla i dati e gli avvisi ⚠, ripeti la prova; se resta fuori, non usare la bilancia
+        e avvisa il Responsabile o la Qualità.</p>
     <img class="schermata" src="/img/guide/bilance-prove.png" alt="Taratura bilancia: prove di eccentricità, ripetibilità e linearità con Calcola" loading="lazy" />
     <p class="nota">Se in <em>Composizione</em> compare «nessuna combinazione», con le masse della pesiera non si arriva a quel carico: cambia il carico.</p>
+</details>
+
+<details class="situazione">
+    <summary>Leggere la procedura</summary>
+    <p>Il pulsante <span class="tasto">Procedura</span> in alto nella scheda apre la procedura di taratura delle bilance (strumenti e pesi,
+        condizioni, sequenza delle prove, criteri, calcoli, cosa fare se una prova non è conforme), da stampare o salvare in PDF.
+        Finché è una <em>bozza</em> la vede solo il Responsabile.</p>
 </details>
 
 <details class="situazione">
@@ -55,11 +71,43 @@
         eccentricità non superata o errori anomali: è un aiuto, la decisione resta tua.</p>
 </details>
 
+<details class="situazione">
+    <summary>Che cosa vogliono dire i colori dei campi</summary>
+    <p>In cima alla scheda c'è una piccola legenda.</p>
+    <ul>
+        <li><strong>Bianco</strong>: campo da compilare.</li>
+        <li><strong>Asterisco rosso e bordo a sinistra</strong>: campo obbligatorio (pesiera, data, identificazione, portata e divisione d); resta <strong>giallo chiaro</strong> finché è vuoto.</li>
+        <li><strong>Grigio</strong>: non si modifica (calcolato dal programma, preso dalla pesiera o dal CDR, da ArcLab, oppure rapporto già emesso).
+            Passa il mouse sopra il campo per sapere perché.</li>
+        <li>Nelle bilance il valore convenzionale e i dati delle masse vengono dalla pesiera: sono grigi. Se un carico non si ottiene con le masse della pesiera scelta, in cima alla scheda compare un avviso: controlla il carico oppure aggiorna la pesiera.</li>
+        <li>Il N° rapporto lo assegna sempre il programma al salvataggio (progressivo per modulo e anno): è grigio anche sulle tarature nuove e non cambia più, nemmeno se correggi la data.</li>
+        <li>Con il rapporto emesso tutta la scheda è grigia: per cambiare qualcosa usa <span class="tasto">Correggi (nuova revisione)</span>.</li>
+    </ul>
+    <p>Gli stessi colori restano se stampi la pagina della scheda (non nel rapporto PDF per il cliente).</p>
+</details>
+<details class="situazione">
+    <summary>Emettere il rapporto e correggerlo dopo (revisioni)</summary>
+    <ol>
+        <li>Controlla con <span class="tasto">Anteprima PDF</span>: la scritta rossa «ANTEPRIMA» ricorda che non è il rapporto valido.</li>
+        <li>Salva, poi nel riquadro <em>Rapporto emesso</em> premi <span class="tasto">Emetti rapporto</span>. Il PDF ufficiale viene salvato
+            e non cambia più: è quello da consegnare (link <em>PDF</em> nello storico). Da quel momento la scheda non si modifica.</li>
+        <li>Errore in un rapporto già emesso? <span class="tasto">Correggi (nuova revisione)</span>, scrivi il motivo, correggi i dati,
+            <span class="tasto">Salva</span> e <span class="tasto">Emetti la rev. 1</span>. Il nuovo PDF dice «Sostituisce il rapporto n. … rev. 0»
+            e riporta il motivo; la revisione vecchia resta nello storico.</li>
+        <li>Correzione aperta per sbaglio: <span class="tasto">Annulla correzione</span> (resta valida la revisione emessa).</li>
+        <li><span class="tasto">Già consegnato prima dell'archivio…</span> serve solo per i rapporti consegnati al cliente prima del 21/12/2026:
+            registra la rev. 0 con la data di consegna, poi si corregge con la rev. 1. Se il rapporto non è mai stato consegnato
+            non usarlo: correggi i dati ed emetti normalmente.</li>
+    </ol>
+</details>
+
 @if (valida)
 {
     <h2>Solo per Responsabile e Qualità</h2>
     <details class="situazione">
         <summary>Validare il calcolo ed eliminare dal registro</summary>
+        <p><strong>Procedura:</strong> finché è <em>BOZZA</em> la vedi solo tu. Per renderla visibile a tutti: <em>Impostazioni documenti</em>,
+            scrivi codice e revisione in «Procedura taratura bilance — codice, revisione e data» e <strong>APPROVATA</strong> nello stato.</p>
         <p><span class="tasto">Valida calcoli</span> rifà l'esempio ufficiale EURAMET cg-18 e controlla che i risultati coincidano: esito atteso
             <strong style="color:#1a7f37">VALIDATO</strong>, con PDF nel registro validazioni.
             <span class="tasto">Elimina dal registro</span> toglie una taratura sbagliata senza cancellarla (si ripristina con <em>Mostra eliminate</em>).</p>

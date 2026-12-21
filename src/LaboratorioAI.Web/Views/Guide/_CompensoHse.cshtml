@@ -1,0 +1,57 @@
+@model LaboratorioAI.Web.Navigazione.Guida
+@* Guida «Compenso HSE» (21/12/2026, definizione-compenso-hse.md). *@
+
+<div class="guida-intro">
+    <p><strong>A cosa serve.</strong> A calcolare quanto spetta al partner <strong>HSE</strong> sui clienti che ci porta: sono i clienti con
+        codice venditore <strong>HSE</strong> in AZW. Il calcolo usa i dati AZW importati ogni notte (fatture, incassi, note di credito)
+        sull'imponibile di tutti i servizi, IVA esclusa.</p>
+</div>
+
+<h2>Cosa devo fare?</h2>
+
+<details class="situazione" open>
+    <summary>Calcolare il compenso di un periodo</summary>
+    <ol class="passi">
+        <li>Scegli <em>Dal</em> e <em>Al</em>. Di solito la pagina propone già il giorno dopo l'ultimo pagamento.</li>
+        <li>Controlla la <em>Percentuale</em> (proposta 15%) e la <em>Base</em>:
+            <strong>Riscosso</strong> (incassi con data nel periodo) oppure <strong>Fatturato</strong> (fatture del periodo meno note di credito).</li>
+        <li>Premi <span class="tasto">Calcola</span>: in alto i totali e il compenso, sotto l'elenco dei clienti.</li>
+        <li>Clicca un cliente per vedere le fatture (numero, data, importi), gli incassi del periodo e le righe di fattura (voce, descrizione, importo).</li>
+        <li><span class="tasto">Esporta Excel</span>: fogli Clienti, Fatture, Righe fattura e Totali.</li>
+    </ol>
+</details>
+
+<details class="situazione">
+    <summary>Come conta il «riscosso»</summary>
+    <ul>
+        <li>Conta la data dell'<strong>incasso</strong>, non quella della fattura. L'incasso comprende l'IVA: si riporta a imponibile in proporzione.</li>
+        <li>Fattura pagata in parte: conta solo la parte incassata; il resto conterà quando sarà pagato.</li>
+        <li>Fatture non pagate: non contano. La colonna <em>Da incassare</em> serve solo a vederle.</li>
+        <li>Rimborsi e storni di incasso riducono la base. Le note di credito non si tolgono (riducono già quanto paga il cliente).</li>
+    </ul>
+</details>
+
+<details class="situazione">
+    <summary>Il cliente è segnalato «già presente prima di HSE»</summary>
+    <p>Ha fatture o commesse precedenti all'inizio della collaborazione (data in <em>Impostazioni documenti</em>). Clicca il cliente e scegli
+        un'eccezione con il motivo:</p>
+    <ul>
+        <li><strong>Incluso (confermato)</strong>: conta per intero e l'avviso sparisce;</li>
+        <li><strong>Incluso dal…</strong>: contano solo fatture (e i loro incassi) e note da quella data;</li>
+        <li><strong>Escluso</strong>: resta in elenco a zero.</li>
+    </ul>
+    <p>Le eccezioni non si cancellano: <span class="tasto">Togli l'eccezione</span> la disattiva. Ogni modifica resta registrata.</p>
+</details>
+
+<details class="situazione">
+    <summary>Registrare il pagamento</summary>
+    <ol class="passi">
+        <li>Calcola un periodo <strong>già concluso</strong> che non si sovrapponga a pagamenti già registrati.</li>
+        <li>Apri <em>Registra pagamento di questo periodo</em>, scrivi il riferimento (es. fattura di HSE) e conferma.</li>
+        <li>Da quel momento, riaprendo il periodo, vedi i dati registrati: <strong>non si ricalcola</strong>.</li>
+        <li>Registrato per errore? Nell'elenco <em>Pagamenti registrati</em> premi <span class="tasto">Annulla</span> e scrivi il motivo:
+            resta barrato e il periodo si può registrare di nuovo.</li>
+    </ol>
+</details>
+
+<p class="nota">Dubbi sul calcolo: Amministrazione. Problemi con il programma: Mirko Maffei.</p>

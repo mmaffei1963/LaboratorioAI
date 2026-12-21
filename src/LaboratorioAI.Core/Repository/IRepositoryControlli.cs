@@ -12,6 +12,12 @@ public interface IRepositoryControlli
     /// <summary>Controlli ATTIVI (per la modifica di un controllo esistente).</summary>
     Task<IReadOnlyList<VoceControlloEsistente>> ControlliAttiviAsync(CancellationToken ct = default);
 
+    /// <summary>
+    /// 21/12/2026 (definizione-ricerca-controlli-parametri.md): dati dei controlli attivi per la ricerca anche dai parametri:
+    /// righe (parametro, riga, metodo), matrici e campioni degli ultimi 2 anni. SOLA LETTURA.
+    /// </summary>
+    Task<DatiIndiceControlli> DatiIndiceRicercaAsync(CancellationToken ct = default);
+
     /// <summary>Righe metodo correnti di un controllo esistente (per precaricare la modifica).</summary>
     Task<IReadOnlyList<VoceMetodo>> RigheDiControlloAsync(int idControllo, CancellationToken ct = default);
 
@@ -26,6 +32,25 @@ public interface IRepositoryControlli
     /// Restituisce vuoto se il registro non esiste ancora (ambiente non ancora predisposto).
     /// </summary>
     Task<IReadOnlyList<VoceImport>> StatiImportAsync(IReadOnlyList<string> codiciLocali, CancellationToken ct = default);
+}
+
+/// <summary>21/12/2026: dati grezzi ArcLab per l'indice di ricerca dei controlli.</summary>
+public sealed record DatiIndiceControlli(
+    IReadOnlyList<VoceControlloEsistente> Controlli,
+    IReadOnlyList<RigaIndiceControllo> Righe,
+    IReadOnlyList<(int IdControllo, string Matrice)> Matrici,
+    IReadOnlyDictionary<int, int> UsoDueAnni);
+
+/// <summary>Riga metodo di un controllo attivo, per la ricerca.</summary>
+public sealed record RigaIndiceControllo
+{
+    public int IdControllo { get; init; }
+    public int? IdParametro { get; init; }
+    public string? NomeParametro { get; init; }
+    public string? DenominazioneRiga { get; init; }
+    public string? RifMetodo { get; init; }
+    public string? RifBiblio { get; init; }
+    public string? Acronimo { get; init; }
 }
 
 /// <summary>Riga del registro import: proposta (per CodiceLocale) → controllo creato in ArcLab.</summary>

@@ -66,6 +66,8 @@ public class ContestoLaboratorioAI : DbContext
 
     // ── Scadenziario tarature ──────────────────────────────────────
     public DbSet<TermometroEsterno> TermometriEsterni => Set<TermometroEsterno>();
+    /// <summary>21/12/2026: rapporti di taratura emessi (PDF fisso, revisioni) di tutti i moduli di taratura.</summary>
+    public DbSet<RapportoEmesso> RapportiEmessi => Set<RapportoEmesso>();
 
     // ── Accettazione campioni (staging) ────────────────────────────
     public DbSet<AccettazioneLotto> AccettazioneLotti => Set<AccettazioneLotto>();
@@ -165,6 +167,9 @@ public class ContestoLaboratorioAI : DbContext
     public DbSet<AnalisiPreventivoConsulenza> AnalisiPreventiviConsulenza => Set<AnalisiPreventivoConsulenza>();
     public DbSet<MetodoAnalisiConsulenza> MetodiAnalisiConsulenza => Set<MetodoAnalisiConsulenza>();
     public DbSet<AzwCliente> AzwClienti => Set<AzwCliente>();
+    /// <summary>21/12/2026: compenso al partner HSE, eccezioni per cliente e registro dei pagamenti.</summary>
+    public DbSet<EccezioneCompensoPartner> EccezioniCompensoPartner => Set<EccezioneCompensoPartner>();
+    public DbSet<PagamentoCompensoPartner> PagamentiCompensoPartner => Set<PagamentoCompensoPartner>();
 
     // Limiti normativi (schema limiti, 17/10/2026)
     public DbSet<FonteNormativa> FontiNormative => Set<FonteNormativa>();

@@ -2,7 +2,23 @@
 @{
     ViewData["Titolo"] = "Taratura bilance";
     var responsabile = Utente.NomeCompleto == "Utente di sviluppo" ? "" : Utente.NomeCompleto;
+    // 21/12/2026: pulsante «Procedura»: in BOZZA solo per chi ha il permesso di validazione, approvata per tutti.
+    var proceduraApprovata = ViewData["ProceduraApprovata"] as bool? ?? false;
+    var vediProcedura = proceduraApprovata || Utente.HaPermesso(LaboratorioAI.Core.Costanti.Permessi.BilanceValidazione);
 }
+<style>
+    .esito-prova { display:inline-block; margin-left:8px; padding:1px 8px; border-radius:4px; font-size:0.85rem; font-weight:700; }
+    .esito-prova.ok { background:#e6f4ea; color:#1a7f37; }
+    .esito-prova.ko { background:#fdecea; color:#b3261e; }
+    .esito-prova.attesa { background:#f3f3f3; color:#666; font-weight:normal; }
+    .criterio-prova { font-size:0.85rem; color:#555; margin:0.1rem 0 0.4rem; }
+    #giudizio-complessivo { padding:0.5rem 0.8rem; border-radius:6px; font-weight:700; margin:0.3rem 0 0.6rem; }
+    #giudizio-complessivo.ok { background:#e6f4ea; color:#1a7f37; border:1px solid #1a7f37; }
+    #giudizio-complessivo.ko { background:#fdecea; color:#b3261e; border:2px solid #b3261e; }
+    #giudizio-complessivo.attesa { background:#f3f3f3; color:#555; font-weight:normal; }
+    #avvisi-taratura li { color:#9a6700; }
+    #avvisi-pesiera li { color:#9a6700; font-weight:600; }
+</style>
 
 <div class="barra-strumenti">
     <div>
@@ -79,35 +95,46 @@
 </section>
 
 <!-- ══ Form taratura ══ -->
-<section class="riquadro nascosto" id="pannello-taratura">
-    <div class="barra-risultati"><h2 id="taratura-titolo">Nuova taratura</h2><span id="taratura-numero" class="sottotesto"></span></div>
+<section class="riquadro nascosto" id="pannello-taratura" data-scheda-campi>
+    <div class="barra-risultati"><h2 id="taratura-titolo">Nuova taratura</h2><span id="taratura-numero" class="sottotesto"></span>
+        @if (vediProcedura)
+        {
+            <a class="pulsante pulsante-tenue" style="margin-left:auto" href="/Bilance/Procedura" target="_blank" rel="noopener"
+               title="Procedura di taratura delle bilance, stampabile">@(proceduraApprovata ? "Procedura" : "Procedura (bozza)")</a>
+        }
+    </div>
+    @* 21/12/2026: giudizio complessivo sempre in vista (conforme solo se lo sono tutte e tre le prove) e avvisi sui dati. *@
+    <div id="giudizio-complessivo" class="attesa">Giudizio complessivo: inserisci i dati delle prove.</div>
+    <ul id="avvisi-taratura"></ul>
+    @* 21/12/2026: carichi non ottenibili con la pesiera registrata (va aggiornata la pesiera o corretto il carico). *@
+    <ul id="avvisi-pesiera"></ul>
     <input type="hidden" id="t-id" />
     <div class="griglia-filtri">
-        <label>Pesiera<select id="t-pesiera"></select></label>
-        <label>Data taratura<input type="date" id="t-data" /></label>
+        <label>Pesiera<select id="t-pesiera" data-obbligatorio></select></label>
+        <label>Data taratura<input type="date" id="t-data" data-obbligatorio /></label>
         <label>Data scadenza<input type="date" id="t-scadenza" /></label>
         <label>Riferimento istruzione<input type="text" id="t-istruzione" value="IO 4-05" /></label>
         <label>Termometro utilizzato<input type="text" id="t-termometro" list="lista-termo" placeholder="scegli da ArcLab o digita" /><datalist id="lista-termo"></datalist></label>
-        <label>N° rapporto<input type="text" id="t-numero" placeholder="automatico" /></label>
+        <label>N° rapporto<input type="text" id="t-numero" placeholder="automatico" data-fisso="assegnato dal programma al salvataggio (progressivo per modulo e anno)" /></label>
         <label>Responsabile<input type="text" id="t-responsabile" value="@responsabile" /></label>
     </div>
 
     <h3>Committente <span class="sottotesto">(cliente e insediamento ArcLab; vuoto = taratura interna MARE.A)</span></h3>
     <div class="griglia-filtri">
         <label>Cliente<input type="search" id="c-cliente" autocomplete="off" placeholder="nome, sede, comune, P.IVA, codice (vuoto = interno)" /></label>
-        <label>Insediamento<select id="c-insediamento" disabled><option value="">—</option></select></label>
+        <label>Insediamento<select id="c-insediamento" disabled data-motivo-fermo="si sceglie dopo il cliente (da ArcLab)"><option value="">—</option></select></label>
     </div>
 
     <h3>Bilancia</h3>
     <div class="griglia-filtri">
         <label>Origine<select id="b-origine"><option value="interno">Interno MARE.A</option><option value="cliente">Del cliente</option></select></label>
-        <label>Identificazione<input type="text" id="b-identificazione" list="lista-b" placeholder="interno: da ArcLab · cliente: marca, matricola" /><datalist id="lista-b"></datalist></label>
+        <label>Identificazione<input type="text" id="b-identificazione" data-obbligatorio list="lista-b" placeholder="interno: da ArcLab · cliente: marca, matricola" /><datalist id="lista-b"></datalist></label>
         <label>Modello<input type="text" id="b-modello" /></label>
         <label>Tipo<input type="text" id="b-tipo" /></label>
         <label>SDA<input type="text" id="b-sda" /></label>
-        <label>Portata (g)<input type="text" inputmode="decimal" id="t-portata" /></label>
+        <label>Portata (g)<input type="text" inputmode="decimal" id="t-portata" data-obbligatorio /></label>
         <label>Campo di taratura (g)<input type="text" inputmode="decimal" id="t-campo" placeholder="= portata se vuoto" /></label>
-        <label>Unità di formato (g)<input type="text" inputmode="decimal" id="t-uf" value="0.0001" /></label>
+        <label>Divisione d = unità di formato (g)<input type="text" inputmode="decimal" id="t-uf" data-obbligatorio placeholder="obbligatoria: leggila sul display" /></label>
         <label>Coeff. sens. termica (1/°C)<input type="text" inputmode="decimal" id="t-coeff" value="0.0000015" /></label>
         <label title="Strumenti interni: sempre 2%. Bilance dei clienti: dal 2 al 5% secondo quanto riportano nel loro autocontrollo; in assenza di dati 3%.">Max incertezza ammessa (% del carico minimo di linearità)<input type="text" inputmode="decimal" id="t-maxu" value="2" />
             <span class="sottotesto" style="font-weight:normal">Strumenti interni: sempre 2%. Bilance dei clienti: dal 2 al 5% secondo il loro autocontrollo; in assenza di dati 3%.</span></label>
@@ -118,25 +145,32 @@
         <label>Max variazione temp. (°C)<input type="text" inputmode="decimal" id="t-maxvar" value="0" /></label>
     </div>
 
-    <h3>Prova di eccentricità <span class="sottotesto">(un carico, letture nelle posizioni)</span></h3>
+    <h3>Prova di eccentricità <span class="sottotesto">(un carico, 5 posizioni: centro, sinistra avanti, sinistra indietro, destra avanti, destra indietro)</span><span id="esito-ecc" class="esito-prova attesa">—</span></h3>
+    <p id="criterio-ecc" class="criterio-prova"></p>
     <p id="hint-ecc" class="sottotesto"></p>
     <div class="griglia-filtri">
         <label>Carico nominale (g)<input type="text" inputmode="decimal" step="0.0001" id="e-carico" /></label>
-        <label>Valore convenzionale (g)<input type="text" inputmode="decimal" step="0.0000001" id="e-conv" /></label>
+        <label>Valore convenzionale (g)<input type="text" inputmode="decimal" step="0.0000001" id="e-conv" data-fisso="dalla pesiera (secondo il carico nominale)" /></label>
     </div>
     <div class="tabella-scorrevole">
         <table class="tabella" id="tabella-ecc"><thead><tr><th>Posizione</th><th class="numerico">Lettura g</th><th></th></tr></thead><tbody></tbody></table>
     </div>
     <div class="azioni-filtri"><button type="button" class="pulsante pulsante-tenue" id="btn-ecc-riga">Aggiungi posizione</button></div>
 
-    <h3>Prova di ripetibilità <span class="sottotesto">(un carico, 5 letture)</span></h3>
+    <h3>Prova di ripetibilità <span class="sottotesto">(un carico, 5 letture)</span><span id="esito-rip" class="esito-prova attesa">—</span></h3>
+    <p id="criterio-rip" class="criterio-prova"></p>
     <p id="hint-rip" class="sottotesto"></p>
+    <div class="griglia-filtri">
+        <label>Massa impiegata (g)<input type="text" inputmode="decimal" id="r-carico" /></label>
+        <label>Valore convenzionale (g)<input type="text" inputmode="decimal" id="r-conv" placeholder="vuoto se massa non tarata" data-fisso="dalla pesiera (secondo la massa impiegata)" /></label>
+    </div>
     <div class="tabella-scorrevole">
         <table class="tabella" id="tabella-rip"><thead><tr><th>n.</th><th class="numerico">Lettura g</th><th></th></tr></thead><tbody></tbody></table>
     </div>
     <div class="azioni-filtri"><button type="button" class="pulsante pulsante-tenue" id="btn-rip-riga">Aggiungi lettura</button></div>
 
-    <h3>Prova di linearità <span class="sottotesto">(inserisci solo carico nominale e lettura: valore convenzionale, u e mpe derivano dalla pesiera)</span></h3>
+    <h3>Prova di linearità <span class="sottotesto">(5 punti: zero e 4 carichi; scrivi carico e lettura, il resto lo prende dalla pesiera)</span><span id="esito-lin" class="esito-prova attesa">—</span></h3>
+    <p id="criterio-lin" class="criterio-prova"></p>
     <p id="hint-lin" class="sottotesto"></p>
     <div class="tabella-scorrevole">
         <table class="tabella" id="tabella-lin">
@@ -146,7 +180,7 @@
     </div>
     <div class="azioni-filtri"><button type="button" class="pulsante pulsante-tenue" id="btn-lin-riga">Aggiungi punto</button>
         <button type="button" class="pulsante pulsante-tenue" id="btn-lin-gruppo"
-                title="Porta i punti a 5 (con la portata compilata propone 0, 25, 50, 75, 100%)">Aggiungi 5 punti</button>
+                title="Rimette nei 5 punti i carichi consigliati, ottenibili con la pesiera scelta (le letture già scritte restano)">Usa carichi consigliati</button>
         <button type="button" class="pulsante pulsante-tenue" id="btn-calcola">Calcola</button></div>
 
     <div id="pannello-risultati-taratura" class="nascosto">
@@ -177,12 +211,16 @@
         }
         <button type="button" class="pulsante pulsante-tenue" id="btn-taratura-annulla">Annulla</button>
         <button type="button" class="pulsante pulsante-secondario" id="btn-taratura-analizza">Analizza (AI)</button>
-        <button type="button" class="pulsante pulsante-secondario" id="btn-taratura-pdf">Rapporto PDF</button>
-        <button type="button" class="pulsante pulsante-secondario" id="btn-taratura-word">Rapporto Word</button>
+        <button type="button" class="pulsante pulsante-secondario" id="btn-taratura-pdf" title="Solo per controllo: il rapporto ufficiale è il PDF emesso">Anteprima PDF</button>
+        <button type="button" class="pulsante pulsante-secondario" id="btn-taratura-word" title="Solo per controllo: il rapporto ufficiale è il PDF emesso">Anteprima Word</button>
         <button type="button" class="pulsante" id="btn-taratura-salva">Salva taratura</button>
     </div>
+    @* 21/12/2026 (definizione-rapporti-taratura-emessi.md): rapporto emesso con PDF fisso e revisioni *@
+    <h3 style="margin:1rem 0 .4rem">Rapporto emesso</h3>
+    <div id="rapporti-emessi" data-modulo="bilance" data-api="bilance"></div>
 </section>
 
 @section Script {
     <script type="module" src="~/js/moduli/bilance.js" asp-append-version="true"></script>
+    <script type="module" src="~/js/moduli/rapporti-emessi.js" asp-append-version="true"></script>
 }

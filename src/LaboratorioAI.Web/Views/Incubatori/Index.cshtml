@@ -65,28 +65,28 @@
 }
 
 <!-- ══ Form taratura ══ -->
-<section class="riquadro nascosto" id="pannello-taratura">
+<section class="riquadro nascosto" id="pannello-taratura" data-scheda-campi>
     <div class="barra-risultati"><h2 id="taratura-titolo">Nuova taratura</h2><span id="taratura-numero" class="sottotesto"></span></div>
     <input type="hidden" id="t-id" />
 
     <div class="griglia-filtri">
-        <label>Campione di riferimento (CDR)<select id="t-cdr"></select></label>
-        <label>Data taratura<input type="date" id="t-data" /></label>
+        <label>Campione di riferimento (CDR)<select id="t-cdr" data-obbligatorio></select></label>
+        <label>Data taratura<input type="date" id="t-data" data-obbligatorio /></label>
         <label>Data scadenza<input type="date" id="t-scadenza" placeholder="default +365 gg" /></label>
         <label>Riferimento istruzione<input type="text" id="t-istruzione" value="IO 04-02" /></label>
-        <label>N° rapporto<input type="text" id="t-numero" placeholder="automatico" /></label>
+        <label>N° rapporto<input type="text" id="t-numero" placeholder="automatico" data-fisso="assegnato dal programma al salvataggio (progressivo per modulo e anno)" /></label>
         <label>Responsabile del rapporto<input type="text" id="t-responsabile" value="@responsabile" /></label>
     </div>
 
     <h3>Committente <span class="sottotesto">(cliente e insediamento ArcLab; vuoto = taratura interna MARE.A)</span></h3>
     <div class="griglia-filtri">
         <label>Cliente<input type="search" id="c-cliente" autocomplete="off" placeholder="nome, sede, comune, P.IVA, codice (vuoto = interno)" /></label>
-        <label>Insediamento<select id="c-insediamento" disabled><option value="">—</option></select></label>
+        <label>Insediamento<select id="c-insediamento" disabled data-motivo-fermo="si sceglie dopo il cliente (da ArcLab)"><option value="">—</option></select></label>
     </div>
 
     <h3>Misuratore in taratura <span class="sottotesto">(misuratore associato alla cella o all'apparecchiatura sulla quale si legge la temperatura da confrontare con il CDR)</span></h3>
     <div class="griglia-filtri">
-        <label>Identificazione<input type="text" id="m-identificazione" list="lista-m" />
+        <label>Identificazione<input type="text" id="m-identificazione" data-obbligatorio list="lista-m" />
             <datalist id="lista-m"></datalist></label>
         <label>Codice<input type="text" id="m-codice" /></label>
     </div>
@@ -96,15 +96,15 @@
         <label>Origine
             <select id="a-origine"><option value="interno">Interno MARE.A</option><option value="cliente">Del cliente</option></select>
         </label>
-        <label>Identificazione<input type="text" id="a-identificazione" list="lista-a" placeholder="interno: da ArcLab · cliente: marca, modello, matricola" />
+        <label>Identificazione<input type="text" id="a-identificazione" data-obbligatorio list="lista-a" placeholder="interno: da ArcLab · cliente: marca, modello, matricola" />
             <datalist id="lista-a"></datalist></label>
         <label>Codice<input type="text" id="a-codice" /></label>
     </div>
 
     <h3>Condizioni di esercizio</h3>
     <div class="griglia-filtri">
-        <label>Temperatura di esercizio (°C)<input type="number" step="0.01" id="t-nominale" /></label>
-        <label>Tolleranza ± (°C)<input type="number" step="0.01" id="t-tolleranza" value="1" /></label>
+        <label>Temperatura di esercizio (°C)<input type="number" step="0.01" id="t-nominale" data-obbligatorio /></label>
+        <label>Tolleranza ± (°C)<input type="number" step="0.01" id="t-tolleranza" data-obbligatorio value="1" /></label>
         <label>Risoluzione misuratore (°C)<input type="number" step="0.001" id="t-risoluzione" value="0.1" /></label>
         <label>Dispersione mappatura (°C)<input type="number" step="0.001" id="t-mappa" value="0" placeholder="opzionale" /></label>
     </div>
@@ -153,12 +153,16 @@
         }
         <button type="button" class="pulsante pulsante-tenue" id="btn-taratura-annulla">Annulla</button>
         <button type="button" class="pulsante pulsante-secondario" id="btn-taratura-analizza">Analizza (AI)</button>
-        <button type="button" class="pulsante pulsante-secondario" id="btn-taratura-pdf">Rapporto PDF</button>
-        <button type="button" class="pulsante pulsante-secondario" id="btn-taratura-word">Rapporto Word</button>
+        <button type="button" class="pulsante pulsante-secondario" id="btn-taratura-pdf" title="Solo per controllo: il rapporto ufficiale è il PDF emesso">Anteprima PDF</button>
+        <button type="button" class="pulsante pulsante-secondario" id="btn-taratura-word" title="Solo per controllo: il rapporto ufficiale è il PDF emesso">Anteprima Word</button>
         <button type="button" class="pulsante" id="btn-taratura-salva">Salva taratura</button>
     </div>
+    @* 21/12/2026 (definizione-rapporti-taratura-emessi.md): rapporto emesso con PDF fisso e revisioni *@
+    <h3 style="margin:1rem 0 .4rem">Rapporto emesso</h3>
+    <div id="rapporti-emessi" data-modulo="incubatori" data-api="incubatori"></div>
 </section>
 
 @section Script {
     <script type="module" src="~/js/moduli/incubatori.js" asp-append-version="true"></script>
+    <script type="module" src="~/js/moduli/rapporti-emessi.js" asp-append-version="true"></script>
 }

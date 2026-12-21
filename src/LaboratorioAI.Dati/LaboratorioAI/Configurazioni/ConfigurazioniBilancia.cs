@@ -48,6 +48,8 @@ public class ConfigurazioneTaraturaBilancia : IEntityTypeConfiguration<TaraturaB
         e.Property(x => x.Sda).HasMaxLength(50);
         e.Property(x => x.TermometroUtilizzato).HasMaxLength(100);
         e.Property(x => x.NumeroRapporto).HasMaxLength(50);
+        // 21/12/2026: numero del rapporto univoco nel modulo (assegnato dal programma, mai riusato).
+        e.HasIndex(x => x.NumeroRapporto).IsUnique().HasFilter("[NumeroRapporto] IS NOT NULL");
         e.Property(x => x.RiferimentoIstruzione).HasMaxLength(100);
         e.Property(x => x.Responsabile).HasMaxLength(255);
         e.Property(x => x.DatiProve).IsRequired();
