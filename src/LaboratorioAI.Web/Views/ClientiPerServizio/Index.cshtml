@@ -7,7 +7,7 @@
 <div class="barra-strumenti">
     <div>
         <h1>Clienti per servizio</h1>
-        <p class="sottotitolo">Clienti attivi con almeno un servizio nel periodo: <strong>Legionella</strong> (solo consulenza), <strong>Piscine</strong> (gestione piscine), <strong>Formazione</strong>, <strong>Sicurezza</strong>, <strong>HACCP</strong>, <strong>Privacy</strong>, <strong>Ambiente</strong>. Il laboratorio non conta. Per ogni servizio: il consulente (dalla commessa AZW delle fatture del periodo) e il responsabile del cliente (zona AZW).</p>
+        <p class="sottotitolo">Clienti attivi con almeno un servizio nel periodo: <strong>Legionella</strong> (solo consulenza), <strong>Piscine</strong> (gestione piscine), <strong>Formazione</strong>, <strong>Sicurezza</strong>, <strong>RSPP esterno</strong>, <strong>HACCP</strong>, <strong>Privacy</strong>, <strong>Ambiente</strong>. Il laboratorio non conta. Per ogni servizio: il consulente (dalla commessa AZW delle fatture del periodo), il responsabile del cliente (zona AZW), il commerciale (AZW) e il mese di lavorazione.</p>
         <p class="sottotitolo" id="info-dati"></p>
     </div>
 </div>
@@ -23,6 +23,7 @@
     <button type="button" class="pulsante pulsante-tenue scheda" data-scheda="macroclienti">Macrosettori dei clienti</button>
     <button type="button" class="pulsante pulsante-tenue scheda" data-scheda="abbinamenti">Abbinamenti ai servizi</button>
     <button type="button" class="pulsante pulsante-tenue scheda" data-scheda="consulenti">Consulenti</button>
+    <button type="button" class="pulsante pulsante-tenue scheda" data-scheda="commerciali">Commerciali</button>
     <button type="button" class="pulsante pulsante-tenue scheda" data-scheda="macrosettori">Macrosettori e settori</button>
 </nav>
 <p class="sottotesto" id="msg-generale"></p>
@@ -50,12 +51,16 @@
         @* 19/12/2026: solo le righe seguite dal consulente scelto (disattivata senza consulente) *@
         <label title="Scegli prima un consulente"><input type="checkbox" id="f-solo-consulente" disabled /> solo i servizi del consulente</label>
         <label>Responsabile del cliente (zona AZW) <select id="f-responsabile"><option value="">tutti</option></select></label>
+        @* 21/12/2026: commerciale (AZW, oppure «lo seguo io») *@
+        <label>Commerciale <select id="f-commerciale"><option value="">tutti</option></select></label>
         <label>Macrosettore <select id="f-macrosettore"><option value="">tutti</option></select></label>
         <label>Settore <select id="f-settore"><option value="">tutti</option></select></label>
         <label><input type="checkbox" id="f-aggiuntivi" /> anche aggiuntivi</label>
         <label>Provincia <select id="f-provincia"><option value="">tutte</option></select></label>
         <label>Comune <input type="search" id="f-comune" style="width:9rem" /></label>
         <label><input type="checkbox" id="f-email" /> solo con email</label>
+        @* 21/12/2026: mese di lavorazione, legato all'anno *@
+        <label>Mese di lavorazione <select id="f-mese"><option value="">tutti</option><option value="0">nessun mese</option></select></label>
         <button type="button" class="pulsante" id="btn-cerca">Cerca</button>
         <a class="pulsante pulsante-tenue" id="btn-excel" href="#">Scarica Excel</a>
     </div>
@@ -64,7 +69,13 @@
         <span>Vista:</span>
         <label><input type="radio" name="f-vista" value="servizio" checked /> una riga per cliente e servizio</label>
         <label><input type="radio" name="f-vista" value="cliente" /> una riga per cliente</label>
-        <label id="l-ordine" style="display:none">Ordine <select id="f-ordine"><option value="nome">ragione sociale</option><option value="recenti">attività più recente prima</option></select></label>
+        <label id="l-ordine">Ordine <select id="f-ordine"><option value="nome">ragione sociale</option><option value="recenti">attività più recente prima</option><option value="mese">mese di lavorazione</option></select></label>
+    </div>
+    @* 21/12/2026: anno del programma dei mesi di lavorazione *@
+    <div style="display:flex;gap:1rem;align-items:center;margin-bottom:.4rem">
+        <label>Programma dei mesi di lavorazione dell'anno <select id="f-anno"></select></label>
+        <button type="button" class="pulsante pulsante-tenue" id="btn-copia-mesi">Copia il programma dell'anno precedente</button>
+        <span class="sottotesto" id="msg-mesi"></span>
     </div>
     <p class="sottotesto" id="riepilogo"></p>
     <div class="tabella-scorrevole" id="tab-percliente" style="display:none">
@@ -77,6 +88,7 @@
         <table class="tabella">
             <thead><tr>
                 <th>Cliente</th><th style="width:7rem">Servizio</th><th>Consulente</th><th>Responsabile del cliente (zona AZW)</th>
+                <th>Commerciale</th><th style="width:8rem">Mese di lavorazione</th>
                 <th style="width:7rem">Ultima fattura</th><th style="width:7rem">Ultima attività ArcLab</th><th>Macrosettore</th><th>Email da usare</th>
             </tr></thead>
             <tbody id="corpo-elenco"></tbody>
@@ -102,7 +114,9 @@
             </select>
         </label>
         <label>Origine <select id="m-origine"><option value="">tutte</option><option>Regole</option><option>AI</option><option>Manuale</option></select></label>
-        <label>Sicurezza <select id="m-sicurezza"><option value="">tutte</option><option>alta</option><option>media</option><option>bassa</option></select></label>
+        <label>Sicurezza della proposta <select id="m-sicurezza"><option value="">tutte</option><option>alta</option><option>media</option><option>bassa</option></select></label>
+        @* 21/12/2026: consulente del servizio Sicurezza (Laura e Selene) *@
+        <label>Consulente sicurezza <select id="m-cons-sic"><option value="">tutti</option></select></label>
         <label>Cerca <input type="search" id="m-cerca" /></label>
         <button type="button" class="pulsante" id="btn-conferma-macro">Conferma i selezionati</button>
         <button type="button" class="pulsante pulsante-tenue" id="btn-regole">Proponi con le regole</button>
@@ -120,7 +134,7 @@
         <table class="tabella">
             <thead><tr>
                 <th style="width:2rem"><input type="checkbox" id="sel-macro" title="seleziona le proposte" /></th>
-                <th>Cliente</th><th>Servizi</th><th>Macrosettore principale</th><th>Motivazione</th><th>Aggiuntivi</th><th style="width:16rem"></th>
+                <th>Cliente</th><th>Servizi</th><th>Consulente sicurezza</th><th>Macrosettore principale</th><th>Motivazione</th><th>Aggiuntivi</th><th style="width:16rem"></th>
             </tr></thead>
             <tbody id="corpo-macro"></tbody>
         </table>
@@ -164,6 +178,24 @@
         <thead><tr><th>Commessa AZW</th><th>Nome in AZW</th><th>Nome da mostrare</th><th>Non è un consulente</th>
             <th>Fatture 48 mesi</th><th>Ultima modifica</th><th style="width:12rem"></th></tr></thead>
         <tbody id="corpo-consulenti"></tbody>
+    </table>
+</section>
+
+@* 21/12/2026: nome da mostrare per ogni codice venditore AZW (ANACF.CODVET). AZW non si tocca. *@
+<section class="riquadro pannello" id="pannello-commerciali" style="display:none">
+    <p class="sottotesto">Il nome con cui compare ogni commerciale (codice venditore di AZW) nella colonna e nel filtro «Commerciale».
+        AZW non cambia. Nome vuoto = si vede il codice. Il commerciale del cliente è quello di AZW; se in AZW manca, il commerciale
+        può scegliere «lo seguo io» nella colonna Commerciale dell'elenco. Se poi AZW ha un altro codice, vale AZW e l'elenco lo segnala.
+        Puoi aggiungere un commerciale che in AZW non c'è ancora. Le righe non si cancellano: si disattivano.</p>
+    <div style="display:flex;gap:.6rem;align-items:end;margin-bottom:.6rem">
+        <label>Codice <input id="cm-codice" maxlength="20" style="width:7rem" /></label>
+        <label>Nome da mostrare <input id="cm-nome" maxlength="150" style="width:14rem" /></label>
+        <button type="button" class="pulsante" id="btn-cm-aggiungi">Aggiungi</button>
+    </div>
+    <p class="sottotesto" id="msg-commerciali"></p>
+    <table class="tabella">
+        <thead><tr><th>Codice</th><th>Nome da mostrare</th><th>Clienti in AZW</th><th>«Lo seguo io»</th><th>Ultima modifica</th><th style="width:12rem"></th></tr></thead>
+        <tbody id="corpo-commerciali"></tbody>
     </table>
 </section>
 

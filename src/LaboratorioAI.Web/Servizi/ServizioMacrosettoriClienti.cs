@@ -67,7 +67,10 @@ public sealed class ServizioMacrosettoriClienti
     // ── Elenco per la scheda «Macrosettori dei clienti» ──
     public sealed record RigaMacrosettoreCliente(int IdCliente, string RagioneSociale, string Sedi, string Servizi,
         int? IdRiga, int? IdMacrosettore, string? Macrosettore, int? IdSettore, string? Settore, bool Confermato, string? Origine,
-        string? Sicurezza, string? Motivazione, string? ConfermatoDa, DateTime? DataConferma, IReadOnlyList<(int IdRiga, string Nome)> Aggiuntivi);
+        string? Sicurezza, string? Motivazione, string? ConfermatoDa, DateTime? DataConferma, IReadOnlyList<(int IdRiga, string Nome)> Aggiuntivi,
+        string? ConsulenteSicurezza = null);
+    // 21/12/2026 (Laura e Selene): ConsulenteSicurezza = consulente del servizio Sicurezza (stessa regola della colonna
+    // Consulente dell'elenco); null se il cliente non ha Sicurezza. «Sicurezza» qui sopra è invece la sicurezza della proposta.
 
     public const string StatoDaConfermare = "daconfermare", StatoConfermati = "confermati", StatoSenza = "senza";
 
@@ -93,7 +96,8 @@ public sealed class ServizioMacrosettoriClienti
                 p?.IdMacrosettoreCliente, p?.IdMacrosettore, p is null ? null : macro.GetValueOrDefault(p.IdMacrosettore),
                 p?.IdSettore, p?.IdSettore is int ids ? settori.GetValueOrDefault(ids) : null, p?.Confermato ?? false, p?.Origine,
                 p?.Sicurezza, p?.Motivazione, p?.NomeUtenteConferma, p?.DataConferma,
-                mc.Where(m => !m.Principale && m.Confermato).Select(m => (m.IdMacrosettoreCliente, macro.GetValueOrDefault(m.IdMacrosettore) ?? "")).ToList()));
+                mc.Where(m => !m.Principale && m.Confermato).Select(m => (m.IdMacrosettoreCliente, macro.GetValueOrDefault(m.IdMacrosettore) ?? "")).ToList(),
+                c.Servizi.FirstOrDefault(s => s.Macrocategoria == Macrocategorie.Sicurezza) is { } sic ? VistaPerCliente.Consulenti(sic) : null));
         }
         return elenco;
     }

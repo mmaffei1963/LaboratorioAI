@@ -1,12 +1,13 @@
 @model LaboratorioAI.Web.Navigazione.Guida
 @* Guida «Clienti per servizio» (16/12/2026, docs/definizioni/definizione-clienti-per-servizio.md).
-   19/12/2026: Piscine, Consulente, Responsabile del cliente (zona AZW), vista per cliente, servizio mancante. *@
+   19/12/2026: Piscine, Consulente, Responsabile del cliente (zona AZW), vista per cliente, servizio mancante.
+   21/12/2026: RSPP esterno, Commerciale («lo seguo io»), Consulente sicurezza, mese di lavorazione. *@
 
 <div class="guida-intro">
     <p><strong>A cosa serve.</strong> Trovare i clienti per servizio acquistato: <strong>Legionella</strong> (solo consulenza),
-        <strong>Piscine</strong> (gestione piscine: manuale, registro, regolamento), <strong>Formazione</strong>, <strong>Sicurezza</strong>, <strong>HACCP</strong>, <strong>Privacy</strong>, <strong>Ambiente</strong>.
+        <strong>Piscine</strong> (gestione piscine: manuale, registro, regolamento), <strong>Formazione</strong>, <strong>Sicurezza</strong> (lavoro documentale: DVR, DUVRI…), <strong>RSPP esterno</strong> (incarico di RSPP), <strong>HACCP</strong>, <strong>Privacy</strong>, <strong>Ambiente</strong>.
         Per ogni servizio si vede il <strong>consulente</strong> (la commessa AZW delle fatture del periodo; per la formazione
-        «Ufficio formazione») e il <strong>responsabile del cliente (zona AZW)</strong>. Il laboratorio non conta.
+        «Ufficio formazione»), il <strong>responsabile del cliente (zona AZW)</strong>, il <strong>commerciale</strong> e il <strong>mese di lavorazione</strong>. Il laboratorio non conta.
         L'elenco si scarica in Excel, con le email da usare per le circolari.</p>
     <p>I dati arrivano ogni notte da ArcLab e da AZW, che restano <strong>in sola lettura</strong>. In alto la pagina dice quando
         sono stati aggiornati. Se una notte ArcLab non risponde, restano i dati della notte prima e compare un avviso.</p>
@@ -35,7 +36,7 @@
     <summary>Vedere tutti i servizi di ogni cliente in una riga (vista per cliente)</summary>
     <ol class="passi">
         <li>Sopra l'elenco scegli <strong>Vista: una riga per cliente</strong>. Ogni servizio ha la sua colonna (Legionella, Piscine, Formazione,
-            Sicurezza, HACCP, Privacy, Ambiente) con il <strong>consulente</strong> e la <strong>data</strong> dell'ultima fattura o attività;
+            Sicurezza, RSPP esterno, HACCP, Privacy, Ambiente) con il <strong>consulente</strong> e la <strong>data</strong> dell'ultima fattura o attività;
             «—» vuol dire che il cliente non ha quel servizio.</li>
         <li>Con <strong>Ordine: attività più recente prima</strong> in cima ci sono i clienti seguiti di recente. Insieme al filtro
             <strong>Settore</strong> serve per trovare il cliente simile elaborato più di recente.</li>
@@ -49,6 +50,45 @@
         <li>Spunta il servizio che il cliente <strong>ha</strong> (es. Sicurezza).</li>
         <li>In <strong>Servizio mancante</strong> scegli quello che <strong>non ha</strong> (es. Privacy) e premi <span class="tasto">Cerca</span>.</li>
     </ol>
+</details>
+
+<details class="situazione">
+    <summary>Trovare i clienti senza RSPP esterno (es. per il corso Datore di lavoro)</summary>
+    <ol class="passi">
+        <li>Spunta il servizio <strong>Sicurezza</strong>.</li>
+        <li>In <strong>Servizio mancante</strong> scegli <strong>RSPP esterno</strong> e premi <span class="tasto">Cerca</span>:
+            escono i clienti per cui facciamo la sicurezza ma non l'RSPP. Sono quelli a cui proporre il corso
+            <strong>RSPP Datore di lavoro</strong> (entro il 24/05/2027).</li>
+        <li>Premi <span class="tasto">Scarica Excel</span> per avere l'elenco con le email.</li>
+    </ol>
+    <p class="dopo">«corso RSPP» e i corsi RSPP-DL restano nel servizio <strong>Formazione</strong>: RSPP esterno è solo l'incarico di RSPP.</p>
+</details>
+
+<details class="situazione">
+    <summary>Vedere i clienti di un commerciale, o dire «lo seguo io»</summary>
+    <ol class="passi">
+        <li>Scegli il <strong>Commerciale</strong> e premi <span class="tasto">Cerca</span>. «nessun commerciale» mostra i clienti che non ne hanno.</li>
+        <li>Il commerciale è quello scritto in AZW. Se in AZW manca, nella colonna Commerciale c'è un menu: chi segue il cliente
+            sceglie il <strong>suo nome</strong> («lo seguo io»). Si salva subito. Per toglierlo scegli «nessun commerciale».</li>
+        <li>Se poi in AZW compare un commerciale diverso, vale quello di AZW e la riga mostra <strong>⚠</strong>: togli la scelta fatta qui.</li>
+        <li>I nomi si cambiano nella scheda <em>Commerciali</em> (nome vuoto = si vede il codice). Lì si può aggiungere anche un
+            commerciale che in AZW non c'è ancora.</li>
+    </ol>
+    <p class="dopo">AZW non cambia. Ogni scelta resta nel registro delle operazioni.</p>
+</details>
+
+<details class="situazione">
+    <summary>Programmare il mese di lavorazione dei servizi</summary>
+    <ol class="passi">
+        <li>Sopra l'elenco scegli l'<strong>anno del programma</strong> (di solito l'anno in corso).</li>
+        <li>Nella vista «una riga per cliente e servizio», colonna <strong>Mese di lavorazione</strong>, scegli il mese: si salva subito.
+            «—» toglie il mese.</li>
+        <li>Per vedere i lavori di un mese usa il filtro <strong>Mese di lavorazione</strong> («nessun mese» = quelli ancora da programmare).
+            Con <strong>Ordine: mese di lavorazione</strong> l'elenco va da gennaio a dicembre. Anche l'Excel ha il mese.</li>
+        <li>A inizio anno premi <span class="tasto">Copia il programma dell'anno precedente</span>: i mesi dell'anno prima vengono
+            copiati dove non hai ancora scritto niente. Quello che hai già scritto non cambia.</li>
+    </ol>
+    <p class="dopo">Nella vista «una riga per cliente» il mese si legge nella cella del servizio («lavorazione: marzo»). Ogni modifica resta nel registro delle operazioni.</p>
 </details>
 
 <details class="situazione">
@@ -83,6 +123,7 @@
             <span class="tasto">Conferma i selezionati</span>. Se una è sbagliata, scegli il macrosettore (e il settore) giusto e premi
             <span class="tasto">Modifica e conferma</span>, oppure <span class="tasto">Scarta</span>.</li>
         <li>Un cliente con più attività (es. albergo con ristorante) può avere altri macrosettori: sceglilo e premi <span class="tasto">+ aggiuntivo</span>.</li>
+        <li>Per lavorare i clienti di un consulente della sicurezza usa il filtro <strong>Consulente sicurezza</strong> (colonna con lo stesso nome).</li>
     </ol>
     <p class="dopo"><strong>Cosa succede dopo:</strong> solo i macrosettori confermati valgono nel filtro dell'elenco e nell'Excel.</p>
 </details>

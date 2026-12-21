@@ -65,6 +65,48 @@ public class ConfigurazioneNomeConsulente : IEntityTypeConfiguration<NomeConsule
     }
 }
 
+// 21/12/2026: commerciali (nomi dei codici venditore AZW, assegnazioni «lo seguo io») e mesi di lavorazione.
+public class ConfigurazioneNomeCommerciale : IEntityTypeConfiguration<NomeCommerciale>
+{
+    public void Configure(EntityTypeBuilder<NomeCommerciale> e)
+    {
+        e.ToTable("NomiCommerciali", "clienti");
+        e.HasKey(x => x.IdNomeCommerciale);
+        e.Property(x => x.CodiceVenditore).HasMaxLength(20).IsRequired();
+        e.Property(x => x.NomeDaMostrare).HasMaxLength(150);
+        e.Property(x => x.Attivo).HasDefaultValue(true);
+        e.Property(x => x.NomeUtenteModifica).HasMaxLength(100);
+        e.HasIndex(x => x.CodiceVenditore).IsUnique();
+    }
+}
+
+public class ConfigurazioneAssegnazioneCommerciale : IEntityTypeConfiguration<AssegnazioneCommerciale>
+{
+    public void Configure(EntityTypeBuilder<AssegnazioneCommerciale> e)
+    {
+        e.ToTable("AssegnazioniCommerciale", "clienti");
+        e.HasKey(x => x.IdAssegnazioneCommerciale);
+        e.Property(x => x.CodiceVenditore).HasMaxLength(20).IsRequired();
+        e.Property(x => x.Attiva).HasDefaultValue(true);
+        e.Property(x => x.NomeUtenteModifica).HasMaxLength(100);
+        // Una sola assegnazione attiva per cliente.
+        e.HasIndex(x => x.IdClienteArcLab).IsUnique().HasFilter("[Attiva] = 1");
+    }
+}
+
+public class ConfigurazioneMeseLavorazione : IEntityTypeConfiguration<MeseLavorazione>
+{
+    public void Configure(EntityTypeBuilder<MeseLavorazione> e)
+    {
+        e.ToTable("MesiLavorazione", "clienti");
+        e.HasKey(x => x.IdMeseLavorazione);
+        e.Property(x => x.Macrocategoria).HasMaxLength(20).IsRequired();
+        e.Property(x => x.NomeUtenteModifica).HasMaxLength(100);
+        e.HasIndex(x => new { x.IdClienteArcLab, x.Macrocategoria, x.Anno }).IsUnique();
+        e.HasIndex(x => x.Anno);
+    }
+}
+
 public class ConfigurazioneMacrosettore : IEntityTypeConfiguration<Macrosettore>
 {
     public void Configure(EntityTypeBuilder<Macrosettore> e)

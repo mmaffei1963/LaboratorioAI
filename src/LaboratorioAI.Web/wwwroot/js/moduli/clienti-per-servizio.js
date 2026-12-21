@@ -5,7 +5,10 @@ const $ = id => document.getElementById(id);
 const esc = s => (s ?? '').toString().replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const PAGINA = 200;
 // 19/12/2026: Piscine (separata da Legionella); vista per cliente, servizio mancante, filtro consulente (richieste di Selene).
-const MACRO = ['Legionella', 'Piscine', 'Formazione', 'Sicurezza', 'HACCP', 'Privacy', 'Ambiente'];
+// 21/12/2026: «RSPP esterno» separato da Sicurezza; commerciale, mese di lavorazione (Laura e Selene).
+const MACRO = ['Legionella', 'Piscine', 'Formazione', 'Sicurezza', 'RSPP esterno', 'HACCP', 'Privacy', 'Ambiente'];
+const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+const nomeMese = m => m ? MESI[m - 1] : '';
 const SCELTE = [...MACRO, 'Esclusa'];
 const TIPI = { TipoIncarico: 'Tipo incarico ArcLab', VoceAzw: 'Voce AZW', CentroAzw: 'Centro di costo AZW', Parola: 'Parola nella descrizione' };
 
@@ -27,7 +30,7 @@ document.querySelectorAll('.scheda').forEach(b => b.addEventListener('click', ()
 function apri(nome) {
     document.querySelectorAll('.pannello').forEach(p => p.style.display = p.id === 'pannello-' + nome ? '' : 'none');
     document.querySelectorAll('.scheda').forEach(b => b.classList.toggle('pulsante-tenue', b.dataset.scheda !== nome));
-    ({ elenco: caricaElenco, macroclienti: caricaMacroClienti, abbinamenti: caricaAbbinamenti, consulenti: caricaConsulenti, macrosettori: caricaMacrosettori })[nome]()
+    ({ elenco: caricaElenco, macroclienti: caricaMacroClienti, abbinamenti: caricaAbbinamenti, consulenti: caricaConsulenti, commerciali: caricaCommerciali, macrosettori: caricaMacrosettori })[nome]()
         .catch(e => msg($('msg-generale'), e.message, true));
 }
 
@@ -53,10 +56,18 @@ $('f-macrosettore').addEventListener('change', aggiornaSettori);
 // ── Elenco ──
 $('f-macro').innerHTML = MACRO.map(m => `<label style="margin-right:.6rem"><input type="checkbox" class="f-macro" value="${m}" /> ${m}</label>`).join('');
 $('f-manca').innerHTML = '<option value="">—</option>' + MACRO.map(m => `<option>${m}</option>`).join('');
-let righe = [], perCliente = [], mostrati = PAGINA, opzioniCaricate = false;
+$('f-mese').innerHTML += MESI.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('');
+let righe = [], perCliente = [], mostrati = PAGINA, opzioniCaricate = false, commerciali = [], annoProgramma = null;
 const vista = () => document.querySelector('input[name="f-vista"]:checked').value;
+// 21/12/2026: l'ordine vale in tutte e due le viste; «attività più recente prima» solo nella vista per cliente.
+function aggiornaOrdine() {
+    const o = $('f-ordine').querySelector('option[value="recenti"]');
+    o.disabled = vista() !== 'cliente';
+    if (o.disabled && $('f-ordine').value === 'recenti') $('f-ordine').value = 'nome';
+}
+aggiornaOrdine();
 document.querySelectorAll('input[name="f-vista"]').forEach(r => r.addEventListener('change', () => {
-    $('l-ordine').style.display = vista() === 'cliente' ? '' : 'none';
+    aggiornaOrdine();
     caricaElenco().catch(e => msg($('riepilogo'), e.message, true));
 }));
 $('f-ordine').addEventListener('change', () => caricaElenco().catch(e => msg($('riepilogo'), e.message, true)));
@@ -68,9 +79,13 @@ function parametri() {
     const v = (k, el) => { if ($(el).value.trim()) p.set(k, $(el).value.trim()); };
     if (clienteScelto) p.set('idCliente', clienteScelto); else v('testo', 'f-testo');
     v('esecutore', 'f-esecutore'); v('responsabile', 'f-responsabile');
-    if ($('f-esecutore').value && $('f-solo-consulente').checked) p.set('soloConsulente', 'true');   // 19/12/2026 v('idMacrosettore', 'f-macrosettore');
+    if ($('f-esecutore').value && $('f-solo-consulente').checked) p.set('soloConsulente', 'true');   // 19/12/2026
+    v('idMacrosettore', 'f-macrosettore');   // 21/12/2026: era finito per sbaglio nel commento qui sopra (filtro Macrosettore ignorato)
     v('idSettore', 'f-settore'); v('provincia', 'f-provincia'); v('comune', 'f-comune'); v('manca', 'f-manca');
-    if (vista() === 'cliente') { p.set('vista', 'cliente'); p.set('ordine', $('f-ordine').value); }
+    if (vista() === 'cliente') p.set('vista', 'cliente');
+    p.set('ordine', $('f-ordine').value);
+    v('commerciale', 'f-commerciale'); v('mese', 'f-mese');   // 21/12/2026
+    if ($('f-anno').value) p.set('anno', $('f-anno').value);
     const macro = [...document.querySelectorAll('.f-macro:checked')].map(x => x.value);
     if (macro.length) p.set('macro', macro.join(','));
     if ($('f-aggiuntivi').checked) p.set('aggiuntivi', 'true');
@@ -87,12 +102,21 @@ async function caricaElenco() {
         $('f-esecutore').innerHTML = '<option value="">tutti</option>' + j.opzioni.esecutori.map(e => `<option value="${esc(e.nome)}">${esc(e.nome)}${e.codice ? ' (' + esc(e.codice) + ')' : ''}</option>`).join('');
         $('f-responsabile').innerHTML = '<option value="">tutti</option>' + j.opzioni.responsabili.map(r => `<option value="${esc(r.sigla)}">${esc(r.nome)}</option>`).join('');
         $('f-provincia').innerHTML = '<option value="">tutte</option>' + j.opzioni.province.map(p => `<option>${esc(p)}</option>`).join('');
+        const primaComm = $('f-commerciale').value;
+        $('f-commerciale').innerHTML = '<option value="">tutti</option><option value="-">nessun commerciale</option>'
+            + j.opzioni.commerciali.map(c => `<option value="${esc(c.codice)}">${esc(c.nome)}${c.nome !== c.codice ? ' (' + esc(c.codice) + ')' : ''}</option>`).join('');
+        $('f-commerciale').value = primaComm;
+        if (!$('f-anno').options.length) {
+            $('f-anno').innerHTML = j.anni.map(a => `<option${a === j.anno ? ' selected' : ''}>${a}</option>`).join('');
+        }
         opzioniCaricate = true;
     }
+    commerciali = j.opzioni.commerciali;
+    annoProgramma = j.anno;
     info(j);
     const perMacro = MACRO.map(m => `${m} ${j.perMacro[m] ?? 0}`).join(' · ');
     msg($('riepilogo'), vista() === 'cliente'
-        ? `${j.clienti} clienti, periodo dal ${data(j.dal)}. Per servizio: ${perMacro}. In ogni servizio: consulente e data dell'ultima fattura o attività; «—» = servizio assente.`
+        ? `${j.clienti} clienti, periodo dal ${data(j.dal)}. Per servizio: ${perMacro}. In ogni servizio: consulente, data dell'ultima fattura o attività e mese di lavorazione del ${j.anno}; «—» = servizio assente.`
         : `${j.clienti} clienti, ${righe.length} righe (cliente × servizio), periodo dal ${data(j.dal)}. Per servizio: ${perMacro}.`);
     $('btn-excel').href = '/ClientiPerServizio/Excel?' + parametri();
     disegnaElenco();
@@ -132,6 +156,21 @@ function dataSegno(d) {
 }
 const evidenza = 'background:#FFF7D6;font-weight:600';
 
+// 21/12/2026: commerciale del cliente. Da AZW: solo il nome. Senza codice in AZW: «lo seguo io» (scelta del commerciale).
+function cellaCommerciale(r) {
+    const c = r.commerciale || {};
+    const avviso = c.avviso ? `<div style="color:#9a6700" title="${esc(c.avviso)}">⚠ ${esc(c.avviso)}</div>` : '';
+    if (c.daAzw) return `${esc(c.nome)}${avviso}`;
+    const opz = commerciali.map(x => `<option value="${esc(x.codice)}"${x.codice === c.assegnato ? ' selected' : ''}>${esc(x.nome)}</option>`).join('');
+    return `<select class="sel-commerciale" data-cliente="${r.idCliente}" title="In AZW il cliente non ha il commerciale: chi lo segue scelga il suo nome («lo seguo io»)">
+        <option value="">nessun commerciale</option>${opz}</select>${c.assegnato ? '<div class="sottotesto">lo segue (scelto qui)</div>' : ''}${avviso}`;
+}
+// 21/12/2026: mese di lavorazione (cliente × servizio, anno scelto), si salva subito.
+function cellaMese(r) {
+    return `<select class="sel-mese" data-cliente="${r.idCliente}" data-macro="${esc(r.macrocategoria)}" title="Mese di lavorazione del ${annoProgramma}">
+        <option value="">—</option>${MESI.map((m, i) => `<option value="${i + 1}"${r.mese === i + 1 ? ' selected' : ''}>${m}</option>`).join('')}</select>`;
+}
+
 function disegnaElenco() {
     const cliente = vista() === 'cliente';
     $('tab-percliente').style.display = cliente ? '' : 'none';
@@ -150,33 +189,65 @@ function disegnaElenco() {
             <td>${esc(r.macrocategoria)}</td>
             <td${conConsulente() && r.delConsulente ? ` style="${evidenza}"` : ''}>${esc(r.esecutori) || '<span class="sottotesto">non trovato</span>'}${r.incongruenza ? `<div style="color:#9a6700">⚠ ${esc(r.incongruenza)}</div>` : ''}</td>
             <td>${esc(r.responsabile || '')}</td>
+            <td>${cellaCommerciale(r)}</td><td>${cellaMese(r)}</td>
             <td>${data(r.ultimaFattura)}</td><td>${dataSegno(r.ultimaAttivitaArcLab)}</td>
             <td>${macro}${r.altriMacrosettori ? `<div class="sottotesto">+ ${esc(r.altriMacrosettori)}</div>` : ''}</td>
             <td style="word-break:break-all">${esc(r.email) || '<span style="color:#b00">nessuna</span>'}</td></tr>`;
-    }).join('') || '<tr><td colspan="8" class="sottotesto">Nessun cliente con questi filtri.</td></tr>';
+    }).join('') || '<tr><td colspan="10" class="sottotesto">Nessun cliente con questi filtri.</td></tr>';
     $('btn-altri').style.display = righe.length > mostrati ? '' : 'none';
 }
 
 // 19/12/2026: vista per cliente: una colonna per servizio con consulente e data, «—» se manca.
 function disegnaPerCliente() {
-    $('testa-percliente').innerHTML = '<th>Cliente</th><th>Responsabile del cliente (zona AZW)</th><th>Macrosettore</th>'
+    $('testa-percliente').innerHTML = '<th>Cliente</th><th>Responsabile del cliente (zona AZW)</th><th>Commerciale</th><th>Macrosettore</th>'
         + MACRO.map(m => `<th style="min-width:8rem">${m}</th>`).join('') + '<th>Email da usare</th>';
     $('corpo-percliente').innerHTML = perCliente.slice(0, mostrati).map(r => `<tr>
         <td><strong>${esc(r.ragioneSociale)}</strong> <span class="sottotesto">${esc(r.codiceCliente || '')}${r.comuni ? ' · ' + esc(r.comuni) : ''}</span></td>
         <td>${esc(r.responsabile || '')}</td>
+        <td>${cellaCommerciale(r)}</td>
         <td>${esc(r.macrosettore || '')}${r.settore ? `<div class="sottotesto">${esc(r.settore)}</div>` : ''}</td>
         ${MACRO.map(m => {
             const c = r.servizi[m];
             if (!c) return '<td class="sottotesto" style="text-align:center">—</td>';
             if (c.diAltri) return '<td class="sottotesto" style="text-align:center" title="Servizio seguito da un altro consulente">·</td>';
             return `<td${conConsulente() && c.delConsulente ? ` style="${evidenza}"` : ''}>${esc(c.consulenti) || '<span class="sottotesto">non trovato</span>'}
-                <div class="sottotesto">${dataSegno(c.ultima)}</div>${c.incongruenza ? `<div style="color:#9a6700" title="${esc(c.incongruenza)}">⚠</div>` : ''}</td>`;
+                <div class="sottotesto">${dataSegno(c.ultima)}</div>${c.mese ? `<div class="sottotesto" title="Mese di lavorazione del ${annoProgramma}">lavorazione: ${nomeMese(c.mese)}</div>` : ''}${c.incongruenza ? `<div style="color:#9a6700" title="${esc(c.incongruenza)}">⚠</div>` : ''}</td>`;
         }).join('')}
         <td style="word-break:break-all">${esc(r.email) || '<span style="color:#b00">nessuna</span>'}</td></tr>`).join('')
-        || `<tr><td colspan="${MACRO.length + 4}" class="sottotesto">Nessun cliente con questi filtri.</td></tr>`;
+        || `<tr><td colspan="${MACRO.length + 5}" class="sottotesto">Nessun cliente con questi filtri.</td></tr>`;
     $('btn-altri').style.display = perCliente.length > mostrati ? '' : 'none';
 }
 $('btn-altri').addEventListener('click', () => { mostrati += PAGINA; disegnaElenco(); });
+
+// 21/12/2026: salvataggi dall'elenco (mese di lavorazione, «lo seguo io»), con audit lato server.
+async function cambioElenco(e) {
+    const t = e.target;
+    try {
+        if (t.classList.contains('sel-mese')) {
+            const mese = Number(t.value) || null;
+            await post('/api/clienti-servizio/mese', { idCliente: Number(t.dataset.cliente), macrocategoria: t.dataset.macro, anno: annoProgramma, mese });
+            const r = righe.find(x => x.idCliente === Number(t.dataset.cliente) && x.macrocategoria === t.dataset.macro);
+            if (r) r.mese = mese;
+            msg($('riepilogo'), `Salvato: ${t.dataset.macro}, mese di lavorazione del ${annoProgramma} ${mese ? nomeMese(mese) : 'tolto'}.`);
+        } else if (t.classList.contains('sel-commerciale')) {
+            await post('/api/clienti-servizio/commerciali/assegna', { idCliente: Number(t.dataset.cliente), codice: t.value || null });
+            await caricaElenco();
+            msg($('riepilogo'), t.value ? 'Salvato: «lo seguo io».' : 'Commerciale tolto.');
+        }
+    } catch (x) { msg($('riepilogo'), x.message, true); }
+}
+$('corpo-elenco').addEventListener('change', cambioElenco);
+$('corpo-percliente').addEventListener('change', cambioElenco);
+['f-anno', 'f-mese', 'f-commerciale'].forEach(id => $(id).addEventListener('change', () => caricaElenco().catch(e => msg($('riepilogo'), e.message, true))));
+$('btn-copia-mesi').addEventListener('click', async () => {
+    const anno = Number($('f-anno').value);
+    if (!confirm(`Copio nel ${anno} i mesi di lavorazione del ${anno - 1}? I mesi già scritti nel ${anno} non cambiano.`)) return;
+    try {
+        const j = await post('/api/clienti-servizio/mesi/copia?anno=' + anno);
+        msg($('msg-mesi'), `Copiati ${j.copiate} mesi dal ${anno - 1}${j.giaPresenti ? `; ${j.giaPresenti} c'erano già e non sono cambiati` : ''}.`);
+        await caricaElenco();
+    } catch (x) { msg($('msg-mesi'), x.message, true); }
+});
 $('btn-cerca').addEventListener('click', () => caricaElenco().catch(e => msg($('riepilogo'), e.message, true)));
 $('f-mesi').addEventListener('change', () => caricaElenco().catch(e => msg($('riepilogo'), e.message, true)));
 ['f-testo', 'f-comune'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { chiudiSuggerimenti(); $('btn-cerca').click(); } }));
@@ -228,12 +299,18 @@ async function caricaMacroClienti() {
     msg($('msg-macro'), 'Caricamento…');
     macroClienti = await api('/api/clienti-servizio/macrosettori-clienti?' + p);
     mostratiMacro = PAGINA;
+    // 21/12/2026: menu «Consulente sicurezza» dai clienti dell'elenco.
+    const prima = $('m-cons-sic').value;
+    const nomi = [...new Set(macroClienti.flatMap(r => (r.consulenteSicurezza || '').split('; ').filter(Boolean)))].sort((a, b) => a.localeCompare(b, 'it'));
+    $('m-cons-sic').innerHTML = '<option value="">tutti</option><option value="-">senza servizio Sicurezza</option>' + nomi.map(n => `<option>${esc(n)}</option>`).join('');
+    $('m-cons-sic').value = prima;
     disegnaMacroClienti();
     await caricaInvii();
 }
 function filtratiMacro() {
-    const o = $('m-origine').value, s = $('m-sicurezza').value;
-    return macroClienti.filter(r => (!o || r.origine === o) && (!s || r.sicurezza === s));
+    const o = $('m-origine').value, s = $('m-sicurezza').value, cs = $('m-cons-sic').value;
+    return macroClienti.filter(r => (!o || r.origine === o) && (!s || r.sicurezza === s)
+        && (!cs || (cs === '-' ? r.consulenteSicurezza == null : (r.consulenteSicurezza || '').split('; ').includes(cs))));
 }
 function opzioniMacro(sel) {
     return '<option value="">—</option>' + macrosettori.filter(m => m.attivo).map(m => `<option value="${m.idMacrosettore}"${m.idMacrosettore === sel ? ' selected' : ''}>${esc(m.nome)}</option>`).join('');
@@ -252,7 +329,7 @@ function disegnaMacroClienti() {
         return `<tr data-cliente="${r.idCliente}" data-riga="${r.idRiga ?? ''}">
             <td>${r.idRiga && !r.confermato ? '<input type="checkbox" class="sel-m" />' : ''}</td>
             <td><strong>${esc(r.ragioneSociale)}</strong><div class="sottotesto">${esc(r.sedi)}</div></td>
-            <td>${esc(r.servizi)}</td><td>${stato}</td><td class="sottotesto">${esc(r.motivazione || '')}</td><td>${aggiuntivi}</td>
+            <td>${esc(r.servizi)}</td><td>${r.consulenteSicurezza == null ? '<span class="sottotesto">—</span>' : esc(r.consulenteSicurezza)}</td><td>${stato}</td><td class="sottotesto">${esc(r.motivazione || '')}</td><td>${aggiuntivi}</td>
             <td><div style="display:flex;flex-direction:column;gap:.2rem">
                 <select class="m-macro">${opzioniMacro(r.idMacrosettore)}</select>
                 <select class="m-settore">${opzioniSettore(r.idMacrosettore, r.idSettore)}</select>
@@ -261,13 +338,13 @@ function disegnaMacroClienti() {
                     <button type="button" class="pulsante pulsante-tenue btn-aggiungi" title="Aggiunge il macrosettore scelto come aggiuntivo">+ aggiuntivo</button>
                     ${r.idRiga && !r.confermato ? '<button type="button" class="pulsante pulsante-tenue btn-scarta">Scarta</button>' : ''}
                 </div></div></td></tr>`;
-    }).join('') || '<tr><td colspan="7" class="sottotesto">Nessun cliente in questo elenco.</td></tr>';
+    }).join('') || '<tr><td colspan="8" class="sottotesto">Nessun cliente in questo elenco.</td></tr>';
     $('btn-altri-macro').style.display = elenco.length > mostratiMacro ? '' : 'none';
     msg($('msg-macro'), `${elenco.length} clienti.`);
 }
 $('btn-altri-macro').addEventListener('click', () => { mostratiMacro += PAGINA; disegnaMacroClienti(); });
 ['m-stato'].forEach(id => $(id).addEventListener('change', () => caricaMacroClienti().catch(e => msg($('msg-macro'), e.message, true))));
-['m-origine', 'm-sicurezza'].forEach(id => $(id).addEventListener('change', disegnaMacroClienti));
+['m-origine', 'm-sicurezza', 'm-cons-sic'].forEach(id => $(id).addEventListener('change', disegnaMacroClienti));
 $('m-cerca').addEventListener('keydown', e => { if (e.key === 'Enter') caricaMacroClienti().catch(x => msg($('msg-macro'), x.message, true)); });
 $('sel-macro').addEventListener('change', e => document.querySelectorAll('.sel-m').forEach(c => c.checked = e.target.checked));
 
@@ -418,6 +495,43 @@ $('corpo-consulenti').addEventListener('click', async e => {
         opzioniCaricate = false;   // il menu Consulente dell'elenco si ricarica con i nomi nuovi
         msg($('msg-consulenti'), `Salvato (${c.codice}). L’elenco dei clienti si ricalcola.`);
     } catch (x) { msg($('msg-consulenti'), x.message, true); }
+});
+
+// ── Commerciali (21/12/2026): nome da mostrare per codice venditore AZW ──
+let righeCommerciali = [];
+async function caricaCommerciali() {
+    righeCommerciali = await api('/api/clienti-servizio/commerciali');
+    $('corpo-commerciali').innerHTML = righeCommerciali.map(c => `<tr data-codice="${esc(c.codice)}"${c.attivo ? '' : ' style="opacity:.5"'}>
+        <td><strong>${esc(c.codice)}</strong></td>
+        <td><input class="cm-nome" value="${esc(c.nomeDaMostrare || '')}" placeholder="${esc(c.codice)}" maxlength="150" style="width:14rem" /></td>
+        <td class="numerico">${c.clientiAzw || ''}</td><td class="numerico">${c.assegnati || ''}</td>
+        <td class="sottotesto">${esc(c.modificatoDa || '')} ${dataOra(c.modificato)}</td>
+        <td><button type="button" class="pulsante btn-cm-salva">Salva</button>
+            <button type="button" class="pulsante pulsante-tenue btn-cm-attivo">${c.attivo ? 'Disattiva' : 'Riattiva'}</button></td></tr>`).join('')
+        || '<tr><td colspan="6" class="sottotesto">Nessun commerciale.</td></tr>';
+}
+async function salvaCommerciale(codice, nome, attivo, testo) {
+    await post('/api/clienti-servizio/commerciali/' + encodeURIComponent(codice), { nomeDaMostrare: nome, attivo });
+    await caricaCommerciali();
+    opzioniCaricate = false;   // il filtro Commerciale dell'elenco si ricarica con i nomi nuovi
+    msg($('msg-commerciali'), testo);
+}
+$('corpo-commerciali').addEventListener('click', async e => {
+    const tr = e.target.closest('tr'); if (!tr || !tr.dataset.codice) return;
+    const c = righeCommerciali.find(x => x.codice === tr.dataset.codice);
+    let attivo = c.attivo;
+    if (e.target.classList.contains('btn-cm-attivo')) attivo = !c.attivo;
+    else if (!e.target.classList.contains('btn-cm-salva')) return;
+    try { await salvaCommerciale(c.codice, tr.querySelector('.cm-nome').value, attivo, `Salvato (${c.codice}).`); }
+    catch (x) { msg($('msg-commerciali'), x.message, true); }
+});
+$('btn-cm-aggiungi').addEventListener('click', async () => {
+    const codice = $('cm-codice').value.trim();
+    if (!codice) { msg($('msg-commerciali'), 'Scrivi il codice.', true); return; }
+    try {
+        await salvaCommerciale(codice, $('cm-nome').value, true, `Aggiunto (${codice.toUpperCase()}).`);
+        $('cm-codice').value = ''; $('cm-nome').value = '';
+    } catch (x) { msg($('msg-commerciali'), x.message, true); }
 });
 
 // ── Macrosettori e settori ──

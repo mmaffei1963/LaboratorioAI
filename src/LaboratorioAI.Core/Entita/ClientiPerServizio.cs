@@ -5,21 +5,23 @@ namespace LaboratorioAI.Core.Entita;
 // modificano dalla pagina, senza cancellazioni (si disattiva).
 
 /// <summary>Le sette macrocategorie di servizio (fisse) e «Esclusa» (laboratorio).
-/// 19/12/2026: «Piscine» (gestione piscine, Decreto Piscine), separata da Legionella.</summary>
+/// 19/12/2026: «Piscine» (gestione piscine, Decreto Piscine), separata da Legionella.
+/// 21/12/2026: «RSPP esterno» (incarico di RSPP: tipo incarico 95, voce AZW RSP), separata da Sicurezza (richiesta di Laura e Selene).</summary>
 public static class Macrocategorie
 {
     public const string Legionella = "Legionella";
     public const string Piscine = "Piscine";
     public const string Formazione = "Formazione";
     public const string Sicurezza = "Sicurezza";
+    public const string RsppEsterno = "RSPP esterno";
     public const string Haccp = "HACCP";
     public const string Privacy = "Privacy";
     public const string Ambiente = "Ambiente";
     /// <summary>Riga di laboratorio: non è un servizio della pagina.</summary>
     public const string Esclusa = "Esclusa";
 
-    public static readonly IReadOnlyList<string> Tutte = new[] { Legionella, Piscine, Formazione, Sicurezza, Haccp, Privacy, Ambiente };
-    public static readonly IReadOnlyList<string> Scelte = new[] { Legionella, Piscine, Formazione, Sicurezza, Haccp, Privacy, Ambiente, Esclusa };
+    public static readonly IReadOnlyList<string> Tutte = new[] { Legionella, Piscine, Formazione, Sicurezza, RsppEsterno, Haccp, Privacy, Ambiente };
+    public static readonly IReadOnlyList<string> Scelte = new[] { Legionella, Piscine, Formazione, Sicurezza, RsppEsterno, Haccp, Privacy, Ambiente, Esclusa };
 }
 
 /// <summary>Tipi di riga dell'abbinamento alla macrocategoria.</summary>
@@ -68,6 +70,52 @@ public class NomeConsulente
     public bool Attivo { get; set; } = true;
     public DateTime DataUltimaModifica { get; set; } = DateTime.UtcNow;
     public string? NomeUtenteModifica { get; set; }
+}
+
+/// <summary>
+/// 21/12/2026 (Laura e Selene, approvato da Mirko): nome da mostrare di un codice venditore AZW (ANACF.CODVET), es. ZAT →
+/// «Zatterin Ludovico». Vuoto = si mostra il codice. AZW non si tocca. Nessuna cancellazione: si disattiva.
+/// </summary>
+public class NomeCommerciale
+{
+    public int IdNomeCommerciale { get; set; }
+    public string CodiceVenditore { get; set; } = "";
+    public string? NomeDaMostrare { get; set; }
+    public bool Attivo { get; set; } = true;
+    public DateTime DataUltimaModifica { get; set; } = DateTime.UtcNow;
+    public string? NomeUtenteModifica { get; set; }
+}
+
+/// <summary>
+/// 21/12/2026: commerciale scelto in LaboratorioAI («lo seguo io») per un cliente che in AZW non ha il codice venditore.
+/// Se AZW ha un codice, vale AZW e la pagina lo segnala. Una sola assegnazione attiva per cliente; quando cambia, la
+/// vecchia si disattiva (resta lo storico).
+/// </summary>
+public class AssegnazioneCommerciale
+{
+    public int IdAssegnazioneCommerciale { get; set; }
+    public int IdClienteArcLab { get; set; }
+    public string CodiceVenditore { get; set; } = "";
+    public bool Attiva { get; set; } = true;
+    public int? IdUtenteModifica { get; set; }
+    public string? NomeUtenteModifica { get; set; }
+    public DateTime DataUltimaModifica { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>
+/// 21/12/2026: mese di lavorazione programmato per cliente × servizio, per anno (1–12; vuoto = nessun mese).
+/// Si svuota salvando un valore vuoto: niente cancellazioni.
+/// </summary>
+public class MeseLavorazione
+{
+    public int IdMeseLavorazione { get; set; }
+    public int IdClienteArcLab { get; set; }
+    public string Macrocategoria { get; set; } = "";
+    public int Anno { get; set; }
+    public byte? Mese { get; set; }
+    public int? IdUtenteModifica { get; set; }
+    public string? NomeUtenteModifica { get; set; }
+    public DateTime DataUltimaModifica { get; set; } = DateTime.UtcNow;
 }
 
 /// <summary>Macrosettore di attività del cliente (es. «Strutture ricettive»). Modificabile dalla pagina.</summary>

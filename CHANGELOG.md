@@ -2962,3 +2962,36 @@ Definizione: `docs/definizioni/definizione-compenso-hse.md`.
   Mappatura, BilanceController.cs; Dati/Configurazioni/ConfigurazioniTaratura.cs, ConfigurazioniBilancia.cs, Migrations;
   Views/{Taratura,Incubatori,Mappatura,Bilance}/Index.cshtml, Views/Guide/_Taratura, _Incubatori, _Mappatura, _Bilance;
   tests/NumerazioneRapportiTest.cs (nuovo).
+
+## 21/12/2026 — Clienti per servizio: RSPP esterno, commerciale, consulente sicurezza, mese di lavorazione
+Richieste di Laura e Selene, approvate da Mirko (docs/definizioni/definizione-clienti-per-servizio.md §9).
+- **RSPP esterno**: nuova macrocategoria, separata da Sicurezza (tipo incarico 95, voce AZW RSP, parole «RSPP» e
+  «responsabile del servizio prevenzione»). «corso RSPP» e i corsi RSPP-DL restano Formazione. Il consulente è l'RSPP
+  nominato (commessa AZW delle righe RSP). Sul database già in uso le regole si aggiornano **una sola volta all'avvio dopo la
+  pubblicazione** (`AggiornamentoRsppECommerciali`, 75 secondi dopo l'avvio): 3 righe cambiate e 3 aggiunte, audit prima/dopo,
+  nessuna cancellazione. «Clienti senza RSPP esterno» = Sicurezza + Servizio mancante RSPP esterno (esempio nella guida,
+  per il corso Datore di lavoro entro il 24/05/2027). Su Test (24 mesi): 311 clienti con RSPP esterno, 512 con Sicurezza senza.
+- **Commerciale**: colonna e filtro nell'elenco, nella vista per cliente e nell'Excel. Vale il codice venditore di AZW;
+  se manca, il commerciale sceglie «lo seguo io» dalla colonna (con audit); se AZW ha un codice diverso vale AZW e la riga
+  mostra ⚠. Scheda nuova **«Commerciali»** per i nomi da mostrare; nomi iniziali (CAR, ZAT, HSE e quelli della tabella CODVET
+  di AZW) inseriti una volta sola con audit. TPA, GIU, FAG, MIC, VACSER, MAFSCA, MICSER: nome da scrivere nella scheda.
+- **Consulente sicurezza**: colonna e filtro nella scheda «Macrosettori dei clienti».
+- **Mese di lavorazione** per cliente × servizio, legato all'anno: menu nell'elenco (si salva subito, audit prima/dopo), anno
+  del programma, filtro (anche «nessun mese»), ordine per mese, colonna nell'Excel, mese nella cella della vista per cliente.
+  Pulsante «Copia il programma dell'anno precedente» (copia solo dove nell'anno scelto non c'è niente).
+- Corretto: il filtro **Macrosettore** dell'elenco non veniva mandato al server (era finito per sbaglio in un commento del
+  JavaScript il 19/12/2026), quindi non filtrava.
+- **Migrazione `20261221121600_ClientiPerServizioCommercialiMesi`** (applicata su LaboratorioAI_Test): tabelle nuove
+  `clienti.NomiCommerciali` (codice univoco), `clienti.AssegnazioniCommerciale` (una sola assegnazione attiva per cliente,
+  indice univoco filtrato), `clienti.MesiLavorazione` (univoco per cliente, servizio e anno; indice sull'anno). Nessuna
+  colonna cambiata nelle tabelle esistenti.
+- Provato su LaboratorioAI_Test (API ed Edge): aggiornamento una tantum, filtri, «lo seguo io» (anche rifiuto con codice AZW
+  e codice sconosciuto), mese, copia dall'anno prima, Excel, scheda Commerciali, filtro Consulente sicurezza; audit controllato.
+  Test: `ClientiPerServizioRsppCommercialiTest` (16). 1167 test superati.
+- File: Core/Entita/ClientiPerServizio.cs; Core/ClientiPerServizio/RegoleMacrocategoria.cs, ValoriInizialiClientiPerServizio.cs,
+  AggiornamentoPiscine.cs, AggiornamentoRspp.cs (nuovo), CommercialiEMesi.cs (nuovo); Dati/Configurazioni/
+  ConfigurazioniClientiPerServizio.cs, ContestoLaboratorioAI.cs, Migrations; Web/Servizi/ServizioClientiPerServizio.cs,
+  ServizioMacrosettoriClienti.cs, AggiornamentoAbbinamentiPiscine.cs, AggiornamentoRsppECommerciali.cs (nuovo), Program.cs;
+  Controllers/ClientiPerServizioController.cs; Documenti/EsportatoreClientiPerServizio.cs; Views/ClientiPerServizio/Index.cshtml;
+  wwwroot/js/moduli/clienti-per-servizio.js; Views/Guide/_ClientiPerServizio.cshtml; docs/definizioni/definizione-clienti-per-servizio.md;
+  tests/ClientiPerServizioRsppCommercialiTest.cs (nuovo).

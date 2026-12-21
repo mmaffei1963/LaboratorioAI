@@ -6,11 +6,13 @@ namespace LaboratorioAI.Documenti;
 // 17/12/2026: colonna «C.F.» accanto alla P.IVA (associazioni e A.S.D. senza P.IVA, in ArcLab «99999999999»).
 public sealed record RigaExcelClientiPerServizio(string? CodiceCliente, string RagioneSociale, string? PartitaIva, string? CodiceFiscale, string Macrocategoria,
     string Esecutori, string? Responsabile, DateTime? UltimaFattura, DateTime? UltimaAttivitaArcLab, string? Incongruenza,
-    string? Macrosettore, string? Settore, string? AltriMacrosettori, string Sedi, string Contatti, string Email);
+    string? Macrosettore, string? Settore, string? AltriMacrosettori, string Sedi, string Contatti, string Email,
+    string? Commerciale = null, string? MeseLavorazione = null);   // 21/12/2026
 
 /// <summary>19/12/2026: una riga della vista per cliente: una colonna per servizio («consulente – data» oppure «—»).</summary>
 public sealed record RigaExcelClientePerServizi(string? CodiceCliente, string RagioneSociale, string? PartitaIva, string? CodiceFiscale, string Comuni,
-    string? Responsabile, string? Macrosettore, string? Settore, DateTime? UltimaAttivita, IReadOnlyList<string> Servizi, string Email);
+    string? Responsabile, string? Macrosettore, string? Settore, DateTime? UltimaAttivita, IReadOnlyList<string> Servizi, string Email,
+    string? Commerciale = null);   // 21/12/2026
 
 /// <summary>
 /// Esporta in Excel l'elenco filtrato della pagina «Clienti per servizio» (docs/definizioni/definizione-clienti-per-servizio.md §5):
@@ -33,9 +35,10 @@ public sealed class EsportatoreClientiPerServizio : IEsportatoreClientiPerServiz
         using var cartella = new XLWorkbook();
         var f = cartella.Worksheets.Add("Clienti per servizio");
         // 19/12/2026: «Chi esegue il lavoro» → «Consulente»; «Responsabile del cliente» → «Responsabile del cliente (zona AZW)».
+        // 21/12/2026: in fondo «Commerciale» e «Mese di lavorazione» (le colonne di prima restano al loro posto).
         string[] h = { "Codice AZW", "Ragione sociale", "P.IVA", "C.F.", "Servizio", "Consulente", "Responsabile del cliente (zona AZW)",
             "Ultima fattura", "Ultima attività ArcLab", "Da controllare", "Macrosettore", "Settore", "Altri macrosettori",
-            "Sedi attive", "Contatti", "Email da usare" };
+            "Sedi attive", "Contatti", "Email da usare", "Commerciale", "Mese di lavorazione" };
         var riga = StileFoglio.Titolo(f, "Clienti per servizio", $"{descrizioneFiltri} Estratto il {DateTime.Now:dd/MM/yyyy HH:mm}.", h.Length);
         for (var i = 0; i < h.Length; i++) f.Cell(riga, i + 1).Value = h[i];
         StileFoglio.Intestazione(f, riga, h.Length, StileFoglio.Rosso);
@@ -61,6 +64,8 @@ public sealed class EsportatoreClientiPerServizio : IEsportatoreClientiPerServiz
             f.Cell(riga, 14).Value = r.Sedi;
             f.Cell(riga, 15).Value = r.Contatti;
             f.Cell(riga, 16).Value = r.Email;
+            f.Cell(riga, 17).Value = r.Commerciale ?? "";
+            f.Cell(riga, 18).Value = r.MeseLavorazione ?? "";
         }
         if (riga >= prima)
         {
@@ -68,6 +73,7 @@ public sealed class EsportatoreClientiPerServizio : IEsportatoreClientiPerServiz
             f.Range(prima, 14, riga, 15).Style.Alignment.WrapText = true;
         }
         f.Column(2).Width = 40; f.Column(3).Width = 14; f.Column(4).Width = 18; f.Column(6).Width = 30; f.Column(14).Width = 50; f.Column(15).Width = 45; f.Column(16).Width = 40;
+        f.Column(17).Width = 24; f.Column(18).Width = 14;
         using var ms = new MemoryStream();
         cartella.SaveAs(ms);
         return ms.ToArray();
@@ -77,13 +83,15 @@ public sealed class EsportatoreClientiPerServizio : IEsportatoreClientiPerServiz
     {
         using var cartella = new XLWorkbook();
         var f = cartella.Worksheets.Add("Clienti e servizi");
+        // 21/12/2026: «Commerciale» in fondo.
         var h = new List<string> { "Codice AZW", "Ragione sociale", "P.IVA", "C.F.", "Comuni", "Responsabile del cliente (zona AZW)",
             "Macrosettore", "Settore", "Ultima attività" };
         var primoServizio = h.Count + 1;
         h.AddRange(servizi);
         h.Add("Email da usare");
+        h.Add("Commerciale");
         var riga = StileFoglio.Titolo(f, "Clienti per servizio – vista per cliente",
-            $"{descrizioneFiltri} In ogni servizio: consulente e data dell'ultima fattura o attività; «—» = servizio assente. Estratto il {DateTime.Now:dd/MM/yyyy HH:mm}.", h.Count);
+            $"{descrizioneFiltri} In ogni servizio: consulente, data dell'ultima fattura o attività e mese di lavorazione; «—» = servizio assente. Estratto il {DateTime.Now:dd/MM/yyyy HH:mm}.", h.Count);
         for (var i = 0; i < h.Count; i++) f.Cell(riga, i + 1).Value = h[i];
         StileFoglio.Intestazione(f, riga, h.Count, StileFoglio.Rosso);
         var prima = riga + 1;
@@ -101,7 +109,8 @@ public sealed class EsportatoreClientiPerServizio : IEsportatoreClientiPerServiz
             if (r.UltimaAttivita is DateTime ux && ux.Date > DateTime.Today) f.Cell(riga, 9).Value = $"{ux:dd/MM/yyyy} (data futura)";
             else if (r.UltimaAttivita is DateTime u) { f.Cell(riga, 9).Value = u; f.Cell(riga, 9).Style.DateFormat.Format = "dd/mm/yyyy"; }
             for (var i = 0; i < servizi.Count; i++) f.Cell(riga, primoServizio + i).Value = i < r.Servizi.Count ? r.Servizi[i] : "—";
-            f.Cell(riga, h.Count).Value = r.Email;
+            f.Cell(riga, h.Count - 1).Value = r.Email;
+            f.Cell(riga, h.Count).Value = r.Commerciale ?? "";
         }
         if (riga >= prima)
         {
@@ -110,7 +119,7 @@ public sealed class EsportatoreClientiPerServizio : IEsportatoreClientiPerServiz
         }
         f.Column(2).Width = 40; f.Column(5).Width = 22; f.Column(6).Width = 22;
         for (var i = 0; i < servizi.Count; i++) f.Column(primoServizio + i).Width = 24;
-        f.Column(h.Count).Width = 40;
+        f.Column(h.Count - 1).Width = 40; f.Column(h.Count).Width = 24;
         using var ms = new MemoryStream();
         cartella.SaveAs(ms);
         return ms.ToArray();

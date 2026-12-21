@@ -11,8 +11,8 @@ email inviata dalla funzione. Prove solo su `LaboratorioAI_Test`.
 
 ## 1. Macrocategorie di servizio
 
-Sette, fisse nel codice: **Legionella, Piscine, Formazione, Sicurezza, HACCP, Privacy, Ambiente**
-(Piscine aggiunta il 19/12/2026, richiesta di Selene approvata da Mirko).
+Otto, fisse nel codice: **Legionella, Piscine, Formazione, Sicurezza, RSPP esterno, HACCP, Privacy, Ambiente**
+(Piscine aggiunta il 19/12/2026, richiesta di Selene approvata da Mirko; RSPP esterno aggiunta il 21/12/2026, vedi §9.1).
 
 - **Laboratorio escluso sempre**: commesse ArcLab con `IdTipoCommessa = 3` e righe di fattura AZW con voci di
   laboratorio. Nessuna macrocategoria «Analisi». **Legionella = solo consulenza** (non i campioni).
@@ -179,6 +179,50 @@ proposta, conferma, modifica e disattivazione. Solo i confermati valgono nei fil
 
 Permesso nuovo (es. `clienti.perservizio`, «Clienti per servizio»: consultazione, esportazione, abbinamenti, macrosettori),
 in `Permessi.Tutti` e `DatiIniziali.Catalogo()`, **non assegnato a nessun ruolo**: lo assegna Mirko.
+
+## 9. Aggiunte del 21/12/2026 (richieste di Laura e Selene, approvate da Mirko)
+
+### 9.1 RSPP esterno
+- Nuova macrocategoria **«RSPP esterno»**, separata da Sicurezza: Tipi_Incarico **95** (RSPP), voce AZW **RSP**, parole
+  **«RSPP»** e **«responsabile del servizio prevenzione»**. Sicurezza tiene i tipi 93-94 e 96-111, la voce 626 e le altre
+  parole (lavoro documentale).
+- Le parole di RSPP esterno si guardano **dopo** quelle di Formazione: «corso RSPP» e i corsi RSPP-DL (voce O62) restano Formazione.
+- Il consulente di RSPP esterno è la commessa AZW delle righe RSP (l'RSPP nominato); in Sicurezza resta chi fa il lavoro documentale.
+- Sul database già in uso gli abbinamenti si aggiornano **una sola volta alla pubblicazione** (`AggiornamentoRsppECommerciali`),
+  come per Piscine: «93-111» → «93-94», RSP e «RSPP» → RSPP esterno; aggiunte «95», «96-111» e «responsabile del servizio
+  prevenzione». Solo le righe ancora come nei valori iniziali, nessuna cancellazione, audit prima/dopo.
+- Stima al 21/12/2026 (24 mesi): 311 clienti con RSPP esterno; 512 clienti con Sicurezza senza RSPP esterno.
+- «Clienti senza RSPP esterno» = servizio **Sicurezza** spuntato + **Servizio mancante: RSPP esterno**. Serve per il corso
+  Datore di lavoro (RSPP-DL) entro il 24/05/2027.
+
+### 9.2 Commerciale
+- Colonna e filtro **«Commerciale»** nell'elenco, nella vista per cliente e nell'Excel. Vale il **codice venditore di AZW**
+  (ANACF.CODVET, copia notturna `provv.AzwClienti.CodiceVenditore`).
+- Se in AZW il codice manca, il commerciale sceglie **«lo seguo io»** dalla colonna (tabella `clienti.AssegnazioniCommerciale`,
+  una sola assegnazione attiva per cliente; cambiando, la vecchia si disattiva; audit). Se poi AZW ha un codice **diverso**,
+  vale AZW e la pagina lo segnala con ⚠. Con un codice AZW l'assegnazione non si può fare.
+- Nomi da mostrare nella tabella `clienti.NomiCommerciali`, modificabile dalla scheda **«Commerciali»** (anche codici nuovi
+  non ancora in AZW); nome vuoto o riga disattivata = si vede il codice; nessun codice = «nessun commerciale».
+- Nomi iniziali (inseriti una volta sola alla pubblicazione, con audit): CAR Carloni Andrea, ZAT Zatterin Ludovico,
+  HSE «HSE (partner)»; gli altri dalla tabella CODVET di AZW (GIUSCA, GIUSER, MAF, MAFSER, MAS, MASER, MICCI, PAS, PASSER,
+  SCA, SER, VAC). TPA, GIU, FAG, MIC, VACSER, MAFSCA, MICSER li scrive Mirko dalla scheda.
+- Non si usa la tabella dei codici venditore delle provvigioni (lì HSE è collegato a Zatterin).
+
+### 9.3 Consulente sicurezza
+- Nella scheda «Macrosettori dei clienti»: colonna e filtro **«Consulente sicurezza»** = consulente del servizio Sicurezza,
+  con la stessa regola della colonna Consulente (§3). «senza servizio Sicurezza» nel filtro. Nessuna tabella nuova.
+
+### 9.4 Mese di lavorazione
+- Per ogni riga cliente × servizio un **mese di lavorazione** facoltativo (1–12), **legato all'anno** (tabella
+  `clienti.MesiLavorazione`: cliente, servizio, anno, mese; univoco per cliente, servizio e anno). Si sceglie nell'elenco e
+  si salva subito; svuotare = salvare il valore vuoto (nessuna cancellazione). Ogni modifica ha l'audit (prima/dopo).
+- La pagina ha l'**anno del programma** (anno prima, in corso, successivo; predefinito l'anno in corso), il filtro per mese
+  (anche «nessun mese»), l'ordine «mese di lavorazione» (prima gennaio, in fondo chi non ha il mese; nella vista per cliente
+  conta il mese più vicino). Nella vista per cliente il mese è nella cella del servizio; nell'Excel c'è la colonna
+  «Mese di lavorazione» (vista per cliente: nella cella).
+- Pulsante **«Copia il programma dell'anno precedente»**: copia i mesi dell'anno prima solo dove nell'anno scelto non c'è
+  ancora niente (né un mese né un valore svuotato). Una voce d'audit con l'elenco delle righe copiate.
+- Compilano tutti quelli che hanno il permesso «Clienti per servizio».
 
 ## 8. Fuori da questa fase (punti aperti)
 

@@ -7,6 +7,8 @@ namespace LaboratorioAI.Core.ClientiPerServizio;
 /// tabelle sono vuote, poi si modificano dalla pagina.
 /// 19/12/2026: Piscine separata da Legionella (tipo incarico 117, voce MAP, AT/ATR/HAC con «piscin», parola «piscin»);
 /// sul database già avviato lo fa una volta sola <c>AggiornamentoAbbinamentiPiscine</c>.
+/// 21/12/2026: RSPP esterno separato da Sicurezza (tipo incarico 95, voce RSP, parole «RSPP» e «responsabile del servizio
+/// prevenzione»); sul database già avviato lo fa una volta sola <c>AggiornamentoAbbinamentiRspp</c>.
 /// </summary>
 public static class ValoriInizialiClientiPerServizio
 {
@@ -16,7 +18,9 @@ public static class ValoriInizialiClientiPerServizio
     {
         var l = new List<Abbinamento>
         {
-            new(TipiAbbinamento.TipoIncarico, "93-111", Macrocategorie.Sicurezza),
+            new(TipiAbbinamento.TipoIncarico, "93-94", Macrocategorie.Sicurezza),
+            new(TipiAbbinamento.TipoIncarico, "95", Macrocategorie.RsppEsterno),
+            new(TipiAbbinamento.TipoIncarico, "96-111", Macrocategorie.Sicurezza),
             new(TipiAbbinamento.TipoIncarico, "112-114", Macrocategorie.Haccp),
             new(TipiAbbinamento.TipoIncarico, "115-116", Macrocategorie.Legionella),
             new(TipiAbbinamento.TipoIncarico, "117", Macrocategorie.Piscine),
@@ -34,7 +38,7 @@ public static class ValoriInizialiClientiPerServizio
         l.AddRange(new Abbinamento[]
         {
             new(TipiAbbinamento.VoceAzw, "626", Macrocategorie.Sicurezza),
-            new(TipiAbbinamento.VoceAzw, "RSP", Macrocategorie.Sicurezza),
+            new(TipiAbbinamento.VoceAzw, "RSP", Macrocategorie.RsppEsterno),
             new(TipiAbbinamento.VoceAzw, "HAC", Macrocategorie.Piscine, "piscin"),
             new(TipiAbbinamento.VoceAzw, "HAC", Macrocategorie.Haccp),
             new(TipiAbbinamento.VoceAzw, "MAP", Macrocategorie.Piscine),
@@ -56,7 +60,8 @@ public static class ValoriInizialiClientiPerServizio
         Parole(Macrocategorie.Privacy, "videosorv;telecamer;GPS;privacy;GDPR");
         Parole(Macrocategorie.Ambiente, "rifiut;scarich;MUD");
         Parole(Macrocategorie.Haccp, "HACCP;autocontrol;igien");
-        Parole(Macrocategorie.Sicurezza, "DUVRI;emergenza;planimetr;valutazione rischi;rumore;fonometr;vibrazion;malattia professionale;POS;81/08;RSPP");
+        Parole(Macrocategorie.Sicurezza, "DUVRI;emergenza;planimetr;valutazione rischi;rumore;fonometr;vibrazion;malattia professionale;POS;81/08");
+        Parole(Macrocategorie.RsppEsterno, "RSPP;responsabile del servizio prevenzione");
         Parole(Macrocategorie.Formazione, "corso;formazione;attestat");
         return l;
     }

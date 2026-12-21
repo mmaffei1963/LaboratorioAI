@@ -40,11 +40,13 @@ public class ClientiPerServizioController : Controller
     // ── Elenco ──
     private static ServizioClientiPerServizio.Filtri Filtri(int? mesi, string? testo, string? macro, string? esecutore, string? responsabile,
         int? idMacrosettore, int? idSettore, bool aggiuntivi, string? provincia, string? comune, bool soloEmail, int? idCliente,
-        string? manca, string? ordine, bool soloConsulente = false) =>
+        string? manca, string? ordine, bool soloConsulente, string? commerciale, int? anno, int? mese) =>
         new(MotoreClientiPerServizio.PeriodoValido(mesi), testo,
             (macro ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList(),
             esecutore, responsabile, idMacrosettore, idSettore, aggiuntivi, provincia, comune, soloEmail, idCliente,
-            manca, ordine == "recenti", soloConsulente);
+            manca, ordine == "recenti", soloConsulente,
+            // 21/12/2026: commerciale, anno del programma, mese (0 = nessun mese), ordine per mese.
+            commerciale, anno, mese is >= 0 and <= 12 ? mese : null, ordine == "mese");
 
     // 19/12/2026: «vista=cliente» = una riga per cliente, una colonna per servizio (richiesta di Selene).
     private static bool PerCliente(string? vista) => vista == "cliente";
@@ -57,9 +59,10 @@ public class ClientiPerServizioController : Controller
     [HttpGet("api/clienti-servizio/elenco")]
     public async Task<IActionResult> Elenco(int? mesi, string? testo, string? macro, string? esecutore, string? responsabile, int? idMacrosettore,
         int? idSettore, bool aggiuntivi, string? provincia, string? comune, bool soloEmail, int? idCliente,
-        string? manca, string? vista, string? ordine, bool soloConsulente, CancellationToken ct)
+        string? manca, string? vista, string? ordine, bool soloConsulente, string? commerciale, int? anno, int? mese, CancellationToken ct)
     {
-        var f = Filtri(mesi, testo, macro, esecutore, responsabile, idMacrosettore, idSettore, aggiuntivi, provincia, comune, soloEmail, idCliente, manca, ordine, soloConsulente);
+        var f = Filtri(mesi, testo, macro, esecutore, responsabile, idMacrosettore, idSettore, aggiuntivi, provincia, comune, soloEmail, idCliente, manca, ordine, soloConsulente,
+            commerciale, anno, mese);
         var e = await _servizio.ElencoAsync(f, ct);
         return Json(new
         {
@@ -77,11 +80,14 @@ public class ClientiPerServizioController : Controller
             },
             dal = e.Dal,
             mesi = f.Mesi,
+            anno = e.Anno,
+            anni = MesiLavorazione.Anni(DateTime.Today),
             opzioni = new
             {
                 esecutori = e.Opzioni.Esecutori.Select(x => new { codice = x.Codice, nome = x.Nome }),
                 responsabili = e.Opzioni.Responsabili.Select(x => new { sigla = x.Sigla, nome = x.Nome }),
-                province = e.Opzioni.Province
+                province = e.Opzioni.Province,
+                commerciali = (e.Opzioni.Commerciali ?? []).Select(c => new { codice = c.Codice, nome = c.Nome, clienti = c.Clienti })
             }
         });
     }
@@ -89,9 +95,10 @@ public class ClientiPerServizioController : Controller
     [HttpGet("/ClientiPerServizio/Excel")]
     public async Task<IActionResult> Excel(int? mesi, string? testo, string? macro, string? esecutore, string? responsabile, int? idMacrosettore,
         int? idSettore, bool aggiuntivi, string? provincia, string? comune, bool soloEmail, int? idCliente,
-        string? manca, string? vista, string? ordine, bool soloConsulente, CancellationToken ct)
+        string? manca, string? vista, string? ordine, bool soloConsulente, string? commerciale, int? anno, int? mese, CancellationToken ct)
     {
-        var f = Filtri(mesi, testo, macro, esecutore, responsabile, idMacrosettore, idSettore, aggiuntivi, provincia, comune, soloEmail, idCliente, manca, ordine, soloConsulente);
+        var f = Filtri(mesi, testo, macro, esecutore, responsabile, idMacrosettore, idSettore, aggiuntivi, provincia, comune, soloEmail, idCliente, manca, ordine, soloConsulente,
+            commerciale, anno, mese);
         var e = await _servizio.ElencoAsync(f, ct);
         if (PerCliente(vista))
         {
@@ -99,10 +106,11 @@ public class ClientiPerServizioController : Controller
                 r.Comuni, r.Responsabile, r.Macrosettore, r.Settore, r.UltimaAttivita,
                 Macrocategorie.Tutte.Select(m => r.Servizi.TryGetValue(m, out var c)
                     ? c.DiAltri ? VistaPerCliente.SegnoAltri   // 19/12/2026: seguito da un altro consulente
-                    : string.Join(" – ", new[] { c.Consulenti.Length > 0 ? c.Consulenti : "consulente non trovato", c.Ultima is DateTime u ? VistaPerCliente.TestoData(u, DateTime.Today) : "" }.Where(x => x.Length > 0))
+                    : string.Join(" – ", new[] { c.Consulenti.Length > 0 ? c.Consulenti : "consulente non trovato", c.Ultima is DateTime u ? VistaPerCliente.TestoData(u, DateTime.Today) : "",
+                        c.Mese is int me ? $"lavorazione: {MesiLavorazione.Nome(me)}" : "" }.Where(x => x.Length > 0))   // 21/12/2026: mese di lavorazione
                     : "—").ToList(),
-                r.Email)).ToList();
-            var descrC = $"Periodo: ultimi {f.Mesi} mesi (dal {e.Dal:dd/MM/yyyy}). {perCliente.Count} clienti."
+                r.Email, r.Commerciale?.Nome)).ToList();
+            var descrC = $"Periodo: ultimi {f.Mesi} mesi (dal {e.Dal:dd/MM/yyyy}). {perCliente.Count} clienti. Mesi di lavorazione del {e.Anno}."
                 + (VistaPerCliente.SoloDelConsulente(f.Esecutore, f.SoloDelConsulente) ? $" Solo i servizi di {f.Esecutore}: «·» = seguito da un altro consulente, «—» = servizio assente." : "");
             return File(_excel.GeneraPerCliente(perCliente, Macrocategorie.Tutte, descrC), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 _excel.NomeFile().Replace(".xlsx", "_PerCliente.xlsx"));
@@ -111,8 +119,8 @@ public class ClientiPerServizioController : Controller
             r.Esecutori, r.Responsabile, r.UltimaFattura, r.UltimaAttivitaArcLab, r.Incongruenza, r.Macrosettore, r.Settore, r.AltriMacrosettori,
             string.Join("\n", r.Sedi.Select(s => string.Join(", ", new[] { s.Nome, s.Indirizzo, string.Join(" ", new[] { s.Cap, s.Citta, s.Provincia is null ? null : $"({s.Provincia})" }.Where(x => !string.IsNullOrWhiteSpace(x))) }.Where(x => !string.IsNullOrWhiteSpace(x))))),
             string.Join("\n", r.Contatti.Select(c => string.Join(" · ", new[] { c.Nome, c.Mansione, c.Telefono, c.Cellulare, c.Email }.Where(x => !string.IsNullOrWhiteSpace(x))))),
-            r.Email)).ToList();
-        var descr = $"Periodo: ultimi {f.Mesi} mesi (dal {e.Dal:dd/MM/yyyy}). {e.Clienti} clienti, {righe.Count} righe."
+            r.Email, r.Commerciale?.Nome, MesiLavorazione.Nome(r.Mese))).ToList();
+        var descr = $"Periodo: ultimi {f.Mesi} mesi (dal {e.Dal:dd/MM/yyyy}). {e.Clienti} clienti, {righe.Count} righe. Mesi di lavorazione del {e.Anno}."
             + (VistaPerCliente.SoloDelConsulente(f.Esecutore, f.SoloDelConsulente) ? $" Solo i servizi seguiti da {f.Esecutore}." : "");
         return File(_excel.Genera(righe, descr), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", _excel.NomeFile());
     }
@@ -147,6 +155,38 @@ public class ClientiPerServizioController : Controller
     public async Task<IActionResult> SalvaConsulente(string codice, [FromBody] ServizioClientiPerServizio.DatiConsulente d, CancellationToken ct) =>
         await _servizio.SalvaConsulenteAsync(codice, d, ct) is { } err ? BadRequest(new { messaggio = err }) : Json(new { ok = true });
 
+    // ── Commerciali (21/12/2026): nome da mostrare per codice venditore AZW e «lo seguo io» ──
+    [HttpGet("api/clienti-servizio/commerciali")]
+    public async Task<IActionResult> Commerciali(CancellationToken ct) =>
+        Json((await _servizio.CommercialiAsync(ct)).Select(c => new
+        {
+            c.Codice, c.NomeDaMostrare, c.Attivo, c.ClientiAzw, c.Assegnati, modificatoDa = c.ModificatoDa, modificato = Utc(c.Modificato)
+        }));
+
+    [HttpPost("api/clienti-servizio/commerciali/{codice}")]
+    public async Task<IActionResult> SalvaCommerciale(string codice, [FromBody] ServizioClientiPerServizio.DatiCommerciale d, CancellationToken ct) =>
+        await _servizio.SalvaCommercialeAsync(codice, d, ct) is { } err ? BadRequest(new { messaggio = err }) : Json(new { ok = true });
+
+    public sealed record RichiestaAssegna(int IdCliente, string? Codice);
+
+    [HttpPost("api/clienti-servizio/commerciali/assegna")]
+    public async Task<IActionResult> AssegnaCommerciale([FromBody] RichiestaAssegna req, CancellationToken ct) =>
+        await _servizio.AssegnaCommercialeAsync(req.IdCliente, req.Codice, ct) is { } err ? BadRequest(new { messaggio = err }) : Json(new { ok = true });
+
+    // ── Mesi di lavorazione (21/12/2026) ──
+    public sealed record RichiestaMese(int IdCliente, string? Macrocategoria, int Anno, int? Mese);
+
+    [HttpPost("api/clienti-servizio/mese")]
+    public async Task<IActionResult> SalvaMese([FromBody] RichiestaMese req, CancellationToken ct) =>
+        await _servizio.SalvaMeseAsync(req.IdCliente, req.Macrocategoria, req.Anno, req.Mese, ct) is { } err ? BadRequest(new { messaggio = err }) : Json(new { ok = true });
+
+    [HttpPost("api/clienti-servizio/mesi/copia")]
+    public async Task<IActionResult> CopiaMesi(int anno, CancellationToken ct)
+    {
+        var (copiate, giaPresenti, errore) = await _servizio.CopiaMesiAsync(anno, ct);
+        return errore is not null ? BadRequest(new { messaggio = errore }) : Json(new { copiate, giaPresenti });
+    }
+
     // ── Macrosettori e settori ──
     [HttpGet("api/clienti-servizio/macrosettori")]
     public async Task<IActionResult> Macrosettori(CancellationToken ct) => Json(new
@@ -177,7 +217,7 @@ public class ClientiPerServizioController : Controller
         Json((await _macro.ElencoAsync(stato, cerca, ct)).Select(r => new
         {
             r.IdCliente, r.RagioneSociale, r.Sedi, r.Servizi, r.IdRiga, r.IdMacrosettore, r.Macrosettore, r.IdSettore, r.Settore, r.Confermato,
-            r.Origine, r.Sicurezza, r.Motivazione, r.ConfermatoDa, DataConferma = Utc(r.DataConferma),
+            r.Origine, r.Sicurezza, r.Motivazione, r.ConfermatoDa, DataConferma = Utc(r.DataConferma), r.ConsulenteSicurezza,
             Aggiuntivi = r.Aggiuntivi.Select(a => new { idRiga = a.IdRiga, nome = a.Nome })
         }));
 

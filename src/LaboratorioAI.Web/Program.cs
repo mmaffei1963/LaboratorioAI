@@ -361,6 +361,8 @@ builder.Services.AddHostedService<LaboratorioAI.Web.Servizi.CollegamentoClientiT
 builder.Services.AddHostedService<LaboratorioAI.Web.Servizi.AggiornamentoAbbinamentiPiscine>();
 // 19/12/2026: nomi iniziali dei consulenti (una sola volta, con audit).
 builder.Services.AddHostedService<LaboratorioAI.Web.Servizi.NomiConsulentiIniziali>();   // 19/12/2026: una sola volta (Piscine)
+// 21/12/2026: RSPP esterno e nomi iniziali dei commerciali (una sola volta, con audit).
+builder.Services.AddHostedService<LaboratorioAI.Web.Servizi.AggiornamentoRsppECommerciali>();
 
 builder.Services.AddScoped<IServizioAnalisi, ServizioAnalisi>();
 builder.Services.AddScoped<IEstrattoreSchedaNutrizionale, EstrattoreSchedaNutrizionale>();

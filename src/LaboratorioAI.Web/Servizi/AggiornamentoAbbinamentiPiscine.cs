@@ -54,52 +54,57 @@ public sealed class AggiornamentoAbbinamentiPiscine : BackgroundService
 
     private async Task EseguiAsync(ContestoLaboratorioAI ctx, IServizioAudit audit, CancellationToken ct)
     {
-        var attuali = await ctx.AbbinamentiMacrocategoria.ToListAsync(ct);
-        var testo = new StringBuilder();
-        if (attuali.Count == 0)
-        {
-            testo.Append("tabella vuota: nessuna modifica (i valori iniziali hanno già Piscine).");
-        }
-        else
-        {
-            var piano = AggiornamentoPiscine.Calcola(attuali);
-            var ora = DateTime.UtcNow;
-            var prima = piano.DaCambiare.Select(x => new { x.Riga.Tipo, x.Riga.Valore, x.Riga.ParoleDescrizione, x.Riga.Macrocategoria }).ToList();
-            foreach (var (riga, m) in piano.DaCambiare)
-            {
-                riga.Valore = m.NuovoValore; riga.ParoleDescrizione = m.NuoveParole; riga.Macrocategoria = m.NuovaMacro;
-                riga.IdUtenteModifica = null; riga.NomeUtenteModifica = Utente; riga.DataUltimaModifica = ora;
-            }
-            var nuove = piano.DaAggiungere.Select(n => new AbbinamentoMacrocategoria
-            {
-                Tipo = n.Tipo, Valore = n.Valore, ParoleDescrizione = n.Parole, Macrocategoria = n.Macro,
-                NomeUtenteModifica = Utente, DataUltimaModifica = ora
-            }).ToList();
-            ctx.AbbinamentiMacrocategoria.AddRange(nuove);
-            await ctx.SaveChangesAsync(ct);
-
-            for (var i = 0; i < piano.DaCambiare.Count; i++)
-            {
-                var r = piano.DaCambiare[i].Riga;
-                await audit.RegistraAsync(AreaFunzionale.Clienti, AzioneModifica, EsitoOperazione.Successo, "AbbinamentoMacrocategoria",
-                    r.IdAbbinamentoMacrocategoria.ToString(),
-                    new { Motivo = "Nuova macrocategoria Piscine", Prima = prima[i], Dopo = new { r.Tipo, r.Valore, r.ParoleDescrizione, r.Macrocategoria } }, ct);
-                testo.Append($"\n  cambiata: {r.Tipo} «{prima[i].Valore}»{Parole(prima[i].ParoleDescrizione)} {prima[i].Macrocategoria} → «{r.Valore}»{Parole(r.ParoleDescrizione)} {r.Macrocategoria}");
-            }
-            foreach (var n in nuove)
-            {
-                await audit.RegistraAsync(AreaFunzionale.Clienti, AzioneNuovo, EsitoOperazione.Successo, "AbbinamentoMacrocategoria",
-                    n.IdAbbinamentoMacrocategoria.ToString(),
-                    new { Motivo = "Nuova macrocategoria Piscine", Prima = (object?)null, Dopo = new { n.Tipo, n.Valore, n.ParoleDescrizione, n.Macrocategoria } }, ct);
-                testo.Append($"\n  aggiunta: {n.Tipo} «{n.Valore}»{Parole(n.ParoleDescrizione)} → {n.Macrocategoria}");
-            }
-            foreach (var x in piano.NonFatte) testo.Append($"\n  NON fatta: {x}");
-            testo.Insert(0, $"{piano.DaCambiare.Count} righe cambiate, {nuove.Count} aggiunte, {piano.NonFatte.Count} da controllare a mano.");
-        }
-
+        var testo = await ApplicaPianoAsync(ctx, audit, AggiornamentoPiscine.Calcola, "Nuova macrocategoria Piscine", Utente,
+            "tabella vuota: nessuna modifica (i valori iniziali hanno già Piscine).", ct);
         await audit.RegistraAsync(AreaFunzionale.Clienti, AzioneRiepilogo, EsitoOperazione.Successo, "AbbinamentoMacrocategoria", null,
-            new { Riepilogo = testo.ToString() }, ct);
-        _log.LogWarning("Abbinamenti «Clienti per servizio» per la macrocategoria Piscine (una sola volta): {Riepilogo}", testo.ToString());
+            new { Riepilogo = testo }, ct);
+        _log.LogWarning("Abbinamenti «Clienti per servizio» per la macrocategoria Piscine (una sola volta): {Riepilogo}", testo);
+    }
+
+    /// <summary>
+    /// Applica un piano di aggiornamento degli abbinamenti (cambia le righe ancora com'erano, aggiunge quelle che mancano),
+    /// con una voce d'audit per riga. Restituisce il riepilogo. 21/12/2026: usato anche per «RSPP esterno».
+    /// </summary>
+    internal static async Task<string> ApplicaPianoAsync(ContestoLaboratorioAI ctx, IServizioAudit audit,
+        Func<IReadOnlyList<AbbinamentoMacrocategoria>, AggiornamentoPiscine.Piano> calcola, string motivo, string utente, string seVuota, CancellationToken ct)
+    {
+        var attuali = await ctx.AbbinamentiMacrocategoria.ToListAsync(ct);
+        if (attuali.Count == 0) return seVuota;
+        var testo = new StringBuilder();
+        var piano = calcola(attuali);
+        var ora = DateTime.UtcNow;
+        var prima = piano.DaCambiare.Select(x => new { x.Riga.Tipo, x.Riga.Valore, x.Riga.ParoleDescrizione, x.Riga.Macrocategoria }).ToList();
+        foreach (var (riga, m) in piano.DaCambiare)
+        {
+            riga.Valore = m.NuovoValore; riga.ParoleDescrizione = m.NuoveParole; riga.Macrocategoria = m.NuovaMacro;
+            riga.IdUtenteModifica = null; riga.NomeUtenteModifica = utente; riga.DataUltimaModifica = ora;
+        }
+        var nuove = piano.DaAggiungere.Select(n => new AbbinamentoMacrocategoria
+        {
+            Tipo = n.Tipo, Valore = n.Valore, ParoleDescrizione = n.Parole, Macrocategoria = n.Macro,
+            NomeUtenteModifica = utente, DataUltimaModifica = ora
+        }).ToList();
+        ctx.AbbinamentiMacrocategoria.AddRange(nuove);
+        await ctx.SaveChangesAsync(ct);
+
+        for (var i = 0; i < piano.DaCambiare.Count; i++)
+        {
+            var r = piano.DaCambiare[i].Riga;
+            await audit.RegistraAsync(AreaFunzionale.Clienti, AzioneModifica, EsitoOperazione.Successo, "AbbinamentoMacrocategoria",
+                r.IdAbbinamentoMacrocategoria.ToString(),
+                new { Motivo = motivo, Prima = prima[i], Dopo = new { r.Tipo, r.Valore, r.ParoleDescrizione, r.Macrocategoria } }, ct);
+            testo.Append($"\n  cambiata: {r.Tipo} «{prima[i].Valore}»{Parole(prima[i].ParoleDescrizione)} {prima[i].Macrocategoria} → «{r.Valore}»{Parole(r.ParoleDescrizione)} {r.Macrocategoria}");
+        }
+        foreach (var n in nuove)
+        {
+            await audit.RegistraAsync(AreaFunzionale.Clienti, AzioneNuovo, EsitoOperazione.Successo, "AbbinamentoMacrocategoria",
+                n.IdAbbinamentoMacrocategoria.ToString(),
+                new { Motivo = motivo, Prima = (object?)null, Dopo = new { n.Tipo, n.Valore, n.ParoleDescrizione, n.Macrocategoria } }, ct);
+            testo.Append($"\n  aggiunta: {n.Tipo} «{n.Valore}»{Parole(n.ParoleDescrizione)} → {n.Macrocategoria}");
+        }
+        foreach (var x in piano.NonFatte) testo.Append($"\n  NON fatta: {x}");
+        testo.Insert(0, $"{piano.DaCambiare.Count} righe cambiate, {nuove.Count} aggiunte, {piano.NonFatte.Count} da controllare a mano.");
+        return testo.ToString();
     }
 
     private static string Parole(string? p) => string.IsNullOrWhiteSpace(p) ? "" : $" con «{p}»";

@@ -45,11 +45,14 @@ public static class AggiornamentoPiscine
     private static bool Uguale(string? a, string? b) =>
         string.Equals((a ?? "").Trim(), (b ?? "").Trim(), StringComparison.OrdinalIgnoreCase);
 
-    public static Piano Calcola(IReadOnlyList<AbbinamentoMacrocategoria> attuali)
+    public static Piano Calcola(IReadOnlyList<AbbinamentoMacrocategoria> attuali) => Calcola(attuali, Modifiche, Nuove);
+
+    /// <summary>21/12/2026: stesso piano con altre modifiche e righe nuove (usato anche per «RSPP esterno»).</summary>
+    public static Piano Calcola(IReadOnlyList<AbbinamentoMacrocategoria> attuali, IReadOnlyList<Modifica> modifiche, IReadOnlyList<Nuova> nuoveRighe)
     {
         var cambiare = new List<(AbbinamentoMacrocategoria, Modifica)>();
         var nonFatte = new List<string>();
-        foreach (var m in Modifiche)
+        foreach (var m in modifiche)
         {
             var riga = attuali.FirstOrDefault(a => a.Attivo && Uguale(a.Tipo, m.Tipo) && Uguale(a.Valore, m.Valore)
                                                    && Uguale(a.ParoleDescrizione, m.Parole) && Uguale(a.Macrocategoria, m.Macro));
@@ -59,7 +62,7 @@ public static class AggiornamentoPiscine
             if (!giaFatta)
                 nonFatte.Add($"{m.Tipo} «{m.Valore}»{(m.Parole is null ? "" : $" con «{m.Parole}»")} → {m.Macro}: non trovata come nei valori iniziali (cambiata a mano?), da controllare nella scheda «Abbinamenti ai servizi»");
         }
-        var aggiungere = Nuove.Where(n => !attuali.Any(a => a.Attivo && Uguale(a.Tipo, n.Tipo) && Uguale(a.Valore, n.Valore)
+        var aggiungere = nuoveRighe.Where(n => !attuali.Any(a => a.Attivo && Uguale(a.Tipo, n.Tipo) && Uguale(a.Valore, n.Valore)
                                                             && Uguale(a.ParoleDescrizione, n.Parole))).ToList();
         return new Piano(cambiare, aggiungere, nonFatte);
     }
