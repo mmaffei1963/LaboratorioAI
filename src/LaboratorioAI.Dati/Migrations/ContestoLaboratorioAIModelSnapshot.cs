@@ -13207,6 +13207,53 @@ namespace LaboratorioAI.Dati.Migrations
                     b.ToTable("TipiManuale", "man");
                 });
 
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.TipoValutazione", b =>
+                {
+                    b.Property<int>("IdTipoValutazione")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdTipoValutazione"));
+
+                    b.Property<bool>("Attivo")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("DataUltimaModifica")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("Dvr")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("IdTipoIncaricoArcLab")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("NomeUtenteModifica")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("Ordine")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Parole")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int?>("PeriodicitaAnni")
+                        .HasColumnType("int");
+
+                    b.HasKey("IdTipoValutazione");
+
+                    b.HasIndex("Nome")
+                        .IsUnique();
+
+                    b.ToTable("TipiValutazione", "clienti");
+                });
+
             modelBuilder.Entity("LaboratorioAI.Core.Entita.TitoloPerCliente", b =>
                 {
                     b.Property<int>("IdTitoloPerCliente")
@@ -13619,6 +13666,50 @@ namespace LaboratorioAI.Dati.Migrations
                     b.HasIndex("IdMateriaPrima", "Corrente");
 
                     b.ToTable("ValoriNutrizionali", "nutri");
+                });
+
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.ValutazioneCliente", b =>
+                {
+                    b.Property<int>("IdValutazioneCliente")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdValutazioneCliente"));
+
+                    b.Property<bool>("CompresaNelDvr")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("DataManuale")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("DataUltimaModifica")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("IdClienteArcLab")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IdTipoValutazione")
+                        .HasColumnType("int");
+
+                    b.Property<string>("NomeUtenteModifica")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("NonDovuta")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Nota")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.HasKey("IdValutazioneCliente");
+
+                    b.HasIndex("IdTipoValutazione");
+
+                    b.HasIndex("IdClienteArcLab", "IdTipoValutazione")
+                        .IsUnique();
+
+                    b.ToTable("ValutazioniCliente", "clienti");
                 });
 
             modelBuilder.Entity("LaboratorioAI.Core.Entita.ValutazioneSchedaRischio", b =>
@@ -15983,6 +16074,15 @@ namespace LaboratorioAI.Dati.Migrations
                     b.Navigation("Fonte");
 
                     b.Navigation("MateriaPrima");
+                });
+
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.ValutazioneCliente", b =>
+                {
+                    b.HasOne("LaboratorioAI.Core.Entita.TipoValutazione", null)
+                        .WithMany()
+                        .HasForeignKey("IdTipoValutazione")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("LaboratorioAI.Core.Entita.ValutazioneSchedaRischio", b =>

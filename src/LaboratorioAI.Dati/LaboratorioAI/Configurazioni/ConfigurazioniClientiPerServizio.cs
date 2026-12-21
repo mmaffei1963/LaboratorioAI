@@ -168,3 +168,32 @@ public class ConfigurazioneInvioMacrosettoriAi : IEntityTypeConfiguration<InvioM
         e.Property(x => x.NomeUtente).HasMaxLength(100);
     }
 }
+
+/// <summary>21/12/2026: tipi di valutazione specifica (periodicità compilata dai consulenti).</summary>
+public class ConfigurazioneTipoValutazione : IEntityTypeConfiguration<TipoValutazione>
+{
+    public void Configure(EntityTypeBuilder<TipoValutazione> e)
+    {
+        e.ToTable("TipiValutazione", "clienti");
+        e.HasKey(x => x.IdTipoValutazione);
+        e.Property(x => x.Nome).HasMaxLength(100).IsRequired();
+        e.Property(x => x.Parole).HasMaxLength(300);
+        e.Property(x => x.NomeUtenteModifica).HasMaxLength(100);
+        e.HasIndex(x => x.Nome).IsUnique();
+    }
+}
+
+/// <summary>21/12/2026: valutazioni dei clienti (una riga per cliente e tipo).</summary>
+public class ConfigurazioneValutazioneCliente : IEntityTypeConfiguration<ValutazioneCliente>
+{
+    public void Configure(EntityTypeBuilder<ValutazioneCliente> e)
+    {
+        e.ToTable("ValutazioniCliente", "clienti");
+        e.HasKey(x => x.IdValutazioneCliente);
+        e.Property(x => x.DataManuale).HasColumnType("date");
+        e.Property(x => x.Nota).HasMaxLength(300);
+        e.Property(x => x.NomeUtenteModifica).HasMaxLength(100);
+        e.HasIndex(x => new { x.IdClienteArcLab, x.IdTipoValutazione }).IsUnique();
+        e.HasOne<TipoValutazione>().WithMany().HasForeignKey(x => x.IdTipoValutazione).OnDelete(DeleteBehavior.Restrict);
+    }
+}

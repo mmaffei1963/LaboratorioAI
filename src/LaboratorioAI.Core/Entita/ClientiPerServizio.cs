@@ -241,3 +241,47 @@ public class CommessaServizioArcLab
     public DateTime? UltimaPrestazione { get; set; }
     public DateTime DataLettura { get; set; }
 }
+
+/// <summary>
+/// 21/12/2026 (Selene, approvato da Mirko): tipo di valutazione specifica dei rischi (DVR, piano di emergenza, rumore, stress…)
+/// con la periodicità in anni, compilata dai consulenti (vuota = non decisa). Definizione:
+/// docs/definizioni/definizione-valutazioni-specifiche.md. Nessuna cancellazione: si disattiva.
+/// </summary>
+public class TipoValutazione
+{
+    public int IdTipoValutazione { get; set; }
+    public string Nome { get; set; } = "";
+    /// <summary>Ogni quanti anni si rifà. Vuota = non decisa (la scadenza non si calcola).</summary>
+    public int? PeriodicitaAnni { get; set; }
+    /// <summary>Parole cercate nelle righe di fattura AZW della voce 626, separate da «;» (es. «rumore»).</summary>
+    public string? Parole { get; set; }
+    /// <summary>Tipo di incarico ArcLab (Tipi_Incarico.ID_Tipo_Incarico) delle commesse di questa valutazione (es. 100 rumore).</summary>
+    public int? IdTipoIncaricoArcLab { get; set; }
+    /// <summary>Vero per il DVR: le valutazioni «comprese nel DVR» prendono la sua data.</summary>
+    public bool Dvr { get; set; }
+    public int Ordine { get; set; }
+    public bool Attivo { get; set; } = true;
+    public DateTime DataUltimaModifica { get; set; } = DateTime.UtcNow;
+    public string? NomeUtenteModifica { get; set; }
+}
+
+/// <summary>
+/// 21/12/2026: valutazione di un cliente (ArcLab) per un tipo: data inserita a mano, «compresa nel DVR», «non dovuta», nota.
+/// La data trovata nei dati (ArcLab, AZW) non si salva: si ricalcola. Una riga per cliente e tipo; nessuna cancellazione
+/// (si svuotano i campi), audit prima/dopo su ogni modifica.
+/// </summary>
+public class ValutazioneCliente
+{
+    public int IdValutazioneCliente { get; set; }
+    public int IdClienteArcLab { get; set; }
+    public int IdTipoValutazione { get; set; }
+    /// <summary>Data dell'ultima valutazione inserita o corretta a mano (date «giorno»).</summary>
+    public DateTime? DataManuale { get; set; }
+    /// <summary>La valutazione è dentro il DVR: prende la data dell'ultimo DVR del cliente.</summary>
+    public bool CompresaNelDvr { get; set; }
+    /// <summary>Il rischio non c'è per questo cliente: nessuna scadenza.</summary>
+    public bool NonDovuta { get; set; }
+    public string? Nota { get; set; }
+    public DateTime DataUltimaModifica { get; set; } = DateTime.UtcNow;
+    public string? NomeUtenteModifica { get; set; }
+}

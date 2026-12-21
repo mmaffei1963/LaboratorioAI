@@ -3043,3 +3043,69 @@ Richiesta di Mirko (definizione-costo-fatturato-operatori.md §4 e §7).
   Web/Controllers/DirezioneController.cs; Views/Direzione/Commerciali.cshtml; Views/Guide/_Direzione.cshtml;
   wwwroot/js/moduli/direzione-commerciali.js; docs/definizioni/definizione-costo-fatturato-operatori.md;
   tests/CostoFatturatoOperatoriTest.cs.
+
+## 21/12/2026 — Clienti per servizio: scheda «Valutazioni specifiche» con le scadenze
+Richiesta di Selene, approvata da Mirko (docs/definizioni/definizione-valutazioni-specifiche.md).
+- Nuova scheda **Valutazioni specifiche** in Commerciale → Clienti per servizio: clienti con Sicurezza o RSPP esterno, per ogni
+  tipo (DVR, piano di emergenza, gestanti, minori, chimico, cancerogeni, rumore, vibrazioni, biologico, MMC, movimenti ripetuti,
+  stress, videoterminali, microclima, ATEX, ROA, CEM) l'ultima data e la scadenza (data + periodicità).
+- La data si trova da sola nelle commesse ArcLab (tipo di incarico) e nelle fatture AZW della voce 626 (parole della descrizione;
+  «chimico» e «biologico» solo nella 626). Il consulente può scriverla a mano (vale più dei dati), segnare la valutazione
+  «compresa nel DVR» (prende la data dell'ultimo DVR, anche di quelli futuri; azione rapida per cliente) o «non dovuta» con nota.
+- Riepilogo per anno e tipo («già scadute», anni, «da completare»), filtri per consulente, cliente, tipo, anno di scadenza e stato.
+- Tipi e periodicità modificabili dalla pagina; **periodicità tutte vuote**, le compilano i consulenti.
+- Prima compilazione: «Scarica Excel da compilare» per consulente e «Importa Excel» con anteprima delle modifiche e degli errori
+  prima di salvare. Audit su ogni modifica e su ogni riga importata. Nessuna cancellazione.
+- `/ClientiPerServizio#valutazioni` (o un'altra scheda) apre direttamente quella scheda.
+- **Migrazione `ValutazioniSpecifiche`**: tabelle nuove `clienti.TipiValutazione` e `clienti.ValutazioniCliente` (con indice unico
+  cliente + tipo). Applicata solo su LaboratorioAI_Test; in produzione si applica da sola alla pubblicazione.
+- Provato su LaboratorioAI_Test: 823 clienti, 17 tipi iniziali; date trovate per DVR (328 clienti), emergenza (225) e poche
+  specifiche; salvataggio e rifiuti (data futura, periodicità fuori misura), «compresa nel DVR», «non dovuta», Excel per consulente,
+  import con anteprima (2 modifiche, 2 righe con errori, righe invariate ignorate, secondo import senza modifiche), audit, pagina in
+  Edge. I valori di prova sono stati riportati vuoti. Test: `ValutazioniSpecificheTest` (26). 1207 test superati.
+- File: Core/Entita/ClientiPerServizio.cs; Core/ClientiPerServizio/ValutazioniSpecifiche.cs (nuovo);
+  Dati/Configurazioni/ConfigurazioniClientiPerServizio.cs, ContestoLaboratorioAI.cs, Migrations/20261221141608_ValutazioniSpecifiche;
+  Web/Servizi/ServizioValutazioniSpecifiche.cs (nuovo); Web/Controllers/ValutazioniSpecificheController.cs (nuovo); Program.cs;
+  Views/ClientiPerServizio/Index.cshtml; wwwroot/js/moduli/clienti-valutazioni.js (nuovo), clienti-per-servizio.js;
+  Views/Guide/_ClientiPerServizio.cshtml; Navigazione/Guide.cs; docs/definizioni/definizione-valutazioni-specifiche.md (nuova), LEGGIMI.md;
+  tests/ValutazioniSpecificheTest.cs (nuovo).
+
+## 21/12/2026 — Clienti per servizio: casella «Cliente» uguale in tutte le schede; tabella dell'Elenco nella pagina
+Richiesta di Mirko.
+- **Valutazioni specifiche**: la casella Cliente è quella dell'Elenco (suggerimenti dopo 3 caratteri, parole parziali, sede,
+  comune, P.IVA, C.F., codice; propone solo clienti di Sicurezza o RSPP esterno). Il filtro cliente ora vale anche per il
+  **riepilogo** e per l'**Excel da compilare** (prima la ricerca guardava solo la ragione sociale e l'Excel la ignorava).
+- **Macrosettori dei clienti**: la casella «Cerca» diventa «Cliente», con la stessa ricerca e i suggerimenti (prima solo
+  ragione sociale e P.IVA, senza suggerimenti).
+- La casella è in un solo script (`ricerca-cliente.js`), usato da Elenco, Valutazioni specifiche e Macrosettori dei clienti.
+- **Elenco**: la tabella sta nella pagina: intestazioni e testi vanno a capo, spazi e menu a tendina più stretti, email a capo.
+  Se lo schermo è stretto scorre di lato solo la tabella. Vista «una riga per cliente»: colonne dei servizi più strette.
+- `#scheda` nell'indirizzo apre la scheda anche senza ricaricare la pagina.
+- Provato in Edge (comandato da uno script, scrivendo nelle caselle) su LaboratorioAI_Test, finestre larghe 1440 e 1280: tabella
+  dell'Elenco larga quanto il riquadro; suggerimenti nelle tre schede; «hotel» + Invio = 274 clienti su 823 in elenco, riepilogo
+  ed Excel; scelta di un suggerimento = 1 cliente; dettaglio del cliente con 17 tipi; Macrosettori dei clienti con il cliente
+  scelto. 1207 test superati.
+- File: Web/Controllers/ClientiPerServizioController.cs, ValutazioniSpecificheController.cs; Web/Servizi/ServizioClientiPerServizio.cs,
+  ServizioMacrosettoriClienti.cs, ServizioValutazioniSpecifiche.cs; Views/ClientiPerServizio/Index.cshtml;
+  wwwroot/js/moduli/ricerca-cliente.js (nuovo), clienti-per-servizio.js, clienti-valutazioni.js; wwwroot/css/sito.css;
+  Views/Guide/_ClientiPerServizio.cshtml; docs/definizioni/definizione-valutazioni-specifiche.md.
+
+## 21/12/2026 — Versione nell'indirizzo anche per i moduli JavaScript importati; avvio che chiede di riavviare
+Segnalazione di Mirko: in «Valutazioni specifiche» il campo Cliente non dava suggerimenti e «hotel» + Invio lasciava il
+riepilogo a 823.
+- **Causa**: `Avvia_LaboratorioAI.bat`, se il server è già acceso, apriva solo il browser. Restava acceso il server delle 15:24,
+  compilato prima delle modifiche: la pagina era vecchia (senza il riquadro dei suggerimenti) ma i file JavaScript, letti dalla
+  cartella del progetto, erano nuovi. Lo script cercava il riquadro, non lo trovava e si fermava, anche su Invio.
+- **Moduli importati con la versione**: solo lo script principale di ogni pagina aveva `?v=` (asp-append-version); i moduli
+  importati da altri moduli (`import … from './altro.js'`, 19 casi in tutto il programma) no, e dopo una pubblicazione il browser
+  poteva tenere quelli vecchi. Ora il layout contiene una «import map» con la versione (hash del contenuto) di tutti i file di
+  `wwwroot/js`, rifatta da sola quando un file cambia (`Servizi/MappaModuliJs.cs`).
+- **Avvio**: se LaboratorioAI è già acceso, `Avvia_LaboratorioAI.bat` dice da quando è acceso e chiede se riavviarlo
+  (Invio = sì; N = apri solo il browser).
+- Casella Cliente più robusta: se manca il riquadro dei suggerimenti, Invio filtra lo stesso.
+- Provato in Edge con finestra visibile e cache attiva (LaboratorioAI_Test): moduli caricati con `?v=`; suggerimenti con «hotel»;
+  Invio = 274 clienti e riepilogo ridotto; dopo una modifica a un modulo un normale F5 carica la versione nuova. Aperte 12 pagine
+  che importano moduli (Bilance, Taratura, Metodi, Controlli, Condizioni, Direzione…): tutti i file JavaScript con la versione,
+  nessun errore.
+- File: Web/Servizi/MappaModuliJs.cs (nuovo); Program.cs; Views/Shared/_Layout.cshtml; wwwroot/js/moduli/ricerca-cliente.js;
+  Avvia_LaboratorioAI.ps1.

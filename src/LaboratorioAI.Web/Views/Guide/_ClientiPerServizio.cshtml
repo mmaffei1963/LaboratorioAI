@@ -166,3 +166,49 @@
     <p>Le fatture AZW ci sono dal 2019, ma in ArcLab le prestazioni di consulenza si registrano con regolarità solo da marzo 2023.
         Per i periodi che iniziano prima, un servizio conta soprattutto se c'è una fattura.</p>
 </details>
+
+@* 21/12/2026: valutazioni specifiche (docs/definizioni/definizione-valutazioni-specifiche.md) *@
+<details class="situazione">
+    <summary>Vedere le valutazioni specifiche in scadenza (DVR, rumore, stress…)</summary>
+    <p>Apri la scheda <em>Valutazioni specifiche</em>. Ci sono i clienti con <strong>Sicurezza</strong> o <strong>RSPP esterno</strong> nel periodo.
+        Scegli il tuo nome in <em>Consulente</em>: il <strong>riepilogo</strong> dice quante valutazioni scadono in ogni anno, per tipo
+        (es. «nel 2027: 4 rumore, 2 stress»). Clicca su un numero per vedere quei clienti.</p>
+    <p>La casella <em>Cliente</em> funziona come nell'Elenco: dopo 3 lettere propone i clienti (nome, sede, comune, P.IVA). Scegline uno, oppure
+        premi Invio per tutti i clienti con quelle parole. Il filtro vale anche per il riepilogo e per l'Excel da compilare.</p>
+    <p>Per ogni tipo il programma cerca l'ultima data nelle commesse ArcLab (tipo di incarico) e nelle fatture AZW della voce 626
+        (parole della descrizione). La <strong>scadenza</strong> è la data più la periodicità del tipo. Se manca l'una o l'altra la riga è
+        «da completare».</p>
+</details>
+
+<details class="situazione">
+    <summary>Correggere la data di una valutazione, o segnarla «compresa nel DVR» o «non dovuta»</summary>
+    <p>Nella scheda <em>Valutazioni specifiche</em> clicca sul nome del cliente: si apre l'elenco di tutti i tipi.</p>
+    <ul>
+        <li><strong>Data a mano</strong>: l'ultima valutazione fatta, se nei dati manca o è sbagliata (es. fatta prima del 2019 o dentro un altro lavoro).
+            Vale più della data trovata nei dati. Per tornare ai dati, svuotala e salva.</li>
+        <li><strong>Compresa nel DVR</strong>: la valutazione è dentro il DVR. Prende la data dell'ultimo DVR del cliente, anche dei DVR futuri.
+            Spunta le caselle e premi <em>Le valutazioni spuntate prendono la data del DVR</em> per salvarle tutte insieme.</li>
+        <li><strong>Non dovuta</strong>: il rischio non c'è per quel cliente; nessuna scadenza. La nota è facoltativa.</li>
+    </ul>
+    <p>Ogni modifica resta registrata con il tuo nome e la data.</p>
+</details>
+
+<details class="situazione">
+    <summary>Compilare le valutazioni di tutti i miei clienti con Excel</summary>
+    <ol>
+        <li>Nella scheda <em>Valutazioni specifiche</em> scegli il tuo nome in <em>Consulente</em> e premi <em>Scarica Excel da compilare</em>:
+            una riga per cliente e tipo, con le date trovate nei dati.</li>
+        <li>Compila solo le <strong>colonne gialle</strong>: data (gg/mm/aaaa), «sì» in «Compresa nel DVR» o «Non dovuta», nota.
+            Non cambiare «Id cliente» e «Tipo di valutazione».</li>
+        <li>Torna nella scheda, scegli il file in <em>Importa Excel compilato</em> e premi <em>Mostra le modifiche</em>: vedi cosa cambia e le righe
+            con errori (date sbagliate o future), che non si importano.</li>
+        <li>Se va bene premi <em>Salva le modifiche</em>. Le righe non cambiate non si toccano.</li>
+    </ol>
+</details>
+
+<details class="situazione">
+    <summary>Scrivere la periodicità di un tipo di valutazione</summary>
+    <p>In fondo alla scheda <em>Valutazioni specifiche</em> apri <em>Tipi di valutazione e periodicità</em>. Scrivi ogni quanti anni si rifà
+        la valutazione (vuota = non decisa) e salva. Puoi anche cambiare le parole cercate nelle fatture, aggiungere un tipo o disattivarlo
+        (non si cancella).</p>
+</details>

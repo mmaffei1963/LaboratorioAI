@@ -20,6 +20,8 @@
 
 <nav class="schede" style="display:flex;gap:.5rem;margin:1rem 0">
     <button type="button" class="pulsante pulsante-tenue scheda" data-scheda="elenco">Elenco</button>
+    @* 21/12/2026: valutazioni specifiche con le scadenze (richiesta di Selene) *@
+    <button type="button" class="pulsante pulsante-tenue scheda" data-scheda="valutazioni">Valutazioni specifiche</button>
     <button type="button" class="pulsante pulsante-tenue scheda" data-scheda="macroclienti">Macrosettori dei clienti</button>
     <button type="button" class="pulsante pulsante-tenue scheda" data-scheda="abbinamenti">Abbinamenti ai servizi</button>
     <button type="button" class="pulsante pulsante-tenue scheda" data-scheda="consulenti">Consulenti</button>
@@ -79,17 +81,17 @@
     </div>
     <p class="sottotesto" id="riepilogo"></p>
     <div class="tabella-scorrevole" id="tab-percliente" style="display:none">
-        <table class="tabella">
+        <table class="tabella tabella-stretta">
             <thead><tr id="testa-percliente"></tr></thead>
             <tbody id="corpo-percliente"></tbody>
         </table>
     </div>
     <div class="tabella-scorrevole" id="tab-perservizio">
-        <table class="tabella">
+        <table class="tabella tabella-stretta">
             <thead><tr>
-                <th>Cliente</th><th style="width:7rem">Servizio</th><th>Consulente</th><th>Responsabile del cliente (zona AZW)</th>
-                <th>Commerciale</th><th style="width:8rem">Mese di lavorazione</th>
-                <th style="width:7rem">Ultima fattura</th><th style="width:7rem">Ultima attività ArcLab</th><th>Macrosettore</th><th>Email da usare</th>
+                <th style="width:16%">Cliente</th><th>Servizio</th><th>Consulente</th><th>Responsabile del cliente (zona AZW)</th>
+                <th>Commerciale</th><th>Mese di lavorazione</th>
+                <th>Ultima fattura</th><th>Ultima attività ArcLab</th><th>Macrosettore</th><th style="width:14%">Email da usare</th>
             </tr></thead>
             <tbody id="corpo-elenco"></tbody>
         </table>
@@ -117,7 +119,10 @@
         <label>Sicurezza della proposta <select id="m-sicurezza"><option value="">tutte</option><option>alta</option><option>media</option><option>bassa</option></select></label>
         @* 21/12/2026: consulente del servizio Sicurezza (Laura e Selene) *@
         <label>Consulente sicurezza <select id="m-cons-sic"><option value="">tutti</option></select></label>
-        <label>Cerca <input type="search" id="m-cerca" /></label>
+        @* 21/12/2026: stessa casella «Cliente» dell'Elenco, con i suggerimenti *@
+        <label style="position:relative">Cliente <input type="search" id="m-cerca" autocomplete="off" placeholder="nome, sede, indirizzo, comune, P.IVA, C.F., codice" style="width:18rem" />
+            <div id="m-suggerimenti" class="riquadro suggerimenti-cliente" style="display:none;position:absolute;z-index:20;left:0;top:100%;width:28rem;max-height:22rem;overflow:auto;padding:.2rem;margin:0"></div>
+        </label>
         <button type="button" class="pulsante" id="btn-conferma-macro">Conferma i selezionati</button>
         <button type="button" class="pulsante pulsante-tenue" id="btn-regole">Proponi con le regole</button>
         <label>Clienti da mandare <input type="number" id="ai-massimo" value="0" min="0" step="50" style="width:6rem" /> <span class="sottotesto">(0 = tutti)</span></label>
@@ -208,6 +213,61 @@
     </div>
     <p class="sottotesto" id="msg-macrosettori"></p>
     <div id="corpo-macrosettori"></div>
+</section>
+
+@* 21/12/2026: valutazioni specifiche dei clienti di Sicurezza e RSPP esterno (docs/definizioni/definizione-valutazioni-specifiche.md) *@
+<section class="riquadro pannello" id="pannello-valutazioni" style="display:none">
+    <p class="sottotesto">Clienti con <strong>Sicurezza</strong> o <strong>RSPP esterno</strong> nel periodo. Per ogni tipo di valutazione:
+        l'ultima data trovata nei dati (commesse ArcLab, fatture AZW della voce 626) oppure scritta da voi, e la <strong>scadenza</strong> = data + periodicità.
+        La data scritta a mano vale più di quella dei dati. «Compresa nel DVR» = prende la data dell'ultimo DVR, anche di quelli futuri.
+        «Non dovuta» = il rischio non c'è, nessuna scadenza. Clicca sul nome del cliente per vedere e correggere tutte le sue valutazioni.</p>
+    <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:end;margin-bottom:.6rem">
+        <label>Periodo
+            <select id="v-mesi">
+                <option value="12">ultimi 12 mesi</option>
+                <option value="24" selected>ultimi 24 mesi</option>
+                <option value="36">ultimi 36 mesi</option>
+                <option value="48">ultimi 48 mesi</option>
+            </select>
+        </label>
+        <label>Consulente <select id="v-consulente"><option value="">tutti</option></select></label>
+        <label style="position:relative">Cliente <input type="search" id="v-testo" autocomplete="off" placeholder="nome, sede, indirizzo, comune, P.IVA, C.F., codice" style="width:18rem" />
+            <div id="v-suggerimenti" class="riquadro suggerimenti-cliente" style="display:none;position:absolute;z-index:20;left:0;top:100%;width:28rem;max-height:22rem;overflow:auto;padding:.2rem;margin:0"></div>
+        </label>
+        <label>Tipo <select id="v-tipo"><option value="">tutti</option></select></label>
+        <label>Scadenza <select id="v-anno"><option value="">tutte</option></select></label>
+        <label>Stato <select id="v-stato"><option value="">tutti</option></select></label>
+        <button type="button" class="pulsante" id="btn-v-cerca">Cerca</button>
+        <a class="pulsante pulsante-tenue" id="btn-v-excel" href="#">Scarica Excel da compilare</a>
+    </div>
+    <div style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-bottom:.6rem">
+        <label>Importa Excel compilato <input type="file" id="v-file" accept=".xlsx" /></label>
+        <button type="button" class="pulsante pulsante-tenue" id="btn-v-anteprima">Mostra le modifiche</button>
+    </div>
+    <p class="sottotesto" id="msg-valutazioni"></p>
+    <div id="v-import" class="riquadro" style="display:none"></div>
+    <h3>Riepilogo: quante scadenze per anno e tipo</h3>
+    <p class="sottotesto">Clicca su un numero per vedere i clienti. «Da completare» = manca la data o la periodicità del tipo.</p>
+    <div class="tabella-scorrevole" id="v-riepilogo"></div>
+    <h3>Clienti</h3>
+    <p class="sottotesto" id="v-conteggio"></p>
+    <div class="tabella-scorrevole">
+        <table class="tabella">
+            <thead><tr><th>Cliente</th><th>Servizi</th><th>Consulenti</th><th>Ultimo DVR</th><th>Valutazioni (data → scadenza)</th></tr></thead>
+            <tbody id="corpo-valutazioni"></tbody>
+        </table>
+    </div>
+    <details style="margin-top:1rem" id="v-tipi-box">
+        <summary><strong>Tipi di valutazione e periodicità</strong> (li compilano i consulenti)</summary>
+        <p class="sottotesto">Periodicità in anni: vuota = non decisa (la scadenza non si calcola). Parole (separate da «;»): si cercano solo nelle
+            fatture AZW della voce 626; quelle fino a 4 lettere (DVR, MMC, ROA, CEM) valgono solo come parola intera, le altre all'inizio di una parola
+            («rumor» trova «rumore»). Tipo incarico ArcLab: le commesse di quel tipo valgono come valutazione. I tipi non si cancellano: si disattivano.</p>
+        <table class="tabella">
+            <thead><tr><th>Nome</th><th>Periodicità (anni)</th><th>Parole</th><th>Tipo incarico ArcLab</th><th>È il DVR</th><th>Ordine</th><th>Ultima modifica</th><th style="width:12rem"></th></tr></thead>
+            <tbody id="corpo-tipi-valutazione"></tbody>
+        </table>
+        <button type="button" class="pulsante pulsante-tenue" id="btn-tv-aggiungi">Aggiungi un tipo</button>
+    </details>
 </section>
 
 @section Script {

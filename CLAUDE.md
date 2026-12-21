@@ -1,3 +1,5 @@
+**RISPONDI SEMPRE IN ITALIANO, con linguaggio semplice e breve, dando del tu a Mirko. Anche nei riepiloghi finali e dopo un riassunto della conversazione: nessuna eccezione.**
+
 # CLAUDE.md — Laboratorio AI (LabAI)
 
 Istruzioni per Claude Code in questo repository. Leggile a ogni sessione; per il quadro completo leggi anche

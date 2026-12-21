@@ -355,6 +355,12 @@ body {
 .sottotesto { font-size: .72rem; color: var(--grigio-500); }
 
 .tabella-scorrevole { overflow-x: auto; }
+/* 21/12/2026: tabelle con molte colonne che devono stare nella pagina (Clienti per servizio → Elenco): intestazioni e testi
+   vanno a capo, spazi più stretti, menu a tendina più corti. Se non basta, scorre solo la tabella. */
+.tabella-scorrevole { max-width: 100%; }
+.tabella-stretta thead th { white-space: normal; padding: 8px 6px; vertical-align: bottom; }
+.tabella-stretta tbody td { padding: 8px 6px; overflow-wrap: break-word; }
+.tabella-stretta select { max-width: 8.5rem; }
 .riga-cliccabile { cursor: pointer; }
 /* Registri tarature/mappature: righe eliminate (Attivo = false), visibili con «Mostra eliminate» (09/10/2026) */
 .riga-eliminata td { color: var(--grigio-500); text-decoration: line-through; }

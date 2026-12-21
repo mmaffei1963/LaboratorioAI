@@ -36,6 +36,7 @@ Servono a Claude Code per sapere *perché* una funzione è fatta così. Regole:
 | analisi-titoli-cliente-controlli.md | Titoli dei controlli per il cliente: analisi, decisioni e realizzazione (approvata il 10/12/2026) |
 | definizione-clienti-per-servizio.md | Clienti per servizio: macrocategorie, chi esegue e responsabile da AZW, macrosettori, Excel (decisioni del 16/12/2026) |
 | analisi-clienti-per-servizio.md | Clienti per servizio: analisi dei dati ArcLab/AZW e conteggi (16/12/2026), base della definizione |
+| definizione-valutazioni-specifiche.md | Clienti per servizio → Valutazioni specifiche: tipi con periodicità, ultima data dai dati o a mano, compresa nel DVR, non dovuta, scadenze, Excel da compilare (21/12/2026) |
 | definizione-offerte-portale.md | Portale: offerte |
 | definizione-password-portale.md | Portale: password dei clienti |
 | definizione-operatori-365-portale.md | Portale: accesso operatori con Microsoft 365 e scheda Documenti |

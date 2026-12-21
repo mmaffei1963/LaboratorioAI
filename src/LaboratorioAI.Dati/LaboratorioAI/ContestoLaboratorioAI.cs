@@ -270,6 +270,8 @@ public class ContestoLaboratorioAI : DbContext
     public DbSet<NomeCommerciale> NomiCommerciali => Set<NomeCommerciale>();   // 21/12/2026
     public DbSet<AssegnazioneCommerciale> AssegnazioniCommerciale => Set<AssegnazioneCommerciale>();   // 21/12/2026
     public DbSet<MeseLavorazione> MesiLavorazione => Set<MeseLavorazione>();   // 21/12/2026
+    public DbSet<TipoValutazione> TipiValutazione => Set<TipoValutazione>();   // 21/12/2026: valutazioni specifiche
+    public DbSet<ValutazioneCliente> ValutazioniCliente => Set<ValutazioneCliente>();   // 21/12/2026
     public DbSet<Macrosettore> Macrosettori => Set<Macrosettore>();
     public DbSet<Settore> Settori => Set<Settore>();
     public DbSet<MacrosettoreCliente> MacrosettoriClienti => Set<MacrosettoreCliente>();

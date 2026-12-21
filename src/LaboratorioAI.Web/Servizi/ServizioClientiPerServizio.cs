@@ -194,10 +194,13 @@ public sealed class ServizioClientiPerServizio
         string? CodiceFiscale = null);
 
     /// <summary>Clienti dell'elenco del periodo che corrispondono al testo (dopo 3 caratteri, massimo 20).</summary>
-    public async Task<IReadOnlyList<SuggerimentoCliente>> SuggerimentiAsync(int mesi, string? testo, CancellationToken ct)
+    /// <param name="servizi">21/12/2026: se indicati, solo i clienti con almeno uno di questi servizi.</param>
+    public async Task<IReadOnlyList<SuggerimentoCliente>> SuggerimentiAsync(int mesi, string? testo, CancellationToken ct,
+        IReadOnlyCollection<string>? servizi = null)
     {
         var (esito, _, _) = await EsitoAsync(mesi, ct);
-        return RicercaClientiServizio.Suggerimenti(esito.Clienti.Select(c => c.Cliente), testo)
+        var clienti = esito.Clienti.Where(c => servizi is not { Count: > 0 } || c.Servizi.Any(s => servizi.Contains(s.Macrocategoria)));
+        return RicercaClientiServizio.Suggerimenti(clienti.Select(c => c.Cliente), testo)
             .Select(c => new SuggerimentoCliente(c.IdClienteArcLab, c.CodiceCliente, c.RagioneSociale, c.PartitaIva,
                 string.Join(", ", c.Sedi.Select(s => s.Citta?.Trim()).Where(x => !string.IsNullOrEmpty(x)).Distinct(StringComparer.OrdinalIgnoreCase).Take(3)),
                 c.CodiceFiscale))

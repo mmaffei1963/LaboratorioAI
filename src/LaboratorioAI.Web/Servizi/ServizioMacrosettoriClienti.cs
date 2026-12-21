@@ -74,18 +74,20 @@ public sealed class ServizioMacrosettoriClienti
 
     public const string StatoDaConfermare = "daconfermare", StatoConfermati = "confermati", StatoSenza = "senza";
 
-    public async Task<List<RigaMacrosettoreCliente>> ElencoAsync(string? stato, string? cerca, CancellationToken ct)
+    /// <param name="cerca">21/12/2026: stessa ricerca dell'Elenco (parole parziali, sede, comune, P.IVA, C.F., codice).</param>
+    /// <param name="idCliente">21/12/2026: cliente scelto dai suggerimenti.</param>
+    public async Task<List<RigaMacrosettoreCliente>> ElencoAsync(string? stato, string? cerca, CancellationToken ct, int? idCliente = null)
     {
         var (esito, _, _) = await _clienti.EsitoAsync(MesiClienti, ct);
         var macro = await _ctx.Macrosettori.AsNoTracking().ToDictionaryAsync(m => m.IdMacrosettore, m => m.Nome, ct);
         var settori = await _ctx.Settori.AsNoTracking().ToDictionaryAsync(s => s.IdSettore, s => s.Nome, ct);
         var righe = (await _ctx.MacrosettoriClienti.AsNoTracking().Where(m => m.Attivo).ToListAsync(ct)).ToLookup(m => m.IdClienteArcLab);
-        var testo = cerca?.Trim();
+        var filtroTesto = idCliente is null ? RicercaClientiServizio.Filtro(cerca) : null;
         var elenco = new List<RigaMacrosettoreCliente>();
         foreach (var c in esito.Clienti)
         {
-            if (!string.IsNullOrEmpty(testo) && !c.Cliente.RagioneSociale.Contains(testo, StringComparison.OrdinalIgnoreCase)
-                && !(c.Cliente.PartitaIva ?? "").Contains(testo, StringComparison.OrdinalIgnoreCase)) continue;
+            if (idCliente is int idc && c.Cliente.IdClienteArcLab != idc) continue;
+            if (filtroTesto is not null && !filtroTesto(c.Cliente)) continue;
             var mc = righe[c.Cliente.IdClienteArcLab].ToList();
             var p = mc.FirstOrDefault(m => m.Principale);
             var st = p is null ? StatoSenza : p.Confermato ? StatoConfermati : StatoDaConfermare;

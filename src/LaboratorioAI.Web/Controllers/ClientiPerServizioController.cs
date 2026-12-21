@@ -53,8 +53,10 @@ public class ClientiPerServizioController : Controller
 
     // 16/12/2026: suggerimenti del filtro «Cliente» (stesso motore di «Codice cliente portale»).
     [HttpGet("api/clienti-servizio/clienti")]
-    public async Task<IActionResult> Clienti(int? mesi, string? q, CancellationToken ct) =>
-        Json(await _servizio.SuggerimentiAsync(MotoreClientiPerServizio.PeriodoValido(mesi), q, ct));
+    // 21/12/2026: «servizi» (separati da virgola) = solo i clienti con almeno uno di quei servizi (es. Valutazioni specifiche).
+    public async Task<IActionResult> Clienti(int? mesi, string? q, string? servizi, CancellationToken ct) =>
+        Json(await _servizio.SuggerimentiAsync(MotoreClientiPerServizio.PeriodoValido(mesi), q, ct,
+            (servizi ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)));
 
     [HttpGet("api/clienti-servizio/elenco")]
     public async Task<IActionResult> Elenco(int? mesi, string? testo, string? macro, string? esecutore, string? responsabile, int? idMacrosettore,
@@ -213,8 +215,8 @@ public class ClientiPerServizioController : Controller
 
     // ── Macrosettori dei clienti ──
     [HttpGet("api/clienti-servizio/macrosettori-clienti")]
-    public async Task<IActionResult> MacrosettoriClienti(string? stato, string? cerca, CancellationToken ct) =>
-        Json((await _macro.ElencoAsync(stato, cerca, ct)).Select(r => new
+    public async Task<IActionResult> MacrosettoriClienti(string? stato, string? cerca, int? idCliente, CancellationToken ct) =>
+        Json((await _macro.ElencoAsync(stato, cerca, ct, idCliente)).Select(r => new
         {
             r.IdCliente, r.RagioneSociale, r.Sedi, r.Servizi, r.IdRiga, r.IdMacrosettore, r.Macrosettore, r.IdSettore, r.Settore, r.Confermato,
             r.Origine, r.Sicurezza, r.Motivazione, r.ConfermatoDa, DataConferma = Utc(r.DataConferma), r.ConsulenteSicurezza,

@@ -1,5 +1,6 @@
 ﻿# Avvia LaboratorioAI (sviluppo) e apre il browser.
-# Se il server e' gia' in esecuzione, apre solo il browser.
+# Se il server e' gia' in esecuzione chiede se riavviarlo (21/12/2026): senza riavvio si vede ancora
+# il programma compilato prima delle ultime modifiche.
 # Funziona su entrambe le postazioni (ufficio e portatile): la cartella del progetto
 # e' quella in cui si trova questo file.
 # Prima di partire controlla la configurazione (scripts\Controlla-Ambiente.ps1):
@@ -11,6 +12,19 @@ $progetto = $PSScriptRoot
 function ServerSu {
     try { Invoke-WebRequest -UseBasicParsing "$url/stato" -TimeoutSec 2 | Out-Null; return $true }
     catch { return $false }
+}
+
+if (ServerSu) {
+    $proc = Get-Process LaboratorioAI.Web -ErrorAction SilentlyContinue | Select-Object -First 1
+    $da = if ($proc) { " (acceso il $($proc.StartTime.ToString('dd/MM/yyyy')) alle $($proc.StartTime.ToString('HH:mm')))" } else { '' }
+    Write-Host "LaboratorioAI e' gia' acceso$da."
+    Write-Host "Per vedere le ultime modifiche al programma va riavviato."
+    $r = Read-Host "Lo riavvio? [S = si', Invio = si', N = apri solo il browser]"
+    if ($r -notmatch '^[nN]') {
+        Write-Host "Chiudo il server acceso..."
+        Get-Process LaboratorioAI.Web -ErrorAction SilentlyContinue | Stop-Process -Force
+        for ($i = 0; $i -lt 20 -and (ServerSu); $i++) { Start-Sleep -Milliseconds 500 }
+    }
 }
 
 if (-not (ServerSu)) {
