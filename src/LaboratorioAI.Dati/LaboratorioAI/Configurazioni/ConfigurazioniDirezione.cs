@@ -114,3 +114,21 @@ public class ConfigurazioneCommentoAiDirezione : IEntityTypeConfiguration<Commen
         e.HasIndex(x => new { x.Pagina, x.DataCreazione });
     }
 }
+
+/// <summary>21/12/2026: corrispondenze operatore ↔ voce e commesse AZW («Costo e fatturato per operatore»).</summary>
+public class ConfigurazioneOperatoreCosti : IEntityTypeConfiguration<OperatoreCosti>
+{
+    public void Configure(EntityTypeBuilder<OperatoreCosti> e)
+    {
+        e.ToTable("OperatoriCosti", "dir");
+        e.HasKey(x => x.IdOperatoreCosti);
+        e.Property(x => x.Nome).HasMaxLength(100).IsRequired();
+        e.Property(x => x.Tipo).HasMaxLength(20).IsRequired();
+        e.Property(x => x.VoceCostoAzw).HasMaxLength(10);
+        e.Property(x => x.CommesseAzw).HasMaxLength(200);
+        e.Property(x => x.Note).HasMaxLength(300);
+        e.Property(x => x.NomeUtenteModifica).HasMaxLength(100);
+        // Una voce di costo appartiene a una sola persona attiva.
+        e.HasIndex(x => x.VoceCostoAzw).IsUnique().HasFilter("[Attivo] = 1 AND [VoceCostoAzw] IS NOT NULL");
+    }
+}

@@ -30,6 +30,7 @@ Servono a Claude Code per sapere *perché* una funzione è fatta così. Regole:
 | definizione-richieste-lab-esterni.md | Richieste a laboratori esterni |
 | definizione-ricerca-controlli-parametri.md | Preventivi, Preventivi consulenza, Proposta controlli: ricerca dei controlli anche dai parametri (21/12/2026) |
 | definizione-compenso-hse.md | Compenso al partner HSE sui clienti con codice venditore HSE: base riscosso/fatturato, eccezioni, registro pagamenti (21/12/2026) |
+| definizione-costo-fatturato-operatori.md | Direzione: costo e fatturato per operatore, corrispondenze voce/commesse AZW (dir.OperatoriCosti), laboratorio e struttura a parte (21/12/2026) |
 | definizione-proposta-controlli-preventivi.md | Proposta controlli: ricerca metodi, accorpamento, metodi nuovi, uso nel preventivo |
 | definizione-laboratori-esterni-documenti-cliente.md | Laboratori esterni: mai il nome nei documenti per il cliente; usabili solo se Attivi e con Frase in ArcLab |
 | analisi-titoli-cliente-controlli.md | Titoli dei controlli per il cliente: analisi, decisioni e realizzazione (approvata il 10/12/2026) |

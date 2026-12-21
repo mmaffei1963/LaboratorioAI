@@ -28,6 +28,10 @@ public static class Guide
         new("Condizioni", "Condizioni e firme",
             "Far approvare ai clienti le Condizioni Generali di Fornitura: chiedere chi firma, mandare il link, seguire le risposte.",
             new[] { "/Condizioni" }, Permessi.CondizioniFirmatari + "|" + Permessi.CondizioniGestione, new DateOnly(2026, 10, 15)),
+        // 21/12/2026: prima della guida «Direzione», cosi' la pagina /Direzione/Operatori apre la sua.
+        new("CostoFatturatoOperatori", "Costo e fatturato per operatore",
+            "Quanto costa ogni persona (personale, provvigioni, rimborsi, altre spese) e quanto fatturato le è attribuito; laboratorio e struttura a parte; righe non attribuite; corrispondenze con AZW.",
+            new[] { "/Direzione/Operatori" }, Permessi.DirezioneConsulta, new DateOnly(2026, 12, 21)),
         new("Direzione", "Direzione: indicatori, territorio e commerciali",
             "Leggere fatturato, costi e margini di MAREA e delle aree; l'andamento per territorio e la sede di Pesaro; il rendimento dei commerciali; il commento AI; classificare le voci di costo di AZW.",
             new[] { "/Direzione" }, Permessi.DirezioneConsulta, new DateOnly(2026, 10, 13)),

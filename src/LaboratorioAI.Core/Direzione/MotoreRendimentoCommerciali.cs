@@ -3,7 +3,8 @@ namespace LaboratorioAI.Core.Direzione;
 /// <summary>
 /// Un anno di un commerciale (cruscotto Direzione, fase 3, 13/10/2026). Definizioni decise da Mirko Maffei il 13/10/2026:
 /// <list type="bullet">
-/// <item><b>Costo</b> = voce personale del commerciale in AZW (es. ZAT, CAR: costo completo) + provvigioni calcolate da LaboratorioAI.</item>
+/// <item><b>Costo</b> = voce personale del commerciale in AZW (es. ZAT, CAR: costo completo) + provvigioni calcolate da LaboratorioAI.
+/// 21/12/2026: le provvigioni pagate in busta paga («premi e incentivi») non si contano due volte, vedi <see cref="MotoreRendimentoCommerciali.SenzaDoppioni"/>.</item>
 /// <item><b>Portato</b> = base delle provvigioni: incassi (al netto delle note) su cui il modulo provvigioni ha calcolato una provvigione.</item>
 /// <item><b>Seguito</b> = fatturato netto dei clienti che oggi in AZW hanno il suo codice venditore (senza storico).</item>
 /// <item><b>Margine portato</b> = portato × margine di contribuzione % delle aree in cui è registrato il suo costo.</item>
@@ -91,6 +92,15 @@ public static class MotoreRendimentoCommerciali
         var tot = perCentro.Sum(x => x.Item2);
         return tot == 0 ? [] : perCentro.Select(x => (x.Key, x.Item2 / tot)).OrderByDescending(x => x.Item2).ToList();
     }
+
+    /// <summary>
+    /// 21/12/2026 (Mirko): provvigioni di un anno senza contarle due volte. Le provvigioni pagate in busta paga (righe
+    /// «premi e incentivi» della voce personale) sono già nel costo AZW: si tolgono dallo stipendio e si mostrano come
+    /// provvigioni. Se per quell'anno il modulo Provvigioni ha un calcolo (movimenti o premio), valgono le provvigioni calcolate
+    /// (di competenza) e quelle in busta non si contano; altrimenti valgono quelle pagate in busta.
+    /// </summary>
+    public static (decimal Stipendio, decimal Provvigioni) SenzaDoppioni(decimal costoVoce, decimal inBusta, decimal calcolate, bool calcoloPresente) =>
+        (costoVoce - inBusta, calcoloPresente ? calcolate : inBusta);
 
     public static IReadOnlyList<(int Anno, decimal Cumulato)> Cumulato(IEnumerable<RendimentoAnno> anni)
     {

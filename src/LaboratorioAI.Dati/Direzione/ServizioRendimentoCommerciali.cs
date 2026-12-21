@@ -42,6 +42,13 @@ public class ServizioRendimentoCommerciali
             .GroupBy(m => new { m.Voce, m.Anno, m.Centro }).Select(g => new { g.Key.Voce, g.Key.Anno, g.Key.Centro, Importo = g.Sum(x => x.Importo) })
             .ToListAsync(ct);
 
+        // 21/12/2026: provvigioni pagate in busta paga (righe «premi e incentivi» della voce personale), per voce e anno.
+        var righeBusta = await _ctx.RegistrazioniAnalitiche.AsNoTracking()
+            .Where(r => codiciVoce.Contains(r.Voce) && r.Descrizione != null && (r.Descrizione.Contains("incentiv") || r.Descrizione.Contains("incentib")))
+            .Select(r => new { r.Voce, r.DataRegistrazione.Year, r.Descrizione, r.Importo }).ToListAsync(ct);
+        var inBusta = righeBusta.Where(r => MotoreCostoFatturatoOperatori.RigaProvvigioni(r.Descrizione))
+            .GroupBy(r => (r.Voce, r.Year)).ToDictionary(g => g.Key, g => -g.Sum(r => r.Importo));
+
         // Periodo: di norma da due anni prima del primo anno di costo (per vedere i clienti prima del suo arrivo) all'anno in corso.
         var primoCosto = costi.Count > 0 ? costi.Min(c => c.Anno) : annoMax - 3;
         var a2 = Math.Clamp(al ?? annoMax, 2018, annoMax);
@@ -110,9 +117,16 @@ public class ServizioRendimentoCommerciali
                 var s = seguito.First(x => x.Anno == a);
                 var fattAnno = fattureSeguito.Where(f => f.Anno == a).ToList();
                 var margini = centriCosto.ToDictionary(x => x, x => marginePerCentroAnno.TryGetValue((x, a), out var m) ? m : null);
+                // 21/12/2026: provvigioni senza doppioni (in busta paga oppure calcolate, mai tutte e due).
+                var busta = voce is null ? 0m : inBusta.GetValueOrDefault((voce.Value.Codice, a));
+                var calcoloPresente = movimenti.Any(m => m.Data.Year == a) || calcolo.Premi.Any(p => p.Anno == a && p.Premio != 0);
+                var (stipendio, provvigioni) = MotoreRendimentoCommerciali.SenzaDoppioni(-costiC.Where(x => x.Anno == a).Sum(x => x.Importo), busta,
+                    movimenti.Where(m => m.Data.Year == a).Sum(m => m.Importo) + calcolo.Premi.Where(p => p.Anno == a).Sum(p => p.Premio), calcoloPresente);
+                if (busta != 0 && calcoloPresente)
+                    avvisi.Add($"{a}: le provvigioni pagate in busta paga («premi e incentivi») non si contano, valgono quelle calcolate.");
                 lista.Add(new RendimentoAnno(a,
-                    CostoStipendio: -costiC.Where(x => x.Anno == a).Sum(x => x.Importo),
-                    Provvigioni: movimenti.Where(m => m.Data.Year == a).Sum(m => m.Importo) + calcolo.Premi.Where(p => p.Anno == a).Sum(p => p.Premio),
+                    CostoStipendio: stipendio,
+                    Provvigioni: provvigioni,
                     Portato: basiAnno.Sum(m => m.Base),
                     PortatoNuovi: basiAnno.Where(m => m.Categoria == CategoriaCliente.Nuovo).Sum(m => m.Base),
                     ClientiPortati: basiAnno.GroupBy(m => m.Cliente).Count(g => g.Sum(m => m.Base) > 0),

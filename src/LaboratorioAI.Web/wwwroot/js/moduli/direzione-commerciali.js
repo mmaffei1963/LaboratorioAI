@@ -9,7 +9,7 @@ const dataOra = s => s ? new Date(s).toLocaleString('it-IT', { dateStyle: 'short
 let elencoCaricato = false;
 
 const RIGHE = [
-    ['Costo stipendio (voce AZW)', a => euro(a.costoStipendio)],
+    ['Costo stipendio (voce AZW, senza provvigioni in busta)', a => euro(a.costoStipendio)],
     ['Provvigioni', a => euro(a.provvigioni)],
     ['Costo totale', a => euro(a.costoTotale), true],
     ['Portato (base provvigioni)', a => euro(a.portato), true],

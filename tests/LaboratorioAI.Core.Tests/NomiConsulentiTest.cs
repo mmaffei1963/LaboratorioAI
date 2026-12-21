@@ -39,14 +39,32 @@ public class NomiConsulentiTest
     [Fact]
     public void Iniziali_SoloQuelleCheMancano()
     {
-        Assert.Equal(22, NomiConsulenti.Iniziali.Count);
+        Assert.Equal(27, NomiConsulenti.Iniziali.Count);   // 21/12/2026: +GSIMON, CARAND, GIOELE, SABRIN, SCHERP
         var d = NomiConsulenti.DaInserire(new[] { "marco", "PRE" });
-        Assert.Equal(20, d.Count);
+        Assert.Equal(25, d.Count);
         Assert.DoesNotContain(d, i => i.Codice == "MARCO");
         Assert.Empty(NomiConsulenti.DaInserire(NomiConsulenti.Iniziali.Select(i => i.Codice)));
-        Assert.Equal(new[] { "ANDREA", "BUSCAG", "CHIARA", "LUDO", "PRE", "ZATT" },
+        Assert.Equal(new[] { "ANDREA", "BUSCAG", "CARAND", "CHIARA", "LUDO", "PRE", "ZATT" },
             NomiConsulenti.Iniziali.Where(i => i.NonConsulente).Select(i => i.Codice).Order().ToArray());
-        Assert.DoesNotContain(NomiConsulenti.Iniziali, i => i.Codice is "GIOELE" or "LUIPEL" or "MARTI");
+        Assert.DoesNotContain(NomiConsulenti.Iniziali, i => i.Codice is "LUIPEL" or "MARTI");
+        Assert.Equal("Massi Andrea", NomiConsulenti.Iniziali.Single(i => i.Codice == "ANDREA").Nome);
+        Assert.Equal(NomiConsulenti.Iniziali.Count, NomiConsulenti.Iniziali.Select(i => i.Codice).Distinct().Count());
+    }
+
+    [Fact]
+    public void Correzioni_SoloSeIlNomeEAncoraQuelloDiPrima()
+    {
+        var tabella = new[]
+        {
+            new NomeConsulente { CodiceCommessaAzw = "ANDREA", NomeDaMostrare = "Carloni Andrea" },
+            new NomeConsulente { CodiceCommessaAzw = "SIMONC", NomeDaMostrare = "Simoncelli G." },          // cambiato a mano: resta
+            new NomeConsulente { CodiceCommessaAzw = "MARCO", NomeDaMostrare = "Sertori Marco" },
+        };
+        var d = NomiConsulenti.DaCorreggere(tabella);
+        Assert.Single(d);
+        Assert.Equal("Massi Andrea", d[0].Correzione.NomeDopo);
+        tabella[0].Attivo = false;
+        Assert.Empty(NomiConsulenti.DaCorreggere(tabella));
     }
 
     private static ServizioCliente S(params EsecutoreServizio[] e) =>

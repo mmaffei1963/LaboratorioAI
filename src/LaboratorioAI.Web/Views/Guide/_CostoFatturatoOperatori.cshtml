@@ -1,0 +1,73 @@
+@model LaboratorioAI.Web.Navigazione.Guida
+@* Guida «Costo e fatturato per operatore» (21/12/2026, definizione-costo-fatturato-operatori.md). *@
+
+<div class="guida-intro">
+    <p><strong>A cosa serve.</strong> A vedere per ogni persona quanto costa all'azienda e quanto fatturato le è attribuito, con la
+        differenza e il rapporto ricavi/costo. I dati vengono dalla contabilità di AZW importata ogni notte; AZW non si modifica.
+        Riservata alla Direzione.</p>
+</div>
+
+<h2>Cosa devo fare?</h2>
+
+<details class="situazione" open>
+    <summary>Vedere costo e fatturato di un periodo</summary>
+    <ol class="passi">
+        <li>Scegli l'<em>Anno</em> e <em>Fino a</em>: dicembre = anno intero, altrimenti da gennaio a fine del mese scelto.</li>
+        <li>Se serve, scegli un'<em>Area</em>: si contano solo le righe registrate in quell'area.</li>
+        <li>Premi <span class="tasto">Mostra</span>. Clicca una persona per vedere da quali voci e conti vengono costo e fatturato.</li>
+        <li><span class="tasto">Esporta Excel</span>: foglio «Elenco» con tutti i blocchi e foglio «Dettaglio» con voci e conti.</li>
+    </ol>
+</details>
+
+<details class="situazione">
+    <summary>Cosa c'è in ogni colonna</summary>
+    <ul>
+        <li><strong>Personale</strong>: tutte le righe della voce di costo intestata alla persona in AZW (es. CAR): stipendi, contributi, ferie, TFR,
+            INAIL, welfare, buoni pasto; per i collaboratori le loro fatture.</li>
+        <li><strong>Provvigioni</strong> (commerciali): le righe della busta paga «premi e incentivi». Sono già nel costo AZW: si mostrano a parte, non si sommano due volte.
+            <em>Provv. maturate</em> è il calcolo del modulo Provvigioni nel periodo: solo un confronto.</li>
+        <li><strong>Rimborsi</strong>: voce RV con la commessa della persona. <strong>Altre spese</strong>: altre voci con la sua commessa (es. formazione).</li>
+        <li><strong>Fatturato</strong>: righe di ricavo con la commessa della persona, cioè chi ha svolto il lavoro.</li>
+        <li><strong>Commerciali</strong>: il fatturato è quello dei clienti con il loro codice venditore in AZW, più quello fuori dal laboratorio
+            dei clienti delle commesse ArcLab di cui sono riferimento (dal mese della prima commessa). Non le commesse delle righe di fattura:
+            per questo il loro fatturato si sovrappone a quello dei consulenti e i totali non vanno sommati.</li>
+    </ul>
+</details>
+
+<details class="situazione">
+    <summary>Soci e consulenti a percentuale</summary>
+    <ul>
+        <li>Il costo AZW di un <strong>socio</strong> sono le sue fatture: il compenso dell'anno si calcola in <em>Compensi soci</em>.</li>
+        <li>Il costo AZW di un <strong>consulente a percentuale</strong> sono gli acconti: quanto gli spetta si calcola in <em>Spettanze</em>.</li>
+        <li>Con l'anno intero puoi spuntare <em>costo di competenza</em>: per loro, al posto della voce personale, si usano il compenso di
+            Compensi soci (senza il recupero dell'anno prima) e il maturato delle Spettanze (più le docenze a ore). Accanto al costo compare «(c)».</li>
+    </ul>
+</details>
+
+<details class="situazione">
+    <summary>Laboratorio, struttura e righe non attribuite</summary>
+    <ul>
+        <li><strong>Laboratorio</strong>: le persone del laboratorio non hanno un fatturato loro. Si confronta il costo delle persone con il fatturato
+            delle commesse di laboratorio (es. MIRKO, BUSCAG, PRE, DARIA) e il costo complessivo dell'area 04 (tutte le voci) con il suo fatturato.</li>
+        <li><strong>Struttura</strong>: amministrazione, solo costo.</li>
+        <li><strong>Non attribuito</strong>: in fondo le righe che non sono di nessuna persona: costi del personale, rimborsi, formazione e
+            automezzi (es. AUT, COM) per voce; ricavi senza commessa o con una commessa senza persona, per area.</li>
+    </ul>
+</details>
+
+<details class="situazione">
+    <summary>Aggiungere o correggere una persona (Corrispondenze)</summary>
+    <ol class="passi">
+        <li>In fondo alla pagina, nella tabella <em>Corrispondenze</em>, cambia i campi e premi <span class="tasto">Salva</span>
+            (serve il permesso di gestione della Direzione).</li>
+        <li><em>Voce di costo</em>: il codice AZW intestato alla persona (es. CAR). <em>Commesse AZW</em>: i suoi codici commessa separati da «;» (es. LUDO;ZATT).</li>
+        <li>Una voce o una commessa può essere di una sola persona attiva. Una persona non si cancella: togli la spunta <em>Attiva</em>.</li>
+        <li><em>Nota</em>: compare come avviso accanto alla persona (es. «Ha iniziato ad agosto 2025»).</li>
+    </ol>
+</details>
+
+<details class="situazione">
+    <summary>Attenzione ai periodi brevi</summary>
+    <p>Ferie, TFR, INAIL e quattordicesima si registrano a fine anno o a trimestre: un periodo che non arriva a dicembre li contiene solo in parte.
+        Se il costo di una persona parte dopo l'inizio del periodo, accanto al nome compare ⚠ con il mese da cui parte.</p>
+</details>

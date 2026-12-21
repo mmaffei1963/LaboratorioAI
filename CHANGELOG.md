@@ -2995,3 +2995,51 @@ Richieste di Laura e Selene, approvate da Mirko (docs/definizioni/definizione-cl
   Controllers/ClientiPerServizioController.cs; Documenti/EsportatoreClientiPerServizio.cs; Views/ClientiPerServizio/Index.cshtml;
   wwwroot/js/moduli/clienti-per-servizio.js; Views/Guide/_ClientiPerServizio.cshtml; docs/definizioni/definizione-clienti-per-servizio.md;
   tests/ClientiPerServizioRsppCommercialiTest.cs (nuovo).
+
+## 21/12/2026 — Direzione: «Costo e fatturato per operatore»
+Pagina nuova, approvata da Mirko (docs/definizioni/definizione-costo-fatturato-operatori.md). Menu Direzione, permesso
+`direzione.consulta`; corrispondenze modificabili con `direzione.gestisci`. Solo lettura su AZW (copie notturne).
+- Per ogni persona: **Personale** (voce di costo AZW intestata), **Provvigioni** (commerciali: righe della busta paga «premi e
+  incentivi», già nel costo e non sommate due volte), **Rimborsi** (voce RV con la sua commessa), **Altre spese**, **Fatturato**
+  (righe di ricavo con la sua commessa), differenza e rapporto ricavi/costo. Dettaglio per voce, conto e area.
+- **Commerciali**: fatturato dei clienti con il loro codice venditore e, fuori dal laboratorio, dei clienti delle commesse
+  ArcLab di cui sono riferimento; provvigioni maturate del modulo Provvigioni solo come confronto.
+- **Soci** e **percentuale**: costo AZW con avviso; per l'anno intero opzione «costo di competenza» (Compensi soci senza
+  recupero; Spettanze: maturato + docenze a ore).
+- **Laboratorio** a parte (costo delle persone e dell'area 04 contro fatturato delle commesse di laboratorio e dell'area),
+  **Struttura** (Volponi, Migani) solo costo, righe **non attribuite** in fondo (costi per voce, ricavi per area e commessa).
+- Periodo: anno intero o da gennaio a un mese; filtro per area; Excel con fogli «Elenco» e «Dettaglio».
+- **Migrazione `20261221134758_DirezioneOperatoriCosti`** (applicata su LaboratorioAI_Test): tabella nuova `dir.OperatoriCosti`
+  (nome, tipo, voce di costo, commesse, nota, attiva, ultima modifica); indice univoco filtrato sulla voce delle persone attive.
+  Nessuna tabella esistente cambiata.
+- **Una sola volta all'avvio dopo la pubblicazione** (`AggiornamentoOperatoriCosti`, 90 secondi dopo l'avvio, con audit):
+  26 corrispondenze iniziali (solo se la tabella è vuota); scheda «Consulenti» di Clienti per servizio: ANDREA = «Massi
+  Andrea» (non Carloni), SIMONC = «Simoncelli Giulia (1995)» (solo se il nome è ancora quello di prima), nuove GSIMON, CARAND,
+  GIOELE, SABRIN, SCHERP (solo se mancano).
+- Provato su LaboratorioAI_Test: aggiornamento una tantum (26 persone; 2 nomi corretti, 4 inseriti: GIOELE c'era già),
+  elenco 2025 con e senza competenza, 2026 fino a giugno area 04, salvataggio e rifiuti (voce o commessa già di un altro,
+  commessa inesistente, tipo mancante), Excel, audit, pagina in Edge, guida. Test: `CostoFatturatoOperatoriTest` (11),
+  `NomiConsulentiTest` aggiornato. 1179 test superati.
+- File: Core/Entita/Direzione.cs; Core/Direzione/MotoreCostoFatturatoOperatori.cs (nuovo); Core/ClientiPerServizio/NomiConsulenti.cs;
+  Dati/Configurazioni/ConfigurazioniDirezione.cs, ContestoLaboratorioAI.cs, Migrations; Dati/Direzione/ServizioCostoFatturatoOperatori.cs
+  (nuovo); Web/Controllers/CostoFatturatoOperatoriController.cs (nuovo); Web/Servizi/AggiornamentoOperatoriCosti.cs (nuovo);
+  Program.cs; Navigazione/MenuApplicazione.cs, Guide.cs; Views/Direzione/Operatori.cshtml, Views/Guide/_CostoFatturatoOperatori.cshtml,
+  wwwroot/js/moduli/direzione-operatori.js (nuovi); docs/definizioni/definizione-costo-fatturato-operatori.md (nuova), LEGGIMI.md;
+  tests/CostoFatturatoOperatoriTest.cs (nuovo), tests/NomiConsulentiTest.cs.
+
+## 21/12/2026 — Rendimento commerciali senza provvigioni doppie; «Fatturato laboratorio» solo ricavi
+Richiesta di Mirko (definizione-costo-fatturato-operatori.md §4 e §7).
+- **Rendimento commerciali**: le provvigioni pagate in busta paga (righe «premi e incentivi» della voce personale, es. CAR)
+  si tolgono dallo stipendio e non si contano due volte. Per ogni anno valgono le provvigioni calcolate dal modulo Provvigioni
+  se quell'anno ha un calcolo, altrimenti quelle pagate in busta; avviso se in un anno ci sono entrambe. Etichetta «Costo
+  stipendio (voce AZW, senza provvigioni in busta)» nella pagina e nell'Excel; spiegazione nella pagina e nella guida Direzione.
+  Effetto oggi (Test, 2023–2026): costo totale, contributo e rapporti invariati; per Carloni nel 2024 e 2025 le provvigioni
+  in busta passano dalla riga stipendio alla riga provvigioni. Il doppio conteggio sarebbe nato quando le provvigioni 2026,
+  già calcolate dal modulo, fossero pagate in busta.
+- **Costo e fatturato per operatore**: chi non ha una voce di costo (es. «Fatturato laboratorio») ha solo righe di ricavo; le
+  spese con le sue commesse (es. formazione con commessa MIRKO) vanno fra i costi non attribuiti.
+- Test: `RendimentoCommercialiProvvigioniTest` (2), `CostoFatturatoOperatoriTest` aggiornato. 1181 test superati.
+- File: Core/Direzione/MotoreRendimentoCommerciali.cs, MotoreCostoFatturatoOperatori.cs; Dati/Direzione/ServizioRendimentoCommerciali.cs;
+  Web/Controllers/DirezioneController.cs; Views/Direzione/Commerciali.cshtml; Views/Guide/_Direzione.cshtml;
+  wwwroot/js/moduli/direzione-commerciali.js; docs/definizioni/definizione-costo-fatturato-operatori.md;
+  tests/CostoFatturatoOperatoriTest.cs.

@@ -1,0 +1,96 @@
+@{
+    ViewData["Titolo"] = "Costo e fatturato per operatore";
+    var puoModificare = ViewData["PuoModificare"] is true;
+}
+@* 21/12/2026 (Mirko): costo aziendale e fatturato attribuito per ogni persona, dalla contabilità analitica di AZW.
+   Definizione: docs/definizioni/definizione-costo-fatturato-operatori.md *@
+
+<div class="barra-strumenti">
+    <div>
+        <h1>Costo e fatturato per operatore</h1>
+        <p class="sottotitolo">Quanto costa ogni persona (personale, provvigioni, rimborsi, altre spese) e quanto fatturato le è attribuito, dalla contabilità di AZW. Riservato alla Direzione.</p>
+    </div>
+    <div class="azioni">
+        <a class="pulsante pulsante-tenue" href="/Direzione">Indicatori economici</a>
+        <a class="pulsante pulsante-tenue" href="/Direzione/Commerciali">Rendimento commerciali</a>
+        <a class="pulsante pulsante-tenue" href="/Guide/CostoFatturatoOperatori">Guida</a>
+    </div>
+</div>
+
+<p class="sottotesto" id="aggiornamento"></p>
+
+<section class="riquadro">
+    <div class="azioni-filtri">
+        <label>Anno <select id="f-anno"></select></label>
+        <label>Fino a <select id="f-mese">
+            <option value="12" selected>dicembre (anno intero)</option>
+            <option value="1">gennaio</option><option value="2">febbraio</option><option value="3">marzo</option>
+            <option value="4">aprile</option><option value="5">maggio</option><option value="6">giugno</option>
+            <option value="7">luglio</option><option value="8">agosto</option><option value="9">settembre</option>
+            <option value="10">ottobre</option><option value="11">novembre</option>
+        </select></label>
+        <label>Area <select id="f-centro"><option value="">Tutte</option></select></label>
+        <label class="casella" title="Solo per l'anno intero: per soci e consulenti a percentuale usa il compenso di competenza (Compensi soci, Spettanze) al posto delle fatture AZW."><input type="checkbox" id="f-competenza" /> costo di competenza (soci e percentuale)</label>
+        <button type="button" class="pulsante" id="btn-cerca">Mostra</button>
+        <div style="flex:1"></div>
+        <button type="button" class="pulsante pulsante-tenue" id="btn-excel">Esporta Excel</button>
+    </div>
+    <div id="avvisi"></div>
+</section>
+
+<section class="riquadro">
+    <h2>Operatori</h2>
+    <p class="nota">Clicca una riga per vedere da quali voci e conti vengono costo e fatturato.</p>
+    <div class="tabella-scorrevole"><table class="tabella" id="t-principali"></table></div>
+</section>
+
+<section class="riquadro">
+    <h2>Laboratorio</h2>
+    <p class="nota">Per il laboratorio si confronta l'area intera, non la singola persona: chi lavora in laboratorio non ha un fatturato suo.</p>
+    <div id="blocco-lab"></div>
+    <div class="tabella-scorrevole"><table class="tabella" id="t-laboratorio"></table></div>
+</section>
+
+<section class="riquadro">
+    <h2>Struttura</h2>
+    <p class="nota">Amministrazione: solo costo, nessun fatturato.</p>
+    <div class="tabella-scorrevole"><table class="tabella" id="t-struttura"></table></div>
+</section>
+
+<section class="riquadro">
+    <h2>Non attribuito</h2>
+    <div class="griglia-due" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(22rem,1fr));gap:1rem">
+        <div><h3>Costi senza persona</h3><p class="nota">Voci del personale, rimborsi, formazione e automezzi che non sono di nessuna persona della tabella.</p><table class="tabella" id="t-costi-na"></table></div>
+        <div><h3>Ricavi senza persona</h3><p class="nota">Righe di ricavo senza commessa o con una commessa che non è di nessuna persona.</p><table class="tabella" id="t-ricavi-na"></table></div>
+    </div>
+</section>
+
+<section class="riquadro">
+    <h2>Corrispondenze</h2>
+    <p class="nota">Chi è chi in AZW: la <strong>voce</strong> di costo intestata alla persona (stipendi, fatture) e le sue <strong>commesse</strong> (rimborsi, altre spese, fatturato). Più commesse si separano con «;».
+        @(puoModificare ? "Ogni modifica va nel registro attività; una persona non si cancella: si disattiva." : "Per modificarle serve il permesso «direzione.gestisci».")</p>
+    <div class="tabella-scorrevole">
+        <table class="tabella" id="t-corrispondenze" data-modifica="@(puoModificare ? "1" : "0")"></table>
+    </div>
+    @if (puoModificare)
+    {
+        <p><button type="button" class="pulsante pulsante-tenue" id="btn-nuovo">Aggiungi una persona</button> <span class="sottotesto" id="esito-corr"></span></p>
+    }
+    <datalist id="dl-voci"></datalist>
+</section>
+
+<section class="riquadro">
+    <h2>Come si calcola</h2>
+    <ul class="sottotesto" style="line-height:1.6">
+        <li><strong>Personale</strong>: tutte le righe della voce di costo intestata alla persona (stipendi, contributi, ferie, TFR, INAIL, welfare, buoni pasto; per i collaboratori le loro fatture).</li>
+        <li><strong>Provvigioni</strong> (solo commerciali): le righe della busta paga «premi e incentivi», già dentro il costo AZW e mostrate a parte. Le provvigioni <em>maturate</em> del modulo Provvigioni sono solo un confronto e non si sommano.</li>
+        <li><strong>Rimborsi</strong>: voce RV con la commessa della persona. <strong>Altre spese</strong>: altre voci con la sua commessa (es. formazione).</li>
+        <li><strong>Fatturato</strong>: righe di ricavo con la commessa della persona (chi ha svolto il lavoro). Per i <strong>commerciali</strong> invece: fatturato dei clienti con il loro codice venditore in AZW, più quello fuori dal laboratorio dei clienti delle commesse ArcLab di cui sono riferimento, dalla prima commessa.</li>
+        <li><strong>Soci</strong> e <strong>consulenti a percentuale</strong>: il costo AZW sono le fatture o gli acconti. Per l'anno intero si può scegliere il <strong>costo di competenza</strong> (Compensi soci senza il recupero dell'anno prima; Spettanze: maturato più docenze a ore).</li>
+        <li>Ferie, TFR e INAIL si registrano a fine anno o a trimestre: i periodi che non arrivano a dicembre li mostrano solo in parte.</li>
+    </ul>
+</section>
+
+@section Script {
+    <script type="module" src="~/js/moduli/direzione-operatori.js" asp-append-version="true"></script>
+}

@@ -204,6 +204,8 @@ public class ContestoLaboratorioAI : DbContext
     public DbSet<ClassificazioneVoce> ClassificazioniVoci => Set<ClassificazioneVoce>();
     public DbSet<CentroCostoAzw> CentriCostoAzw => Set<CentroCostoAzw>();
     public DbSet<CommessaAzw> CommesseAzw => Set<CommessaAzw>();
+    /// <summary>21/12/2026: corrispondenze operatore ↔ voce e commesse AZW («Costo e fatturato per operatore»).</summary>
+    public DbSet<OperatoreCosti> OperatoriCosti => Set<OperatoreCosti>();
     public DbSet<FatturatoClienteMensile> FatturatoClienti => Set<FatturatoClienteMensile>();
     public DbSet<CommentoAiDirezione> CommentiAiDirezione => Set<CommentoAiDirezione>();
 

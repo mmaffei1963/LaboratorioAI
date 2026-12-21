@@ -8051,6 +8051,55 @@ namespace LaboratorioAI.Dati.Migrations
                     b.ToTable("NoteCompilazione", "man");
                 });
 
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.OperatoreCosti", b =>
+                {
+                    b.Property<int>("IdOperatoreCosti")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdOperatoreCosti"));
+
+                    b.Property<bool>("Attivo")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("CommesseAzw")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("DataUltimaModifica")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("NomeUtenteModifica")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("VoceCostoAzw")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.HasKey("IdOperatoreCosti");
+
+                    b.HasIndex("VoceCostoAzw")
+                        .IsUnique()
+                        .HasFilter("[Attivo] = 1 AND [VoceCostoAzw] IS NOT NULL");
+
+                    b.ToTable("OperatoriCosti", "dir");
+                });
+
             modelBuilder.Entity("LaboratorioAI.Core.Entita.OpzioneVoce", b =>
                 {
                     b.Property<int>("IdOpzioneVoce")

@@ -202,6 +202,7 @@ builder.Services.AddScoped<LaboratorioAI.Dati.Provvigioni.ServizioProvvigioniLab
 builder.Services.AddScoped<LaboratorioAI.Dati.Direzione.ServizioRendimentoCommerciali>();
 builder.Services.AddScoped<LaboratorioAI.Dati.Direzione.ServizioConsuntivi>();
 builder.Services.AddScoped<LaboratorioAI.Dati.Direzione.ServizioCompensiSoci>();
+builder.Services.AddScoped<LaboratorioAI.Dati.Direzione.ServizioCostoFatturatoOperatori>();   // 21/12/2026: costo e fatturato per operatore
 builder.Services.AddScoped<LaboratorioAI.Dati.Presenze.ServizioPresenze>();   // 19/11/2026: presenze
 builder.Services.AddScoped<LaboratorioAI.Dati.ArcLab.Repository.RepositoryRitardiCampioni>();
 builder.Services.AddScoped<LaboratorioAI.Dati.CicloAnalitico.ServizioRitardiCampioni>();
@@ -363,6 +364,8 @@ builder.Services.AddHostedService<LaboratorioAI.Web.Servizi.AggiornamentoAbbinam
 builder.Services.AddHostedService<LaboratorioAI.Web.Servizi.NomiConsulentiIniziali>();   // 19/12/2026: una sola volta (Piscine)
 // 21/12/2026: RSPP esterno e nomi iniziali dei commerciali (una sola volta, con audit).
 builder.Services.AddHostedService<LaboratorioAI.Web.Servizi.AggiornamentoRsppECommerciali>();
+// 21/12/2026: corrispondenze iniziali «Costo e fatturato per operatore» e correzione dei nomi dei consulenti (una sola volta, con audit).
+builder.Services.AddHostedService<LaboratorioAI.Web.Servizi.AggiornamentoOperatoriCosti>();
 
 builder.Services.AddScoped<IServizioAnalisi, ServizioAnalisi>();
 builder.Services.AddScoped<IEstrattoreSchedaNutrizionale, EstrattoreSchedaNutrizionale>();

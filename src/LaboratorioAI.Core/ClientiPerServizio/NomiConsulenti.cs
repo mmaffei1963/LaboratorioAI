@@ -50,18 +50,43 @@ public static class NomiConsulenti
         new("MARCO", "Sertori Marco"),
         new("MIRKO", "Maffei Mirko"),
         new("PIVEZ", "Pivetta Elena"),
-        new("SIMONC", "Simoncelli Giulia"),
+        new("SIMONC", "Simoncelli Giulia (1995)"),                 // 21/12/2026: AZW ha anche GSIMON (2001)
         new("STEFAN", "Scaramucci Stefano"),
         new("TAMBUR", "Tamburini Selene"),
         new("VALERI", "De Angelis Valerio"),
         new("DARIA", "CSM Chioggia"),
         new("LUDO", "Zatterin Ludovico", NonConsulente: true),     // commerciale
         new("ZATT", "Zatterin Ludovico", NonConsulente: true),     // commerciale
-        new("ANDREA", "Carloni Andrea", NonConsulente: true),      // commerciale
+        new("ANDREA", "Massi Andrea", NonConsulente: true),        // 21/12/2026 (Mirko): è Massi, non Carloni; non è un consulente
         new("BUSCAG", "Buscaglia Matteo", NonConsulente: true),    // campionatore
         new("CHIARA", "Prioli Chiara", NonConsulente: true),       // laboratorio
         new("PRE", "", NonConsulente: true),                       // prelievo campioni laboratorio: resta il nome AZW
+        // 21/12/2026 (Mirko, «Costo e fatturato per operatore»): commesse usate in AZW che non avevano un nome.
+        new("GSIMON", "Simoncelli Giulia (2001)"),
+        new("CARAND", "Carloni Andrea", NonConsulente: true),      // commerciale
+        new("GIOELE", "Guidi Gioele"),
+        new("SABRIN", "Mussoni Sabrina"),
+        new("SCHERP", "Scherpiani Lorenzo"),
     };
+
+    /// <summary>
+    /// 21/12/2026 (Mirko): nomi iniziali sbagliati da correggere una sola volta in produzione. Si cambiano solo se la riga
+    /// ha ancora il nome di prima (se qualcuno l'ha già cambiata dalla scheda «Consulenti», non si tocca).
+    /// </summary>
+    public sealed record Correzione(string Codice, string NomePrima, string NomeDopo);
+
+    public static readonly IReadOnlyList<Correzione> Correzioni = new Correzione[]
+    {
+        new("ANDREA", "Carloni Andrea", "Massi Andrea"),
+        new("SIMONC", "Simoncelli Giulia", "Simoncelli Giulia (1995)"),
+    };
+
+    /// <summary>Righe da correggere: attive, con il codice della correzione e ancora con il nome di prima.</summary>
+    public static List<(NomeConsulente Riga, Correzione Correzione)> DaCorreggere(IEnumerable<NomeConsulente> tabella) =>
+        tabella.Where(n => n.Attivo)
+            .Select(n => (Riga: n, Correzione: Correzioni.FirstOrDefault(c => Chiave(c.Codice) == Chiave(n.CodiceCommessaAzw))))
+            .Where(x => x.Correzione is not null && string.Equals((x.Riga.NomeDaMostrare ?? "").Trim(), x.Correzione.NomePrima, StringComparison.OrdinalIgnoreCase))
+            .Select(x => (x.Riga, x.Correzione!)).ToList();
 
     /// <summary>Nomi iniziali da inserire: solo le commesse che non hanno ancora una riga (attiva o no).</summary>
     public static List<Iniziale> DaInserire(IEnumerable<string> codiciPresenti)

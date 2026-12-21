@@ -137,3 +137,26 @@ public class CommentoAiDirezione
     public string? NomeUtente { get; set; }
     public DateTime DataCreazione { get; set; }
 }
+
+/// <summary>
+/// 21/12/2026 (Mirko, «Costo e fatturato per operatore», docs/definizioni/definizione-costo-fatturato-operatori.md):
+/// corrispondenza fra una persona e i codici AZW. Il costo del personale in AZW è legato alla VOCE (es. CAR), i rimborsi e il
+/// fatturato alla COMMESSA (es. CARAND): qui si dice che sono la stessa persona. AZW non si tocca. Si modifica dalla pagina
+/// (permesso direzione.gestisci). Nessuna cancellazione: si disattiva.
+/// </summary>
+public class OperatoreCosti
+{
+    public int IdOperatoreCosti { get; set; }
+    public string Nome { get; set; } = "";
+    /// <summary>Uno dei valori di <c>TipiOperatoreCosti.Tutti</c> (Consulente, Socio, Percentuale, Commerciale, Laboratorio, Struttura).</summary>
+    public string Tipo { get; set; } = "";
+    /// <summary>Voce di costo AZW intestata alla persona (VOCICOST.CODICE, es. CAR). Vuota = nessun costo proprio (es. «Fatturato laboratorio»).</summary>
+    public string? VoceCostoAzw { get; set; }
+    /// <summary>Commesse AZW della persona separate da «;» (es. «LUDO;ZATT»): rimborsi, altre spese e fatturato.</summary>
+    public string? CommesseAzw { get; set; }
+    /// <summary>Nota mostrata come avviso nella pagina (es. «Ha iniziato ad agosto 2025»).</summary>
+    public string? Note { get; set; }
+    public bool Attivo { get; set; } = true;
+    public DateTime DataUltimaModifica { get; set; } = DateTime.UtcNow;
+    public string? NomeUtenteModifica { get; set; }
+}

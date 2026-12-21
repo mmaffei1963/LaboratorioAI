@@ -460,7 +460,7 @@ public class DirezioneController : Controller
     /// <summary>Righe della tabella: tipo 0 = euro, 1 = percentuale, 2 = numero, 3 = rapporto.</summary>
     private static IEnumerable<(string, Func<RendimentoAnno, decimal?>, int)> RigheRendimento()
     {
-        yield return ("Costo stipendio (voce AZW)", a => a.CostoStipendio, 0);
+        yield return ("Costo stipendio (voce AZW, senza provvigioni in busta)", a => a.CostoStipendio, 0);
         yield return ("Provvigioni", a => a.Provvigioni, 0);
         yield return ("Costo totale", a => a.CostoTotale, 0);
         yield return ("Portato (base provvigioni)", a => a.Portato, 0);
