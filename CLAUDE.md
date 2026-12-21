@@ -16,6 +16,8 @@ Istruzioni per Claude Code in questo repository. Leggile a ogni sessione; per il
 ## Regole che non si violano mai
 1. **Mai scrivere su ArcLab** (database `LabAnalisiDati`) né su AZW: **sola lettura**, nessuna eccezione. In produzione
    l'account di servizio ha solo `db_datareader`. Le query ArcLab sono solo `SELECT` (Dapper, `IFabbricaConnessioniArcLab`).
+   **Mai agganciarsi a un'istanza di Access già aperta né al front-end ArcLab: per le prove crea sempre un file .accdb nuovo
+   nello scratchpad, con tabelle copiate e non collegate.**
 2. **Nessuna cancellazione fisica**: si disattiva (`Attivo`/`Attiva = false`), si annulla (stato «Annullata»), si marca.
 3. **Schema del database solo con migrazioni EF Core**. Dall'08/12/2026 **le crei e le applichi tu, solo sul database di
    sviluppo `LaboratorioAI_Test`**, dopo aver detto a Mirko cosa cambia nelle tabelle (tabelle, colonne, indici).

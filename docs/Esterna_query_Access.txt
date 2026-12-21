@@ -1,0 +1,207 @@
+﻿ESTERNA DEI CONTROLLI ARCLAB - QUERY E CODICE PER ACCESS
+Preparato da MARE.A il 21/12/2026 per Michele (Palomar). Da usare insieme a «Esterna_controlli_proposta.xlsx».
+
+COSA FA
+Il campo Controllo.Esterna diventa la quota esterna del controllo, da 0 a 1 (non 0-100):
+  - quota = valore a listino dei metodi esterni / valore a listino di tutti i metodi con prezzo;
+  - metodo esterno = rigametodo.IdLabEsterno diverso da 0 (anche negativo);
+  - valore = metodo.CostoMetodoEuro, senza sconti; i metodi senza prezzo (0 o vuoto) non entrano nel valore;
+  - se nessun metodo del controllo ha il prezzo: metodi esterni / numero di metodi;
+  - controllo senza metodi: 0;
+  - i controlli con la nuova casella «EsternaForzata» spuntata non vengono mai toccati.
+La fatturazione resta come oggi: voce ANE se Esterna >= 0,5, altrimenti ANA.
+
+NOMI USATI (da verificare nel front-end)
+Tabelle collegate: Controllo, rigametodo, metodo (così si chiamano nella copia del front-end che abbiamo noi,
+collegata con il DSN «Marea»). Se nel tuo front-end si chiamano dbo_Controllo, dbo_rigametodo, dbo_metodo,
+sostituisci i nomi in tutte le query e nel codice.
+Campi: Controllo.IdControllo, Controllo.Controllo, Controllo.Attivo (Sì/No), Controllo.Esterna (Precisione singola);
+rigametodo.IdRigametodo, rigametodo.IdControllo, rigametodo.IdMetodo, rigametodo.IdLabEsterno;
+metodo.IdMetodo, metodo.CostoMetodoEuro (Valuta).
+Campo NUOVO da creare: Controllo.EsternaForzata (vedi passo 3). Tabella NUOVA locale nel front-end: tEsternaCalcolo.
+
+
+==================================================================================================
+1. qEsternaCalcolo  (query di selezione: calcola, NON modifica nulla)
+==================================================================================================
+SELECT b.IdControllo, b.Controllo, b.Attivo, b.EsternaAttuale,
+       b.NumeroMetodi, b.NumeroMetodiEsterni, b.MetodiSenzaPrezzo, b.ValoreInterno, b.ValoreEsterno,
+       IIf(b.ValoreInterno + b.ValoreEsterno > 0,
+           b.ValoreEsterno / IIf(b.ValoreInterno + b.ValoreEsterno > 0, b.ValoreInterno + b.ValoreEsterno, 1),
+           IIf(b.NumeroMetodi > 0, b.NumeroMetodiEsterni / IIf(b.NumeroMetodi > 0, b.NumeroMetodi, 1), 0)) AS PercEsterna,
+       IIf(b.NumeroMetodi = 0, "senza metodi", IIf(b.ValoreInterno + b.ValoreEsterno = 0, "sul numero di metodi", "sul valore")) AS CalcolataSu
+FROM (
+    SELECT c.IdControllo, c.Controllo, c.Attivo, c.Esterna AS EsternaAttuale,
+           Count(r.IdRigametodo) AS NumeroMetodi,
+           Sum(IIf(r.IdRigametodo Is Null, 0, IIf(Nz(r.IdLabEsterno, 0) <> 0, 1, 0))) AS NumeroMetodiEsterni,
+           Sum(IIf(r.IdRigametodo Is Null, 0, IIf(Nz(m.CostoMetodoEuro, 0) > 0, 0, 1))) AS MetodiSenzaPrezzo,
+           Sum(IIf(Nz(r.IdLabEsterno, 0) = 0 And Nz(m.CostoMetodoEuro, 0) > 0, m.CostoMetodoEuro, 0)) AS ValoreInterno,
+           Sum(IIf(Nz(r.IdLabEsterno, 0) <> 0 And Nz(m.CostoMetodoEuro, 0) > 0, m.CostoMetodoEuro, 0)) AS ValoreEsterno
+    FROM (Controllo AS c LEFT JOIN rigametodo AS r ON c.IdControllo = r.IdControllo)
+         LEFT JOIN metodo AS m ON r.IdMetodo = m.IdMetodo
+    GROUP BY c.IdControllo, c.Controllo, c.Attivo, c.Esterna
+) AS b;
+
+Colonne: PercEsterna = quota proposta (0..1); CalcolataSu = «sul valore» / «sul numero di metodi» / «senza metodi».
+
+
+==================================================================================================
+2. qEsternaAggiorna  (aggiornamento: scrive la quota nel campo Esterna)
+==================================================================================================
+VERSIONE DA USARE: con la tabella d'appoggio locale (veloce, niente GROUP BY nell'UPDATE).
+(In fondo al file c'è una versione con DLookup, solo come alternativa lenta: non usarla.)
+
+2a. Tabella locale tEsternaCalcolo (da creare una volta nel front-end, non su SQL Server):
+    IdControllo  Numerico, Intero lungo, chiave primaria
+    PercEsterna  Numerico, Precisione doppia
+
+2b. qEsternaSvuota (query di eliminazione, solo sulla tabella locale):
+DELETE * FROM tEsternaCalcolo;
+
+2c. qEsternaRiempi (query di accodamento):
+INSERT INTO tEsternaCalcolo (IdControllo, PercEsterna)
+SELECT q.IdControllo, q.PercEsterna FROM qEsternaCalcolo AS q;
+
+2d. qEsternaAggiorna (query di aggiornamento):
+UPDATE Controllo AS c INNER JOIN tEsternaCalcolo AS t ON c.IdControllo = t.IdControllo
+SET c.Esterna = t.PercEsterna
+WHERE c.Attivo = True AND Nz(c.EsternaForzata, False) = False;
+
+Si eseguono in quest'ordine: qEsternaSvuota, qEsternaRiempi, qEsternaAggiorna
+(oppure, con il modulo del punto 3, la routine RicalcolaEsternaTutti che le lancia tutte e tre).
+Aggiorna solo i controlli attivi e non forzati. Per aggiornare anche i non attivi togli «c.Attivo = True AND».
+
+
+
+==================================================================================================
+3. Campo «forzato a mano» e routine VBA
+==================================================================================================
+3a. Campo nuovo nella tabella Controllo su SQL SERVER (database LabAnalisiDati), NON da Access
+    (non con la struttura della tabella collegata). Da creare dopo la copia di sicurezza, per esempio da
+    SQL Server Management Studio:
+    ALTER TABLE dbo.Controllo ADD EsternaForzata bit NOT NULL CONSTRAINT DF_Controllo_EsternaForzata DEFAULT (0);
+    NOT NULL con valore predefinito 0: Access gestisce male i campi Sì/No che possono essere vuoti.
+    Poi nel front-end Access (su ogni copia del front-end in uso): Dati esterni > Gestione tabelle collegate >
+    aggiorna il collegamento di Controllo, altrimenti Access non vede il campo nuovo.
+    Aggiungi la casella «Esterna forzata a mano» nella maschera dei controlli: se spuntata, Esterna si scrive a mano
+    e né le query né la routine la cambiano.
+
+3b. Modulo VBA (nuovo modulo standard, per esempio «mEsterna»; serve il riferimento DAO, già presente nei front-end Access):
+
+Option Compare Database
+Option Explicit
+
+' Ricalcolo del campo Controllo.Esterna (proposta MARE.A del 21/12/2026).
+' Esterna = valore a listino dei metodi esterni / valore a listino di tutti i metodi con prezzo (0..1).
+' Se nessun metodo ha il prezzo: metodi esterni / metodi. Controllo senza metodi: 0.
+' Metodo esterno = rigametodo.IdLabEsterno diverso da 0. I controlli con EsternaForzata = Si non vengono toccati.
+
+' Ricalcola un solo controllo: da chiamare dopo aver salvato, aggiunto o tolto un metodo del controllo.
+Public Sub RicalcolaEsterna(ByVal IdControllo As Long)
+    Dim db As DAO.Database, rs As DAO.Recordset
+    Dim n As Long, nEst As Long, vInt As Currency, vEst As Currency, perc As Double
+
+    If Nz(DLookup("EsternaForzata", "Controllo", "IdControllo = " & IdControllo), False) Then Exit Sub
+
+    Set db = CurrentDb
+    Set rs = db.OpenRecordset( _
+        "SELECT Count(r.IdRigametodo) AS N, " & _
+        "Sum(IIf(Nz(r.IdLabEsterno, 0) <> 0, 1, 0)) AS NEst, " & _
+        "Sum(IIf(Nz(r.IdLabEsterno, 0) = 0 And Nz(m.CostoMetodoEuro, 0) > 0, m.CostoMetodoEuro, 0)) AS VInt, " & _
+        "Sum(IIf(Nz(r.IdLabEsterno, 0) <> 0 And Nz(m.CostoMetodoEuro, 0) > 0, m.CostoMetodoEuro, 0)) AS VEst " & _
+        "FROM rigametodo AS r LEFT JOIN metodo AS m ON r.IdMetodo = m.IdMetodo " & _
+        "WHERE r.IdControllo = " & IdControllo, dbOpenSnapshot)
+    n = Nz(rs!n, 0): nEst = Nz(rs!nEst, 0): vInt = Nz(rs!vInt, 0): vEst = Nz(rs!vEst, 0)
+    rs.Close
+
+    If vInt + vEst > 0 Then
+        perc = vEst / (vInt + vEst)
+    ElseIf n > 0 Then
+        perc = nEst / n
+    Else
+        perc = 0
+    End If
+
+    ' Scrittura con il recordset: nessun problema di virgola/punto decimale.
+    Set rs = db.OpenRecordset("SELECT IdControllo, Esterna FROM Controllo WHERE IdControllo = " & IdControllo, dbOpenDynaset, dbSeeChanges)
+    If Not rs.EOF Then
+        rs.Edit
+        rs!Esterna = perc
+        rs.Update
+    End If
+    rs.Close
+End Sub
+
+' Ricalcola tutti i controlli attivi (es. dopo aver cambiato il prezzo di un metodo, o una volta al giorno).
+Public Sub RicalcolaEsternaTutti()
+    Dim db As DAO.Database
+    Set db = CurrentDb
+    db.Execute "qEsternaSvuota", dbFailOnError
+    db.Execute "qEsternaRiempi", dbFailOnError
+    db.Execute "qEsternaAggiorna", dbFailOnError + dbSeeChanges
+End Sub
+
+3c. Dove chiamarla (da adattare ai nomi delle tue maschere). Nella sottomaschera dei metodi del controllo
+(origine record: rigametodo):
+
+Private Sub Form_AfterUpdate()
+    ' dopo aver salvato un metodo nuovo o modificato (anche il laboratorio esterno)
+    If Me.Parent.Dirty Then Me.Parent.Dirty = False   ' salva prima la maschera del controllo: evita il conflitto di scrittura
+    RicalcolaEsterna Me.Parent!IdControllo
+    Me.Parent.Refresh                                  ' mostra subito il nuovo valore di Esterna
+End Sub
+
+Private Sub Form_AfterDelConfirm(Status As Integer)
+    ' dopo aver tolto un metodo
+    If Status = acDeleteOK Then
+        If Me.Parent.Dirty Then Me.Parent.Dirty = False
+        RicalcolaEsterna Me.Parent!IdControllo
+        Me.Parent.Refresh
+    End If
+End Sub
+
+Quando cambia il PREZZO di un metodo (metodo.CostoMetodoEuro) cambiano tutti i controlli che lo usano:
+in quel caso, o una volta al giorno, lancia RicalcolaEsternaTutti.
+
+
+==================================================================================================
+4. ISTRUZIONI PASSO PASSO
+==================================================================================================
+1. Crea la query qEsternaCalcolo (Crea > Struttura query > Visualizzazione SQL, incolla il testo del punto 1, salva).
+   Aprila: NON modifica nulla.
+2. Confrontala con il foglio 1 «Controlli attivi» di Esterna_controlli_proposta.xlsx:
+   filtra Attivo = Sì (devono essere 1831 righe al 21/12/2026) e confronta per IdControllo
+   - NumeroMetodi, NumeroMetodiEsterni, MetodiSenzaPrezzo con le colonne C, D, E dell'Excel;
+   - PercEsterna con la colonna J «% usata».
+   Uniche differenze attese: i 27 controlli senza metodi (nell'Excel la % è vuota, qui 0) e i controlli i cui metodi
+   sono cambiati dopo il 21/12/2026. Se trovi altre differenze, fermati e scrivici.
+3. Fai una copia di sicurezza del database LabAnalisiDati su SQL Server (backup completo) e del front-end Access.
+   Annota anche i valori attuali di Esterna: per esempio esporta in Excel  SELECT IdControllo, Esterna FROM Controllo.
+4. Crea il campo EsternaForzata nella tabella Controllo su SQL Server, non da Access (punto 3a); poi aggiorna
+   il collegamento nel front-end e spunta la casella sui controlli che
+   devono restare come sono (ti diremo noi quali, se ce ne sono).
+5. Crea la tabella locale tEsternaCalcolo e le query qEsternaSvuota, qEsternaRiempi, qEsternaAggiorna (punto 2,
+   versione con tabella d'appoggio: è quella da usare).
+6. Esegui nell'ordine qEsternaSvuota, qEsternaRiempi, qEsternaAggiorna. Access avvisa quante righe cambia:
+   circa 1830 (tutti i controlli attivi non forzati).
+7. Controllo: riapri qEsternaCalcolo e verifica che per i controlli attivi non forzati EsternaAttuale = PercEsterna.
+8. Inserisci il modulo del punto 3b e gli eventi del punto 3c; prova su un controllo di prova aggiungendo e
+   togliendo un metodo esterno e guardando Esterna.
+
+PROVE FATTE DA NOI (21/12/2026, senza toccare ArcLab)
+- qEsternaCalcolo tradotta in T-SQL ed eseguita in sola lettura su ArcLab: stessi valori del foglio 1 su tutti i 1831 controlli attivi.
+- Su una copia locale in Access delle tre tabelle (dati di ArcLab del 21/12/2026): qEsternaCalcolo dà gli stessi valori
+  della versione T-SQL su tutti i 2164 controlli; l'aggiornamento con la tabella d'appoggio scrive esattamente la quota
+  calcolata (1830 controlli attivi; quello forzato resta com'è); la versione DLookup dà lo stesso risultato ma è circa
+  100 volte più lenta; RicalcolaEsterna ricalcola il singolo controllo e non tocca quelli forzati.
+  Nota: nella prova, fuori da Access, Nz è stato sostituito con l'equivalente IIf(x Is Null, 0, x); dentro Access Nz funziona.
+
+
+==================================================================================================
+APPENDICE - ALTERNATIVA LENTA (non usare se funziona la versione del punto 2)
+==================================================================================================
+Versione con DLookup, senza tabella d'appoggio (stesso risultato, ma molto più lenta: DLookup rifà il calcolo per ogni
+controllo; sulle tabelle collegate a SQL Server può richiedere molti minuti):
+UPDATE Controllo
+SET Esterna = Nz(DLookUp("PercEsterna", "qEsternaCalcolo", "IdControllo = " & [IdControllo]), 0)
+WHERE Attivo = True AND Nz(EsternaForzata, False) = False;

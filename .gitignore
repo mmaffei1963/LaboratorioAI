@@ -29,6 +29,10 @@ log/
 
 # Copia dati ArcLab (Access) e corpus manuali clienti: pesanti/riservati, fuori dal repo
 docs/Validazione/LabAnalisi.accdb
+# 21/12/2026: tutti gli .accdb di docs/Validazione. Anche LabAnalisi_senza_collegamenti.accdb resta fuori:
+# non ha collegamenti, ma ha dati nelle tabelle locali (16 tabelle, circa 44 mila righe).
+docs/Validazione/*.accdb
+docs/Validazione/*.laccdb
 docs/Validazione/Modelli_Studio_Manuali/
 
 # Certificati clienti usati come riferimento (dati personali) — non versionare
