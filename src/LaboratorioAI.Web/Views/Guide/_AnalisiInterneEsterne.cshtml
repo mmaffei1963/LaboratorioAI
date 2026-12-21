@@ -1,0 +1,67 @@
+@model LaboratorioAI.Web.Navigazione.Guida
+@* Guida «Analisi interne ed esterne: valori reali» (21/12/2026, definizione-analisi-interne-esterne.md). *@
+
+<div class="guida-intro">
+    <p><strong>A cosa serve.</strong> A sapere quanta parte dei ricavi delle analisi è lavoro fatto da noi e quanta è lavoro
+        mandato ai laboratori esterni, con i costi veri e il margine di ciascuna parte e di ogni laboratorio. Oggi ArcLab mette
+        ogni controllo tutto in ANA o tutto in ANE: questa pagina divide invece ogni controllo secondo i suoi metodi.
+        Il Consuntivo per area non cambia. ArcLab e AZW si leggono soltanto. Riservata alla Direzione.</p>
+</div>
+
+<h2>Cosa devo fare?</h2>
+
+<details class="situazione" open>
+    <summary>Vedere interne ed esterne di un periodo</summary>
+    <ol class="passi">
+        <li>Scegli <em>Dal</em> e <em>Al</em> (o un periodo rapido) e premi <span class="tasto">Mostra</span>.</li>
+        <li><strong>Riepilogo</strong>: ricavi, costi e margine delle interne e delle esterne; nelle colonne grigie la divisione di oggi (ANE esterne, il resto interne).</li>
+        <li><strong>Per voce</strong>: per ogni voce di analisi (ANA, ANE, LEV, LEC…) la quota esterna e quanto è stimato.</li>
+        <li><strong>Per laboratorio esterno</strong>: ricavi attribuiti, fatture, margine e costo atteso. Sotto, fatture e costo atteso mese per mese.</li>
+        <li><span class="tasto">Esporta Excel</span>: riepilogo, voci, laboratori e mesi.</li>
+    </ol>
+</details>
+
+<details class="situazione">
+    <summary>Come si calcola la quota esterna di un controllo</summary>
+    <ul>
+        <li>Quota esterna = prezzo di listino dei metodi del controllo che vanno a un laboratorio esterno ÷ prezzo di tutti i metodi.
+            Esempio: un controllo con metodi interni per 60 e metodi di un laboratorio esterno per 40 ha quota esterna 40%.</li>
+        <li>Se nessun metodo ha il prezzo si contano i metodi; se ne manca qualcuno, la quota si calcola sugli altri.</li>
+        <li>Si ricalcola ogni notte da ArcLab. Quando cambia nasce una riga nuova con la data: i periodi passati usano la quota di allora.</li>
+    </ul>
+</details>
+
+<details class="situazione">
+    <summary>Da dove vengono ricavi e costi</summary>
+    <ul>
+        <li><strong>Ricavi</strong>: gli stessi del Consuntivo per area, voce per voce (voci del gruppo «Analisi» delle Spettanze consulenti).
+            Ogni riga di fattura cita i certificati: certificato → controllo → quota valida alla data del certificato.</li>
+        <li>Le righe senza certificati che nominano un laboratorio esterno («Rif. rapporto di prova Gruppo CSA n. …») sono tutte esterne e tutte di quel laboratorio (colonna «Dal nome del lab.»).</li>
+        <li>Le altre righe senza certificati (forfait) prendono la quota media della stessa voce: sono lo «stimato».</li>
+        <li><strong>Costi esterni</strong>: fatture dei laboratori, voce EST di AZW, divise per fornitore.</li>
+        <li><strong>Costi interni</strong>: tutti gli altri costi dell'area Laboratorio.</li>
+        <li><strong>Costo atteso</strong>: prove mandate fuori × costo del metodo nel listino del laboratorio in ArcLab. Dove il listino è vuoto il costo atteso manca (colonna «prove senza costo»).</li>
+    </ul>
+</details>
+
+<details class="situazione">
+    <summary>Correggere la quota di un controllo</summary>
+    <ol class="passi">
+        <li>Apri <span class="tasto">Quote dei controlli</span>, cerca il controllo e aprilo.</li>
+        <li>In «Correggi a mano» scrivi la percentuale di ogni laboratorio esterno, la data da cui vale e il motivo. Salva.</li>
+        <li>La correzione resta finché in ArcLab cambiano i metodi del controllo: allora decade da sola e la pagina principale lo segnala negli avvisi.</li>
+        <li>Per tornare alla quota calcolata: <span class="tasto">Togli la correzione</span>. Tutto va nel registro attività.</li>
+    </ol>
+    <p>Serve il permesso «direzione.gestisci». Dopo aver cambiato metodi o prezzi in ArcLab puoi premere <span class="tasto">Ricalcola adesso da ArcLab</span>.</p>
+</details>
+
+<details class="situazione">
+    <summary>Abbinare laboratori e fornitori</summary>
+    <ul>
+        <li>La pagina <span class="tasto">Laboratori e fornitori</span> collega ogni laboratorio di ArcLab al fornitore AZW delle sue fatture.</li>
+        <li>Gli abbinamenti iniziali sono stati fatti per nome; quelli dubbi sono segnati «da verificare»: controllali e togli la spunta.</li>
+        <li>Un fornitore che non è in ArcLab si abbina a «nessuno»: i suoi costi restano senza ricavi.</li>
+        <li>Laboratori e fornitori collegati tra loro diventano un gruppo solo (es. due codici AZW dello stesso laboratorio).</li>
+        <li><strong>Voci tutte sue</strong>: scrivi una voce AZW (es. AND) se tutto quel ricavo è lavoro di quel laboratorio. La voce diventa esterna al 100% senza guardare i certificati. Ogni voce può stare in un solo abbinamento.</li>
+    </ul>
+</details>

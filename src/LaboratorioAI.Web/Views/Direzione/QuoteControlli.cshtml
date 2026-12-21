@@ -1,0 +1,76 @@
+@using System.Globalization
+@using LaboratorioAI.Core.Entita
+@model LaboratorioAI.Web.Controllers.ModelloQuoteControlli
+@{
+    ViewData["Titolo"] = "Quote esterne dei controlli";
+    var it = CultureInfo.GetCultureInfo("it-IT");
+    string Perc(decimal v) => (v * 100m).ToString("0.#", it) + "%";
+    var tipi = new List<(string Valore, string Etichetta)>
+    {
+        ("", "Tutti"), ("interni", "Interni (0%)"), ("esterni", "Esterni (100%)"), ("misti", "Misti"),
+        ("piulab", "Con più laboratori"), ("manuali", "Corretti a mano"), ("senzaprezzi", "Con metodi senza prezzo")
+    };
+}
+@* 21/12/2026 (Mirko): quota esterna in vigore di ogni controllo ArcLab. Definizione: docs/definizioni/definizione-analisi-interne-esterne.md *@
+
+<div class="barra-strumenti">
+    <div>
+        <h1>Quote esterne dei controlli</h1>
+        <p class="sottotitolo">Per ogni controllo di ArcLab: quanta parte del prezzo di listino è lavoro di laboratori esterni, e di quali. Si ricalcola ogni notte; apri un controllo per vedere lo storico o correggerlo.</p>
+    </div>
+    <div class="azioni">
+        <a class="pulsante pulsante-tenue" href="/Direzione/AnalisiInterneEsterne">← Analisi interne ed esterne</a>
+        <a class="pulsante pulsante-tenue" href="/Guide/AnalisiInterneEsterne">Guida</a>
+    </div>
+</div>
+
+@if (TempData["Messaggio"] is string msg)
+{
+    <section class="riquadro"><strong>@msg</strong></section>
+}
+
+<section class="riquadro">
+    <form method="get" class="azioni-filtri">
+        <label>Controllo <input type="search" name="cerca" value="@Model.Cerca" placeholder="nome o numero" /></label>
+        <label>Tipo <select name="tipo">
+            @foreach (var t in tipi)
+            {
+                <option value="@t.Valore" selected="@(t.Valore == (Model.Tipo ?? ""))">@t.Etichetta</option>
+            }
+        </select></label>
+        <button type="submit" class="pulsante">Cerca</button>
+    </form>
+    @if (Model.PuoGestire)
+    {
+        <form method="post" action="/Direzione/AnalisiInterneEsterne/Ricalcola" style="margin-top:.6rem">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="ritorno" value="@(Context.Request.Path + Context.Request.QueryString)" />
+            <button type="submit" class="pulsante pulsante-tenue">Ricalcola adesso da ArcLab</button>
+            <span class="sottotesto">Lo fa già ogni notte; serve dopo aver cambiato metodi o prezzi in ArcLab.</span>
+        </form>
+    }
+</section>
+
+<section class="riquadro">
+    <p class="nota">@Model.Righe.Count controlli@(Model.Righe.Count >= 500 ? " (solo i primi 500: restringi la ricerca)" : "").</p>
+    <div class="tabella-scorrevole">
+        <table class="tabella tabella-stretta">
+            <thead><tr><th>N.</th><th>Controllo</th><th>Quota esterna</th><th>Laboratori</th><th>Metodi</th><th>Origine</th><th>Valida dal</th></tr></thead>
+            <tbody>
+                @foreach (var riga in Model.Righe)
+                {
+                    var q = riga.Quota;
+                    <tr>
+                        <td>@q.IdControlloArcLab</td>
+                        <td><a href="/Direzione/AnalisiInterneEsterne/Quote/@q.IdControlloArcLab">@q.NomeControllo</a></td>
+                        <td>@Perc(q.QuotaEsterna)</td>
+                        <td>@riga.Laboratori</td>
+                        <td>@q.NumeroMetodi@(q.MetodiSenzaPrezzo > 0 ? $" ({q.MetodiSenzaPrezzo} senza prezzo)" : "")</td>
+                        <td>@(q.Origine == OrigineQuotaEsterna.Manuale ? "Correzione manuale" : "Calcolata")</td>
+                        <td>@(q.ValidaDal.Year <= 2000 ? "sempre" : q.ValidaDal.ToString("dd/MM/yyyy"))</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

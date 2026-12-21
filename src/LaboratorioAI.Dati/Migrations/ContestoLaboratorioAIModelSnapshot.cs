@@ -6835,6 +6835,61 @@ namespace LaboratorioAI.Dati.Migrations
                     b.ToTable("InvitiFirmatario", "contratti");
                 });
 
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.LaboratorioEsternoFornitore", b =>
+                {
+                    b.Property<int>("IdLaboratorioEsternoFornitore")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdLaboratorioEsternoFornitore"));
+
+                    b.Property<bool>("Attivo")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("CodiceFornitoreAzw")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<bool>("DaVerificare")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("DataUltimaModifica")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("IdLabEsternoArcLab")
+                        .HasColumnType("int");
+
+                    b.Property<string>("NomeFornitore")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("NomeLaboratorio")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("NomeUtenteModifica")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("VociAzw")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("IdLaboratorioEsternoFornitore");
+
+                    b.HasIndex("CodiceFornitoreAzw");
+
+                    b.HasIndex("IdLabEsternoArcLab");
+
+                    b.ToTable("LaboratoriEsterniFornitori", "dir");
+                });
+
             modelBuilder.Entity("LaboratorioAI.Core.Entita.Lavoratore", b =>
                 {
                     b.Property<int>("IdLavoratore")
@@ -9620,6 +9675,105 @@ namespace LaboratorioAI.Dati.Migrations
                         .IsUnique();
 
                     b.ToTable("Qualifiche", "man");
+                });
+
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.QuotaEsternaControllo", b =>
+                {
+                    b.Property<int>("IdQuotaEsternaControllo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdQuotaEsternaControllo"));
+
+                    b.Property<DateTime>("DataUltimaModifica")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("Decaduta")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("IdControlloArcLab")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ImprontaMetodi")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<int>("MetodiSenzaPrezzo")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Motivo")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("NomeControllo")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("NomeUtenteModifica")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("NumeroMetodi")
+                        .HasColumnType("int");
+
+                    b.Property<byte>("Origine")
+                        .HasColumnType("tinyint");
+
+                    b.Property<decimal>("PrezzoListino")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<decimal>("QuotaCalcolata")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("decimal(9,6)");
+
+                    b.Property<decimal>("QuotaEsterna")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("decimal(9,6)");
+
+                    b.Property<DateTime?>("ValidaAl")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("ValidaDal")
+                        .HasColumnType("date");
+
+                    b.HasKey("IdQuotaEsternaControllo");
+
+                    b.HasIndex("IdControlloArcLab", "ValidaDal");
+
+                    b.ToTable("QuoteEsterneControlli", "dir");
+                });
+
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.QuotaEsternaControlloLab", b =>
+                {
+                    b.Property<int>("IdQuotaEsternaControlloLab")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdQuotaEsternaControlloLab"));
+
+                    b.Property<int>("IdLabEsternoArcLab")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IdQuotaEsternaControllo")
+                        .HasColumnType("int");
+
+                    b.Property<string>("NomeLaboratorio")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<decimal>("Quota")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("decimal(9,6)");
+
+                    b.HasKey("IdQuotaEsternaControlloLab");
+
+                    b.HasIndex("IdQuotaEsternaControllo");
+
+                    b.ToTable("QuoteEsterneControlliLab", "dir");
                 });
 
             modelBuilder.Entity("LaboratorioAI.Core.Entita.Rapportino", b =>
@@ -15631,6 +15785,15 @@ namespace LaboratorioAI.Dati.Migrations
                     b.Navigation("Campione");
                 });
 
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.QuotaEsternaControlloLab", b =>
+                {
+                    b.HasOne("LaboratorioAI.Core.Entita.QuotaEsternaControllo", null)
+                        .WithMany("Laboratori")
+                        .HasForeignKey("IdQuotaEsternaControllo")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("LaboratorioAI.Core.Entita.RapportinoDocumento", b =>
                 {
                     b.HasOne("LaboratorioAI.Core.Entita.Rapportino", null)
@@ -16354,6 +16517,11 @@ namespace LaboratorioAI.Dati.Migrations
             modelBuilder.Entity("LaboratorioAI.Core.Entita.PropostaControllo", b =>
                 {
                     b.Navigation("Righe");
+                });
+
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.QuotaEsternaControllo", b =>
+                {
+                    b.Navigation("Laboratori");
                 });
 
             modelBuilder.Entity("LaboratorioAI.Core.Entita.Rapportino", b =>

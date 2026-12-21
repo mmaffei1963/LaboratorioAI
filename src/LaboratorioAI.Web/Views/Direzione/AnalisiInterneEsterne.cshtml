@@ -1,0 +1,211 @@
+@using System.Globalization
+@model LaboratorioAI.Web.Servizi.ModelloAnalisiInterneEsterne
+@{
+    ViewData["Titolo"] = "Analisi interne ed esterne: valori reali";
+    var it = CultureInfo.GetCultureInfo("it-IT");
+    var r = Model.Risultato;
+    string Euro(decimal v) => v.ToString("N2", it) + " €";
+    string Perc(decimal v) => (v * 100m).ToString("0.0", it) + "%";
+    string PercSu(decimal a, decimal b) => b == 0m ? "" : Perc(a / b);
+    string Neg(decimal v) => v < 0m ? "neg" : "";
+    string Iso(DateTime d) => d.ToString("yyyy-MM-dd");
+    string Mese(int a, int m) => new DateTime(a, m, 1).ToString("MMM yyyy", it);
+    var oggi = DateTime.Today;
+    var fineMesePrec = new DateTime(oggi.Year, oggi.Month, 1).AddDays(-1);
+    var rapidi = new List<(string Etichetta, DateTime Dal, DateTime Al)>
+    {
+        ($"Da inizio {fineMesePrec.Year} a fine {fineMesePrec.ToString("MMMM", it)}", new DateTime(fineMesePrec.Year, 1, 1), fineMesePrec),
+        ($"Anno {oggi.Year - 1}", new DateTime(oggi.Year - 1, 1, 1), new DateTime(oggi.Year - 1, 12, 31)),
+        ($"Anno {oggi.Year - 2}", new DateTime(oggi.Year - 2, 1, 1), new DateTime(oggi.Year - 2, 12, 31)),
+    };
+    var ultimo = Model.UltimoRicalcolo is DateTime u ? DateTime.SpecifyKind(u, DateTimeKind.Utc).ToLocalTime() : (DateTime?)null;
+}
+@* 21/12/2026 (Mirko): ricavi di analisi divisi con la quota esterna dei controlli, costi reali e margini; confronto con ANA/ANE di oggi.
+   Definizione: docs/definizioni/definizione-analisi-interne-esterne.md *@
+<style>
+    .aie td.neg { color: #B91C1C; }
+    .aie td, .aie th { padding: 5px 8px !important; }
+    .aie td.numerico, .aie th.numerico { text-align: right; white-space: nowrap; }
+    .aie tr.totale td { font-weight: 700; border-top: 2px solid #9CA3AF; }
+    .aie td.oggi, .aie th.oggi { color: #6B7280; background: #F9FAFB; }
+    .aie-mesi summary { cursor: pointer; font-weight: 600; margin: .3rem 0; }
+    @@media print { .aie-nostampa { display: none !important; } }
+</style>
+
+<div class="barra-strumenti">
+    <div>
+        <h1>Analisi interne ed esterne: valori reali</h1>
+        <p class="sottotitolo">I ricavi delle analisi divisi tra lavoro fatto da noi e lavoro mandato ai laboratori esterni, in base ai metodi di ogni controllo, con i costi veri e il margine. Il Consuntivo per area non cambia. Riservato alla Direzione.</p>
+    </div>
+    <div class="azioni aie-nostampa">
+        <a class="pulsante pulsante-tenue" href="/Direzione/AnalisiInterneEsterne/Quote">Quote dei controlli</a>
+        <a class="pulsante pulsante-tenue" href="/Direzione/AnalisiInterneEsterne/Fornitori">Laboratori e fornitori</a>
+        <a class="pulsante pulsante-tenue" href="/Consuntivi?dal=@Iso(r.Dal)&al=@Iso(r.Al)">Consuntivo per area</a>
+        <a class="pulsante pulsante-tenue" href="/Guide/AnalisiInterneEsterne">Guida</a>
+    </div>
+</div>
+
+@if (TempData["Messaggio"] is string msg)
+{
+    <section class="riquadro"><strong>@msg</strong></section>
+}
+
+<section class="riquadro aie-nostampa">
+    <form method="get" class="azioni-filtri">
+        <label>Dal <input type="date" name="dal" value="@Iso(r.Dal)" /></label>
+        <label>Al <input type="date" name="al" value="@Iso(r.Al)" /></label>
+        <button type="submit" class="pulsante">Mostra</button>
+        @foreach (var p in rapidi)
+        {
+            <a class="pulsante pulsante-tenue" href="?dal=@Iso(p.Dal)&al=@Iso(p.Al)">@p.Etichetta</a>
+        }
+        <div style="flex:1"></div>
+        <a class="pulsante pulsante-tenue" href="/Direzione/AnalisiInterneEsterne/Esporta?dal=@Iso(r.Dal)&al=@Iso(r.Al)">Esporta Excel</a>
+    </form>
+    <p class="sottotesto">Periodo dal @r.Dal.ToString("dd/MM/yyyy") al @r.Al.ToString("dd/MM/yyyy").
+        Quote dei controlli ricalcolate @(ultimo is DateTime x ? "il " + x.ToString("dd/MM/yyyy 'alle' HH:mm") : "mai") (ogni notte).</p>
+</section>
+
+@{
+    var avvisi = new List<string>();
+    if (!string.IsNullOrEmpty(Model.AvvisoImportazione)) avvisi.Add(Model.AvvisoImportazione!);
+    avvisi.AddRange(r.Avvisi);
+    if (r.PesoStimato > 0m) avvisi.Add($"Il {Perc(r.PesoStimato)} del fatturato delle voci di analisi non cita certificati ArcLab né il nome di un laboratorio esterno (forfait…): per queste righe la quota è stimata con la media della stessa voce.");
+    if (Model.AbbinamentiDaVerificare > 0) avvisi.Add($"{Model.AbbinamentiDaVerificare} abbinamenti tra laboratori e fornitori sono da verificare (pagina «Laboratori e fornitori»).");
+    if (r.QuotaProveSenzaCosto > 0.2m) avvisi.Add($"Il {Perc(r.QuotaProveSenzaCosto)} delle prove esterne non ha il costo nel listino del laboratorio in ArcLab: il costo atteso è incompleto.");
+}
+@if (avvisi.Count > 0 || Model.CorrezioniDecadute.Count > 0)
+{
+    <section class="riquadro">
+        <h2>Avvisi</h2>
+        <ul>
+            @foreach (var a in avvisi)
+            {
+                <li>@a</li>
+            }
+        </ul>
+        @if (Model.CorrezioniDecadute.Count > 0)
+        {
+            <p><strong>Correzioni manuali decadute negli ultimi 90 giorni</strong> (sono cambiati i metodi del controllo: ora vale la quota calcolata).</p>
+            <ul>
+                @foreach (var q in Model.CorrezioniDecadute)
+                {
+                    <li><a href="/Direzione/AnalisiInterneEsterne/Quote/@q.IdControlloArcLab">@q.IdControlloArcLab @q.NomeControllo</a>:
+                        correzione @Perc(q.QuotaEsterna) fino al @q.ValidaAl?.ToString("dd/MM/yyyy") — motivo: @q.Motivo</li>
+                }
+            </ul>
+        }
+    </section>
+}
+
+<section class="riquadro">
+    <h2>Riepilogo</h2>
+    <div class="tabella-scorrevole">
+        <table class="tabella aie">
+            <thead>
+                <tr><th></th><th class="numerico">Interne</th><th class="numerico">Esterne</th><th class="numerico">Totale</th>
+                    <th class="numerico oggi">Interne oggi (ANA…)</th><th class="numerico oggi">Esterne oggi (ANE)</th></tr>
+            </thead>
+            <tbody>
+                <tr><td>Ricavi</td><td class="numerico">@Euro(r.RicaviInterni)</td><td class="numerico">@Euro(r.RicaviEsterni)</td><td class="numerico">@Euro(r.Ricavi)</td>
+                    <td class="numerico oggi">@Euro(r.RicaviInterniOggi)</td><td class="numerico oggi">@Euro(r.RicaviEsterniOggi)</td></tr>
+                <tr><td>Quota sui ricavi</td><td class="numerico">@PercSu(r.RicaviInterni, r.Ricavi)</td><td class="numerico">@PercSu(r.RicaviEsterni, r.Ricavi)</td><td class="numerico"></td>
+                    <td class="numerico oggi">@PercSu(r.RicaviInterniOggi, r.Ricavi)</td><td class="numerico oggi">@PercSu(r.RicaviEsterniOggi, r.Ricavi)</td></tr>
+                <tr><td>Costi</td><td class="numerico">@Euro(r.CostiInterni)</td><td class="numerico">@Euro(r.CostiEsterni)</td><td class="numerico">@Euro(r.CostiInterni + r.CostiEsterni)</td>
+                    <td class="numerico oggi">@Euro(r.CostiInterni)</td><td class="numerico oggi">@Euro(r.CostiEsterni)</td></tr>
+                <tr class="totale"><td>Margine</td>
+                    <td class="numerico @Neg(r.MargineInterne)">@Euro(r.MargineInterne)</td><td class="numerico @Neg(r.MargineEsterne)">@Euro(r.MargineEsterne)</td>
+                    <td class="numerico @Neg(r.MargineInterne + r.MargineEsterne)">@Euro(r.MargineInterne + r.MargineEsterne)</td>
+                    <td class="numerico oggi @Neg(r.MargineInterneOggi)">@Euro(r.MargineInterneOggi)</td><td class="numerico oggi @Neg(r.MargineEsterneOggi)">@Euro(r.MargineEsterneOggi)</td></tr>
+                <tr><td>Margine sui ricavi</td><td class="numerico">@PercSu(r.MargineInterne, r.RicaviInterni)</td><td class="numerico">@PercSu(r.MargineEsterne, r.RicaviEsterni)</td>
+                    <td class="numerico">@PercSu(r.MargineInterne + r.MargineEsterne, r.Ricavi)</td>
+                    <td class="numerico oggi">@PercSu(r.MargineInterneOggi, r.RicaviInterniOggi)</td><td class="numerico oggi">@PercSu(r.MargineEsterneOggi, r.RicaviEsterniOggi)</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <p class="nota">Costi interni = tutti i costi dell'area Laboratorio tranne le fatture dei laboratori esterni (voce EST). Costi esterni = fatture dei laboratori (voce EST).
+        Le colonne grigie sono la divisione di oggi: tutta la voce ANE esterna, le altre voci di analisi interne.</p>
+</section>
+
+<section class="riquadro">
+    <h2>Per voce</h2>
+    <p class="nota">Voci del gruppo «Analisi» (si cambiano in Spettanze consulenti). Ricavi uguali al Consuntivo per area. «Dal nome del lab.» = righe senza certificati che nominano un laboratorio esterno (es. «rapporto di prova Gruppo CSA»): tutte esterne e tutte sue. «Stimato» = le altre righe senza certificati.</p>
+    <div class="tabella-scorrevole">
+        <table class="tabella aie">
+            <thead><tr><th>Voce</th><th class="numerico">Ricavi</th><th class="numerico">Quota esterna</th><th class="numerico">Interne</th><th class="numerico">Esterne</th><th class="numerico" title="Righe senza certificati con il nome di un laboratorio esterno: tutte sue">Dal nome del lab.</th><th class="numerico">Stimato</th></tr></thead>
+            <tbody>
+                @foreach (var v in r.Voci)
+                {
+                    <tr><td>@v.Voce — @v.Descrizione @(v.EsternaOggi ? "(esterna oggi)" : "")
+                        @if (v.TuttaDi is not null)
+                        {
+                            <br /><span class="sottotesto">Tutta esterna: @v.TuttaDi (regola in «Laboratori e fornitori»)</span>
+                        }</td>
+                        <td class="numerico">@Euro(v.Ricavi)</td><td class="numerico">@Perc(v.Quota)</td>
+                        <td class="numerico">@Euro(v.RicaviInterni)</td><td class="numerico">@Euro(v.RicaviEsterni)</td>
+                        <td class="numerico">@(v.PesoDaNome == 0m ? "" : Perc(v.PesoDaNome))</td>
+                        <td class="numerico">@Perc(v.PesoStimato)</td></tr>
+                }
+                <tr class="totale"><td>Totale</td><td class="numerico">@Euro(r.Ricavi)</td><td class="numerico">@PercSu(r.RicaviEsterni, r.Ricavi)</td>
+                    <td class="numerico">@Euro(r.RicaviInterni)</td><td class="numerico">@Euro(r.RicaviEsterni)</td><td class="numerico">@Perc(r.PesoDaNome)</td><td class="numerico">@Perc(r.PesoStimato)</td></tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="riquadro">
+    <h2>Per laboratorio esterno</h2>
+    <p class="nota">Ricavi attribuiti con la quota di ogni laboratorio; costi dalle sue fatture (voce EST). Costo atteso = prove mandate × costo del metodo nel listino del laboratorio in ArcLab.</p>
+    <div class="tabella-scorrevole">
+        <table class="tabella aie">
+            <thead><tr><th>Laboratorio</th><th class="numerico">Ricavi</th><th class="numerico">Costi (fatture)</th><th class="numerico">Margine</th><th class="numerico">Margine %</th>
+                <th class="numerico">Costo atteso</th><th class="numerico">Prove senza costo</th><th>Avvisi</th></tr></thead>
+            <tbody>
+                @foreach (var g in r.Gruppi)
+                {
+                    <tr><td>@g.Nome @if (g.Fornitori.Count > 0) {<br /><span class="sottotesto">@string.Join("; ", g.Fornitori)</span>}</td>
+                        <td class="numerico">@Euro(g.Ricavi)</td><td class="numerico">@Euro(g.Costi)</td>
+                        <td class="numerico @Neg(g.Margine)">@Euro(g.Margine)</td><td class="numerico">@PercSu(g.Margine, g.Ricavi)</td>
+                        <td class="numerico">@(g.Atteso == 0m ? "" : Euro(g.Atteso))</td>
+                        <td class="numerico">@(g.Prove == 0 ? "" : $"{g.ProveSenzaCosto} su {g.Prove}")</td>
+                        <td class="sottotesto">@string.Join(" ", g.Avvisi)</td></tr>
+                }
+                <tr class="totale"><td>Totale</td><td class="numerico">@Euro(r.RicaviEsterni)</td><td class="numerico">@Euro(r.CostiEsterni)</td>
+                    <td class="numerico @Neg(r.MargineEsterne)">@Euro(r.MargineEsterne)</td><td class="numerico">@PercSu(r.MargineEsterne, r.RicaviEsterni)</td>
+                    <td class="numerico">@Euro(r.Gruppi.Sum(g => g.Atteso))</td><td></td><td></td></tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="riquadro">
+    <h2>Fatture e costo atteso per mese</h2>
+    <p class="nota">Le fatture dei laboratori arrivano dopo le analisi: su un mese solo la differenza oscilla, sull'anno è affidabile.</p>
+    @foreach (var g in r.Gruppi.Where(g => g.Mesi.Count > 0))
+    {
+        <details class="aie-mesi">
+            <summary>@g.Nome</summary>
+            <table class="tabella aie">
+                <thead><tr><th>Mese</th><th class="numerico">Fatture</th><th class="numerico">Costo atteso</th><th class="numerico">Differenza</th><th class="numerico">Prove</th><th class="numerico">Senza costo</th></tr></thead>
+                <tbody>
+                    @foreach (var m in g.Mesi)
+                    {
+                        <tr><td>@Mese(m.Anno, m.Mese)</td><td class="numerico">@Euro(m.Fatture)</td><td class="numerico">@Euro(m.Atteso)</td>
+                            <td class="numerico @Neg(m.Fatture - m.Atteso)">@Euro(m.Fatture - m.Atteso)</td><td class="numerico">@m.Prove</td><td class="numerico">@m.ProveSenzaCosto</td></tr>
+                    }
+                </tbody>
+            </table>
+        </details>
+    }
+</section>
+
+<section class="riquadro">
+    <h2>Come si calcola</h2>
+    <ul class="sottotesto" style="line-height:1.6">
+        <li><strong>Quota esterna di un controllo</strong>: prezzo di listino dei metodi mandati a un laboratorio esterno diviso il prezzo di tutti i metodi del controllo (ArcLab). Si ricalcola ogni notte e si conserva lo storico: ogni periodo usa la quota di allora.</li>
+        <li><strong>Ricavi</strong>: ogni riga di fattura AZW cita i certificati; dal certificato si arriva al controllo e alla sua quota alla data del certificato. La quota di una voce è la media delle sue righe, pesata sull'importo, e si applica al ricavo della voce del Consuntivo.</li>
+        <li><strong>Righe col nome di un laboratorio</strong> (es. «Rif. rapporto di prova Gruppo CSA n. …»): tutte esterne e tutte di quel laboratorio.</li>
+        <li><strong>Altre righe senza certificati</strong> (forfait): prendono la quota media della stessa voce nel periodo e sono segnate come «stimato».</li>
+        <li><strong>Correzioni manuali</strong> di una quota (pagina «Quote dei controlli»): con motivo e registro attività; decadono da sole quando cambiano i metodi del controllo.</li>
+    </ul>
+</section>

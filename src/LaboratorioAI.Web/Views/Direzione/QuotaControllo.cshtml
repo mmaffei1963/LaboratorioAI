@@ -1,0 +1,96 @@
+@using System.Globalization
+@using LaboratorioAI.Core.Entita
+@model LaboratorioAI.Web.Controllers.ModelloQuotaControllo
+@{
+    var it = CultureInfo.GetCultureInfo("it-IT");
+    string Perc(decimal v) => (v * 100m).ToString("0.##", it) + "%";
+    var inVigore = Model.Storico.FirstOrDefault(q => q.ValidaAl is null) ?? Model.Storico[0];
+    ViewData["Titolo"] = $"Quota esterna — {inVigore.NomeControllo}";
+    string Dal(DateTime d) => d.Year <= 2000 ? "sempre" : d.ToString("dd/MM/yyyy");
+    var righeForm = inVigore.Laboratori.OrderByDescending(l => l.Quota).Select(l => (l.IdLabEsternoArcLab, (l.Quota * 100m).ToString("0.##", CultureInfo.InvariantCulture))).ToList();
+    // Righe del modulo: i laboratori attuali più almeno una vuota (minimo 3).
+    var righeTotali = Math.Max(3, righeForm.Count + 1);
+    while (righeForm.Count < righeTotali) righeForm.Add((0, ""));
+}
+@* 21/12/2026 (Mirko): storico della quota esterna di un controllo e correzione manuale. Definizione: docs/definizioni/definizione-analisi-interne-esterne.md *@
+
+<div class="barra-strumenti">
+    <div>
+        <h1>@inVigore.NomeControllo</h1>
+        <p class="sottotitolo">Controllo ArcLab n. @Model.IdControllo. Quota esterna in vigore: <strong>@Perc(inVigore.QuotaEsterna)</strong>
+            @(inVigore.Origine == OrigineQuotaEsterna.Manuale ? $"(correzione manuale; calcolata: {Perc(inVigore.QuotaCalcolata)})" : "(calcolata dai prezzi di listino dei metodi)").</p>
+    </div>
+    <div class="azioni"><a class="pulsante pulsante-tenue" href="/Direzione/AnalisiInterneEsterne/Quote">← Quote dei controlli</a></div>
+</div>
+
+@if (TempData["Messaggio"] is string msg)
+{
+    <section class="riquadro"><strong>@msg</strong></section>
+}
+
+<section class="riquadro">
+    <h2>Storico</h2>
+    <p class="nota">Ogni periodo dei consuntivi usa la quota valida alla data del certificato. «Sempre» = prima quota calcolata, vale anche per il passato.</p>
+    <div class="tabella-scorrevole">
+        <table class="tabella">
+            <thead><tr><th>Dal</th><th>Al</th><th>Quota</th><th>Laboratori</th><th>Metodi</th><th>Origine</th><th>Motivo</th><th>Modificata da</th></tr></thead>
+            <tbody>
+                @foreach (var q in Model.Storico)
+                {
+                    var vuota = q.ValidaAl is DateTime al && al < q.ValidaDal;
+                    <tr style="@(vuota ? "color:#9CA3AF" : "")">
+                        <td>@Dal(q.ValidaDal)</td>
+                        <td>@(q.ValidaAl is DateTime a ? (vuota ? "sostituita" : a.ToString("dd/MM/yyyy")) : "in vigore")</td>
+                        <td>@Perc(q.QuotaEsterna)</td>
+                        <td>@string.Join(", ", q.Laboratori.OrderByDescending(l => l.Quota).Select(l => $"{l.NomeLaboratorio.Trim()} {Perc(l.Quota)}"))</td>
+                        <td>@q.NumeroMetodi@(q.MetodiSenzaPrezzo > 0 ? $" ({q.MetodiSenzaPrezzo} senza prezzo)" : "")</td>
+                        <td>@(q.Origine == OrigineQuotaEsterna.Manuale ? "Correzione manuale" : "Calcolata")@(q.Decaduta ? " — decaduta: cambiati i metodi" : "")</td>
+                        <td>@q.Motivo</td>
+                        <td class="sottotesto">@q.NomeUtenteModifica, @q.DataUltimaModifica.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+@if (Model.PuoGestire)
+{
+    <section class="riquadro">
+        <h2>Correggi a mano</h2>
+        <p class="nota">Scrivi la percentuale del prezzo che va a ogni laboratorio esterno (il resto è interno). La correzione resta finché cambiano i metodi del controllo in ArcLab: allora decade e torna la quota calcolata, con un avviso nella pagina principale.</p>
+        <form method="post" action="/Direzione/AnalisiInterneEsterne/Quote/@Model.IdControllo/Correggi">
+            @Html.AntiForgeryToken()
+            <table class="tabella" style="max-width:42rem">
+                <thead><tr><th>Laboratorio esterno</th><th>% del controllo</th></tr></thead>
+                <tbody>
+                    @foreach (var (idLab, perc) in righeForm)
+                    {
+                        <tr>
+                            <td><select name="lab">
+                                <option value="0">—</option>
+                                @foreach (var l in Model.Laboratori)
+                                {
+                                    <option value="@l.IdLab" selected="@(l.IdLab == idLab)">@l.Nome@(l.Attivo ? "" : " (non attivo)")</option>
+                                }
+                            </select></td>
+                            <td><input type="text" name="percentuale" value="@perc" inputmode="decimal" style="width:6rem" /> %</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <p><label>Valida dal <input type="date" name="validaDal" value="@inVigore.ValidaDal.ToString("yyyy-MM-dd")" min="@inVigore.ValidaDal.ToString("yyyy-MM-dd")" /></label>
+                <span class="sottotesto">Lasciando la data proposta, la correzione vale per tutto il periodo della quota in vigore.</span></p>
+            <p><label>Motivo <input type="text" name="motivo" required maxlength="500" style="width:min(40rem,100%)" /></label></p>
+            <button type="submit" class="pulsante">Salva la correzione</button>
+        </form>
+        @if (inVigore.Origine == OrigineQuotaEsterna.Manuale)
+        {
+            <form method="post" action="/Direzione/AnalisiInterneEsterne/Quote/@Model.IdControllo/Togli" style="margin-top:1rem">
+                @Html.AntiForgeryToken()
+                <label>Motivo <input type="text" name="motivo" maxlength="500" style="width:min(30rem,100%)" /></label>
+                <button type="submit" class="pulsante pulsante-tenue">Togli la correzione (da oggi torna la quota calcolata)</button>
+            </form>
+        }
+    </section>
+}

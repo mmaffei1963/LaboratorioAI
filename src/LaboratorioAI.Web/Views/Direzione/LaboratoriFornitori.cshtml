@@ -1,0 +1,106 @@
+@model LaboratorioAI.Web.Controllers.ModelloLaboratoriFornitori
+@{
+    ViewData["Titolo"] = "Laboratori esterni e fornitori AZW";
+}
+@* 21/12/2026 (Mirko): abbinamento laboratori esterni ArcLab ↔ fornitori AZW (voce EST). Definizione: docs/definizioni/definizione-analisi-interne-esterne.md *@
+
+<div class="barra-strumenti">
+    <div>
+        <h1>Laboratori esterni e fornitori AZW</h1>
+        <p class="sottotitolo">Collega ogni laboratorio esterno di ArcLab al fornitore AZW delle sue fatture (voce EST), così ricavi e costi si confrontano. Un laboratorio può avere più fornitori e viceversa: nella pagina diventano un gruppo solo.</p>
+    </div>
+    <div class="azioni">
+        <a class="pulsante pulsante-tenue" href="/Direzione/AnalisiInterneEsterne">← Analisi interne ed esterne</a>
+        <a class="pulsante pulsante-tenue" href="/Guide/AnalisiInterneEsterne">Guida</a>
+    </div>
+</div>
+
+@if (TempData["Messaggio"] is string msg)
+{
+    <section class="riquadro"><strong>@msg</strong></section>
+}
+
+<section class="riquadro">
+    <p class="nota">Le righe da verificare sono state proposte in automatico in base al nome. Controllale, correggile se serve e togli la spunta «da verificare». Un abbinamento non si cancella: si disattiva.
+        @(Model.PuoGestire ? "" : "Per modificarli serve il permesso «direzione.gestisci».")</p>
+    <div class="tabella-scorrevole">
+        <table class="tabella tabella-stretta">
+            <thead><tr><th>Laboratorio ArcLab</th><th>Fornitore AZW</th><th>Da verificare</th><th title="Voci AZW il cui ricavo va tutto a questo laboratorio, esterno al 100% (es. AND)">Voci tutte sue</th><th>Note</th><th>Attivo</th>@if (Model.PuoGestire) {<th></th>}</tr></thead>
+            <tbody>
+                @foreach (var a in Model.Abbinamenti)
+                {
+                    <tr style="@(a.Attivo ? "" : "color:#9CA3AF")">
+                        @if (Model.PuoGestire)
+                        {
+                            var idForm = $"f{a.IdLaboratorioEsternoFornitore}";
+                            <td><select name="idLab" form="@idForm">
+                                <option value="">(nessuno: non è in ArcLab)</option>
+                                @foreach (var l in Model.Laboratori)
+                                {
+                                    <option value="@l.IdLab" selected="@(l.IdLab == a.IdLabEsternoArcLab)">@l.Nome</option>
+                                }
+                            </select></td>
+                            <td><select name="codice" form="@idForm">
+                                @if (!Model.Fornitori.Any(f => f.Codice == a.CodiceFornitoreAzw))
+                                {
+                                    <option value="@a.CodiceFornitoreAzw" selected>@a.CodiceFornitoreAzw @a.NomeFornitore</option>
+                                }
+                                @foreach (var f in Model.Fornitori)
+                                {
+                                    <option value="@f.Codice" selected="@(f.Codice == a.CodiceFornitoreAzw)">@f.Codice @f.Nome</option>
+                                }
+                            </select></td>
+                            <td><input type="checkbox" name="daVerificare" value="true" form="@idForm" checked="@a.DaVerificare" /></td>
+                            <td><input type="text" name="vociAzw" value="@a.VociAzw" maxlength="100" form="@idForm" style="width:5rem" placeholder="es. AND" /></td>
+                            <td><input type="text" name="note" value="@a.Note" maxlength="500" form="@idForm" style="width:100%" /></td>
+                            <td><input type="checkbox" name="attivo" value="true" form="@idForm" checked="@a.Attivo" /></td>
+                            <td><form id="@idForm" method="post" action="/Direzione/AnalisiInterneEsterne/Fornitori/Salva">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@a.IdLaboratorioEsternoFornitore" />
+                                <button type="submit" class="pulsante pulsante-tenue">Salva</button>
+                            </form></td>
+                        }
+                        else
+                        {
+                            <td>@(a.NomeLaboratorio ?? "(non è in ArcLab)")</td>
+                            <td>@a.CodiceFornitoreAzw @a.NomeFornitore</td>
+                            <td>@(a.DaVerificare ? "sì" : "")</td>
+                            <td>@a.VociAzw</td>
+                            <td>@a.Note</td>
+                            <td>@(a.Attivo ? "sì" : "no")</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+@if (Model.PuoGestire)
+{
+    <section class="riquadro">
+        <h2>Aggiungi un abbinamento</h2>
+        <form method="post" action="/Direzione/AnalisiInterneEsterne/Fornitori/Salva" class="azioni-filtri">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="id" value="0" />
+            <input type="hidden" name="attivo" value="true" />
+            <label>Laboratorio ArcLab <select name="idLab">
+                <option value="">(nessuno: non è in ArcLab)</option>
+                @foreach (var l in Model.Laboratori)
+                {
+                    <option value="@l.IdLab">@l.Nome@(l.Attivo ? "" : " (non attivo)")</option>
+                }
+            </select></label>
+            <label>Fornitore AZW (voce EST) <select name="codice" required>
+                <option value="">—</option>
+                @foreach (var f in Model.Fornitori)
+                {
+                    <option value="@f.Codice">@f.Codice @f.Nome (fino al @f.UltimoAnno)</option>
+                }
+            </select></label>
+            <label title="Voci AZW il cui ricavo va tutto a questo laboratorio, esterno al 100%">Voci tutte sue <input type="text" name="vociAzw" maxlength="100" placeholder="es. AND" style="width:6rem" /></label>
+            <label>Note <input type="text" name="note" maxlength="500" /></label>
+            <button type="submit" class="pulsante">Aggiungi</button>
+        </form>
+    </section>
+}

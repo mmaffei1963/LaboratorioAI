@@ -132,3 +132,55 @@ public class ConfigurazioneOperatoreCosti : IEntityTypeConfiguration<OperatoreCo
         e.HasIndex(x => x.VoceCostoAzw).IsUnique().HasFilter("[Attivo] = 1 AND [VoceCostoAzw] IS NOT NULL");
     }
 }
+
+/// <summary>21/12/2026: quota esterna dei controlli ArcLab per periodo di validità («Analisi interne ed esterne»).</summary>
+public class ConfigurazioneQuotaEsternaControllo : IEntityTypeConfiguration<QuotaEsternaControllo>
+{
+    public void Configure(EntityTypeBuilder<QuotaEsternaControllo> e)
+    {
+        e.ToTable("QuoteEsterneControlli", "dir");
+        e.HasKey(x => x.IdQuotaEsternaControllo);
+        e.Property(x => x.NomeControllo).HasMaxLength(300).IsRequired();
+        e.Property(x => x.ValidaDal).HasColumnType("date");
+        e.Property(x => x.ValidaAl).HasColumnType("date");
+        e.Property(x => x.QuotaEsterna).HasPrecision(9, 6);
+        e.Property(x => x.QuotaCalcolata).HasPrecision(9, 6);
+        e.Property(x => x.PrezzoListino).HasPrecision(12, 2);
+        e.Property(x => x.ImprontaMetodi).HasMaxLength(64).IsRequired();
+        e.Property(x => x.Origine).HasConversion<byte>();
+        e.Property(x => x.Motivo).HasMaxLength(500);
+        e.Property(x => x.NomeUtenteModifica).HasMaxLength(100);
+        e.HasIndex(x => new { x.IdControlloArcLab, x.ValidaDal });
+        e.HasMany(x => x.Laboratori).WithOne().HasForeignKey(x => x.IdQuotaEsternaControllo).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+/// <summary>21/12/2026: parte della quota esterna di ogni laboratorio.</summary>
+public class ConfigurazioneQuotaEsternaControlloLab : IEntityTypeConfiguration<QuotaEsternaControlloLab>
+{
+    public void Configure(EntityTypeBuilder<QuotaEsternaControlloLab> e)
+    {
+        e.ToTable("QuoteEsterneControlliLab", "dir");
+        e.HasKey(x => x.IdQuotaEsternaControlloLab);
+        e.Property(x => x.NomeLaboratorio).HasMaxLength(200).IsRequired();
+        e.Property(x => x.Quota).HasPrecision(9, 6);
+    }
+}
+
+/// <summary>21/12/2026: abbinamento laboratorio esterno ArcLab ↔ fornitore AZW.</summary>
+public class ConfigurazioneLaboratorioEsternoFornitore : IEntityTypeConfiguration<LaboratorioEsternoFornitore>
+{
+    public void Configure(EntityTypeBuilder<LaboratorioEsternoFornitore> e)
+    {
+        e.ToTable("LaboratoriEsterniFornitori", "dir");
+        e.HasKey(x => x.IdLaboratorioEsternoFornitore);
+        e.Property(x => x.NomeLaboratorio).HasMaxLength(200);
+        e.Property(x => x.CodiceFornitoreAzw).HasMaxLength(20).IsRequired();
+        e.Property(x => x.NomeFornitore).HasMaxLength(200).IsRequired();
+        e.Property(x => x.VociAzw).HasMaxLength(100);
+        e.Property(x => x.Note).HasMaxLength(500);
+        e.Property(x => x.NomeUtenteModifica).HasMaxLength(100);
+        e.HasIndex(x => x.CodiceFornitoreAzw);
+        e.HasIndex(x => x.IdLabEsternoArcLab);
+    }
+}

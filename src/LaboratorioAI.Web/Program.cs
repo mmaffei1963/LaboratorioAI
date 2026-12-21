@@ -368,6 +368,9 @@ builder.Services.AddHostedService<LaboratorioAI.Web.Servizi.NomiConsulentiInizia
 builder.Services.AddHostedService<LaboratorioAI.Web.Servizi.AggiornamentoRsppECommerciali>();
 // 21/12/2026: corrispondenze iniziali «Costo e fatturato per operatore» e correzione dei nomi dei consulenti (una sola volta, con audit).
 builder.Services.AddHostedService<LaboratorioAI.Web.Servizi.AggiornamentoOperatoriCosti>();
+// 21/12/2026: «Analisi interne ed esterne: valori reali» — quote esterne dei controlli (ricalcolo notturno) e abbinamenti laboratori ↔ fornitori.
+builder.Services.AddScoped<LaboratorioAI.Web.Servizi.ServizioAnalisiInterneEsterne>();
+builder.Services.AddHostedService<LaboratorioAI.Web.Servizi.RicalcoloNotturnoQuoteEsterne>();
 
 builder.Services.AddScoped<IServizioAnalisi, ServizioAnalisi>();
 builder.Services.AddScoped<IEstrattoreSchedaNutrizionale, EstrattoreSchedaNutrizionale>();

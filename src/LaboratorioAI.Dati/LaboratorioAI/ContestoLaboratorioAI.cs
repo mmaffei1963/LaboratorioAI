@@ -206,6 +206,10 @@ public class ContestoLaboratorioAI : DbContext
     public DbSet<CommessaAzw> CommesseAzw => Set<CommessaAzw>();
     /// <summary>21/12/2026: corrispondenze operatore ↔ voce e commesse AZW («Costo e fatturato per operatore»).</summary>
     public DbSet<OperatoreCosti> OperatoriCosti => Set<OperatoreCosti>();
+    /// <summary>21/12/2026: quota esterna dei controlli ArcLab e abbinamento laboratori esterni ↔ fornitori AZW («Analisi interne ed esterne»).</summary>
+    public DbSet<QuotaEsternaControllo> QuoteEsterneControlli => Set<QuotaEsternaControllo>();
+    public DbSet<QuotaEsternaControlloLab> QuoteEsterneControlliLab => Set<QuotaEsternaControlloLab>();
+    public DbSet<LaboratorioEsternoFornitore> LaboratoriEsterniFornitori => Set<LaboratorioEsternoFornitore>();
     public DbSet<FatturatoClienteMensile> FatturatoClienti => Set<FatturatoClienteMensile>();
     public DbSet<CommentoAiDirezione> CommentiAiDirezione => Set<CommentoAiDirezione>();
 

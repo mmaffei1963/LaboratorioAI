@@ -28,6 +28,10 @@ public static class Guide
         new("Condizioni", "Condizioni e firme",
             "Far approvare ai clienti le Condizioni Generali di Fornitura: chiedere chi firma, mandare il link, seguire le risposte.",
             new[] { "/Condizioni" }, Permessi.CondizioniFirmatari + "|" + Permessi.CondizioniGestione, new DateOnly(2026, 10, 15)),
+        // 21/12/2026: prima della guida «Direzione», cosi' le pagine /Direzione/AnalisiInterneEsterne aprono la loro.
+        new("AnalisiInterneEsterne", "Analisi interne ed esterne: valori reali",
+            "Ricavi delle analisi divisi tra lavoro nostro e dei laboratori esterni con la quota di ogni controllo, costi veri e margini; quote dei controlli e correzioni; abbinamento laboratori e fornitori.",
+            new[] { "/Direzione/AnalisiInterneEsterne" }, Permessi.DirezioneConsulta, new DateOnly(2026, 12, 21)),
         // 21/12/2026: prima della guida «Direzione», cosi' la pagina /Direzione/Operatori apre la sua.
         new("CostoFatturatoOperatori", "Costo e fatturato per operatore",
             "Quanto costa ogni persona (personale, provvigioni, rimborsi, altre spese) e quanto fatturato le è attribuito; laboratorio e struttura a parte; righe non attribuite; corrispondenze con AZW.",

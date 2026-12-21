@@ -3109,3 +3109,68 @@ riepilogo a 823.
   nessun errore.
 - File: Web/Servizi/MappaModuliJs.cs (nuovo); Program.cs; Views/Shared/_Layout.cshtml; wwwroot/js/moduli/ricerca-cliente.js;
   Avvia_LaboratorioAI.ps1.
+
+## 21/12/2026 — Analisi interne ed esterne: valori reali (Direzione)
+Il Consuntivo per area non cambia. Pagina nuova nel menu **Direzione → «Analisi interne ed esterne: valori reali»**
+(permesso `direzione.consulta`): i ricavi delle analisi divisi tra lavoro nostro e dei laboratori esterni secondo i metodi di ogni
+controllo, con costi veri, margini e confronto con la divisione ANA/ANE di oggi. Definizione: docs/definizioni/definizione-analisi-interne-esterne.md.
+- **Quota esterna di ogni controllo** = prezzo di listino dei metodi esterni ÷ prezzo di tutti i metodi, divisa per laboratorio;
+  ricalcolata ogni notte da ArcLab (03:15, recupero all'avvio, pulsante «Ricalcola adesso»), con storico per data di validità.
+  Correzione manuale con motivo e registro attività; decade quando cambiano i metodi del controllo (avviso nella pagina).
+- **Ricavi**: voci del gruppo «Analisi» (Spettanze), stessi importi del Consuntivo, voce per voce. Ogni riga di fattura AZW → certificati
+  → controllo → quota alla data del certificato; righe senza certificati con la quota media della voce, segnate «stimato».
+- **Costi**: fatture dei laboratori (voce EST) per fornitore; costi interni = area Laboratorio senza EST. **Costo atteso** dal listino
+  dei laboratori in ArcLab (LabEstMetodo), per laboratorio e mese: oggi quel listino è quasi vuoto.
+- **Laboratori e fornitori**: abbinamento laboratorio ArcLab ↔ fornitore AZW, riempito una volta per nome all'avvio (22 righe,
+  12 da verificare: IZS, White Lab/L.A.V., Protex, Omega e altri fornitori senza laboratorio ArcLab).
+- Excel con 4 fogli (riepilogo, voci, laboratori, mesi). Guida «Analisi interne ed esterne».
+- **Migrazione `QuoteEsterneControlli`** (applicata solo su LaboratorioAI_Test): tabelle nuove `dir.QuoteEsterneControlli`,
+  `dir.QuoteEsterneControlliLab`, `dir.LaboratoriEsterniFornitori`. Nessuna tabella esistente cambia.
+- ArcLab e AZW in sola lettura. 26 test nuovi (1233 superati). Provato in Edge su LaboratorioAI_Test: pagina 2025, Excel, elenco
+  quote, correzione e ritiro della correzione sul controllo 3560, abbinamenti.
+- File: Core/Entita/QuoteEsterne.cs, Core/Direzione/MotoreQuoteEsterne.cs, MotoreAnalisiInterneEsterne.cs (nuovi);
+  Dati/LaboratorioAI/Configurazioni/ConfigurazioniDirezione.cs, ContestoLaboratorioAI.cs, Migrations/20261221164243_QuoteEsterneControlli;
+  Web/Servizi/ServizioAnalisiInterneEsterne.cs, RicalcoloNotturnoQuoteEsterne.cs, Controllers/AnalisiInterneEsterneController.cs (nuovi);
+  Views/Direzione/AnalisiInterneEsterne.cshtml, QuoteControlli.cshtml, QuotaControllo.cshtml, LaboratoriFornitori.cshtml,
+  Views/Guide/_AnalisiInterneEsterne.cshtml (nuove); Program.cs; Navigazione/MenuApplicazione.cs, Guide.cs;
+  tests/LaboratorioAI.Core.Tests/AnalisiInterneEsterneTest.cs; docs/definizioni/definizione-analisi-interne-esterne.md, LEGGIMI.md.
+
+## 21/12/2026 — Analisi interne ed esterne: voce AND a Omega, verifiche sui laboratori in perdita
+- **Voci tutte di un laboratorio**: nella pagina «Laboratori e fornitori» c'è la colonna «Voci tutte sue». Una voce AZW scritta lì
+  è esterna al 100% e va tutta a quel laboratorio, senza guardare i certificati. Impostata una volta sola (con audit)
+  **AND (analisi droghe) → Omega** (fornitore 0335, non è in ArcLab). Nella pagina, la voce AND è indicata come «Tutta esterna: Omega».
+- Corretto: l'avviso «costi senza ricavi attribuiti» compare solo se il laboratorio non ha davvero ricavi.
+- Nella pagina e nell'Excel, un fornitore compare una volta sola anche se ha nomi diversi nelle fatture e nell'abbinamento.
+- IZS resta un gruppo unico finché Mirko non dice quale codice è di quale sede.
+- Verifiche in sola lettura su CSA, Chelab, White Lab e Sicural (vedi definizione): la causa principale del margine negativo sono le
+  righe ANE che citano il rapporto di prova del laboratorio esterno con il suo nome invece del certificato ArcLab.
+- **Migrazione `VociLaboratoriEsterni`** (applicata solo su LaboratorioAI_Test): nuova colonna `VociAzw` (testo, facoltativa) in
+  `dir.LaboratoriEsterniFornitori`. Nient'altro cambia.
+- 1 test nuovo (1234 superati). Provato in Edge su LaboratorioAI_Test.
+- File: Core/Entita/QuoteEsterne.cs, Core/Direzione/MotoreAnalisiInterneEsterne.cs; Dati/LaboratorioAI/Configurazioni/ConfigurazioniDirezione.cs,
+  Migrations/20261221170725_VociLaboratoriEsterni; Web/Servizi/ServizioAnalisiInterneEsterne.cs, Controllers/AnalisiInterneEsterneController.cs;
+  Views/Direzione/AnalisiInterneEsterne.cshtml, LaboratoriFornitori.cshtml; Views/Guide/_AnalisiInterneEsterne.cshtml;
+  tests/LaboratorioAI.Core.Tests/AnalisiInterneEsterneTest.cs; docs/definizioni/definizione-analisi-interne-esterne.md.
+
+## 21/12/2026 — Analisi interne ed esterne: righe attribuite dal nome del laboratorio
+- Le righe di fattura senza certificati ArcLab che **nominano un laboratorio esterno** («Rif. rapporto di prova Gruppo CSA n. …»,
+  «Epta Nord», «Istituto Italiano dei plastici»…) sono ora tutte esterne e tutte di quel laboratorio, per tutte le voci di analisi
+  (anche AMB). Prima erano «stimate» e la loro parte esterna andava quasi tutta a EPTA. Nuova colonna «Dal nome del lab.» nella
+  tabella per voce e nell'Excel. Le altre righe senza certificati (forfait) prendono la quota media delle sole righe con certificati.
+- Effetto sul 2025: le righe attribuite dal nome pesano il 3,3% del fatturato delle voci di analisi (16% della voce ANE); lo stimato
+  scende al 10,8%; il margine di CSA passa da −149% a −30%, Sicural da −9% a −1%. Chelab e White Lab restano negativi.
+- Verifica dei controlli 4000, 4098, 4091 e 2732: la configurazione dei metodi in ArcLab è giusta, nessuna correzione da chiedere a Palomar.
+- 6 test nuovi (1240 superati). Provato in Edge su LaboratorioAI_Test. Nessuna migrazione.
+- File: Core/Direzione/MotoreQuoteEsterne.cs, MotoreAnalisiInterneEsterne.cs; Web/Controllers/AnalisiInterneEsterneController.cs;
+  Views/Direzione/AnalisiInterneEsterne.cshtml; Views/Guide/_AnalisiInterneEsterne.cshtml;
+  tests/LaboratorioAI.Core.Tests/AnalisiInterneEsterneTest.cs; docs/definizioni/definizione-analisi-interne-esterne.md.
+
+## 21/12/2026 — Elenco dei certificati Chelab 2025 senza fattura (per l'amministrazione)
+- Nuovo file **`docs/Chelab_certificati_2025_senza_fattura.xlsx`**: i 26 certificati del 2025 (su 34) con prove esterne Chelab
+  il cui numero non compare in nessuna riga di vendita AZW (cercato fino al 17/12/2026). Colonne: certificato, data, data di
+  ricevimento, commessa, cliente, controllo, prove esterne, «Esito verifica» e «Note» da compilare. Estratto in sola lettura da ArcLab e AZW.
+- Sono 24 certificati di Gustrò (allergeni, controlli 4073 e 4074, ottobre 2025) e 2 di Spador (verde malachite, controllo 3934,
+  gennaio 2025). Nelle note gli indizi trovati: per Gustrò le fatture «AT» del 2025 di consulenza sulla shelf life «ed analisi di
+  laboratorio»; per Spador nessuna vendita fino alla riga ANA del 31/08/2026 «Rif. offerta dott. Zatterin».
+- DM Europe: lasciata com'è (decisione di Mirko).
+- Nessuna modifica al codice né al database.
