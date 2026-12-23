@@ -20,11 +20,12 @@ public class ClientiPerServizioController : Controller
     private readonly ServizioMacrosettoriClienti _macro;
     private readonly IEsportatoreClientiPerServizio _excel;
     private readonly IWebHostEnvironment _ambiente;
+    private readonly ServizioProgrammaAttivita _programma;
 
     public ClientiPerServizioController(ServizioClientiPerServizio servizio, ServizioMacrosettoriClienti macro, IEsportatoreClientiPerServizio excel,
-        IWebHostEnvironment ambiente)
+        IWebHostEnvironment ambiente, ServizioProgrammaAttivita programma)
     {
-        _servizio = servizio; _macro = macro; _excel = excel; _ambiente = ambiente;
+        _servizio = servizio; _macro = macro; _excel = excel; _ambiente = ambiente; _programma = programma;
     }
 
     private static DateTime? Utc(DateTime? d) => d is DateTime x ? DateTime.SpecifyKind(x, DateTimeKind.Utc) : null;
@@ -109,7 +110,7 @@ public class ClientiPerServizioController : Controller
                 Macrocategorie.Tutte.Select(m => r.Servizi.TryGetValue(m, out var c)
                     ? c.DiAltri ? VistaPerCliente.SegnoAltri   // 19/12/2026: seguito da un altro consulente
                     : string.Join(" – ", new[] { c.Consulenti.Length > 0 ? c.Consulenti : "consulente non trovato", c.Ultima is DateTime u ? VistaPerCliente.TestoData(u, DateTime.Today) : "",
-                        c.Mese is int me ? $"lavorazione: {MesiLavorazione.Nome(me)}" : "" }.Where(x => x.Length > 0))   // 21/12/2026: mese di lavorazione
+                        (c.Mese ?? c.MeseArcLab) is int me ? $"lavorazione: {MesiLavorazione.Nome(me)}{(c.Mese is null ? " (ArcLab)" : "")}" : "" }.Where(x => x.Length > 0))   // 21/12/2026: mese di lavorazione
                     : "—").ToList(),
                 r.Email, r.Commerciale?.Nome)).ToList();
             var descrC = $"Periodo: ultimi {f.Mesi} mesi (dal {e.Dal:dd/MM/yyyy}). {perCliente.Count} clienti. Mesi di lavorazione del {e.Anno}."
@@ -121,7 +122,9 @@ public class ClientiPerServizioController : Controller
             r.Esecutori, r.Responsabile, r.UltimaFattura, r.UltimaAttivitaArcLab, r.Incongruenza, r.Macrosettore, r.Settore, r.AltriMacrosettori,
             string.Join("\n", r.Sedi.Select(s => string.Join(", ", new[] { s.Nome, s.Indirizzo, string.Join(" ", new[] { s.Cap, s.Citta, s.Provincia is null ? null : $"({s.Provincia})" }.Where(x => !string.IsNullOrWhiteSpace(x))) }.Where(x => !string.IsNullOrWhiteSpace(x))))),
             string.Join("\n", r.Contatti.Select(c => string.Join(" · ", new[] { c.Nome, c.Mansione, c.Telefono, c.Cellulare, c.Email }.Where(x => !string.IsNullOrWhiteSpace(x))))),
-            r.Email, r.Commerciale?.Nome, MesiLavorazione.Nome(r.Mese))).ToList();
+            r.Email, r.Commerciale?.Nome,
+            // 22/12/2026: senza mese scelto a mano vale quello previsto da ArcLab.
+            r.Mese is not null ? MesiLavorazione.Nome(r.Mese) : r.MeseArcLab is int ma ? MesiLavorazione.Nome(ma) + " (ArcLab)" : "")).ToList();
         var descr = $"Periodo: ultimi {f.Mesi} mesi (dal {e.Dal:dd/MM/yyyy}). {e.Clienti} clienti, {righe.Count} righe. Mesi di lavorazione del {e.Anno}."
             + (VistaPerCliente.SoloDelConsulente(f.Esecutore, f.SoloDelConsulente) ? $" Solo i servizi seguiti da {f.Esecutore}." : "");
         return File(_excel.Genera(righe, descr), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", _excel.NomeFile());
@@ -185,8 +188,12 @@ public class ClientiPerServizioController : Controller
     [HttpPost("api/clienti-servizio/mesi/copia")]
     public async Task<IActionResult> CopiaMesi(int anno, CancellationToken ct)
     {
+        if (!MesiLavorazione.AnnoValido(anno, DateTime.Today)) return BadRequest(new { messaggio = "Anno non valido." });
+        // 22/12/2026: copia anche le attività del programma (non annullate, come «da fare»).
+        var attivita = await _programma.CopiaAnnoPrecedenteAsync(anno, ct);
         var (copiate, giaPresenti, errore) = await _servizio.CopiaMesiAsync(anno, ct);
-        return errore is not null ? BadRequest(new { messaggio = errore }) : Json(new { copiate, giaPresenti });
+        return errore is not null && attivita == 0 ? BadRequest(new { messaggio = errore + " Nessuna attività del programma da copiare." })
+            : Json(new { copiate, giaPresenti, attivita });
     }
 
     // ── Macrosettori e settori ──

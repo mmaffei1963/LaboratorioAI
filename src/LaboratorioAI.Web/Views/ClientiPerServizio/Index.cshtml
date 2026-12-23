@@ -21,6 +21,8 @@
 <nav class="schede" style="display:flex;gap:.5rem;margin:1rem 0">
     <button type="button" class="pulsante pulsante-tenue scheda" data-scheda="elenco">Elenco</button>
     @* 21/12/2026: valutazioni specifiche con le scadenze (richiesta di Selene) *@
+    @* 22/12/2026: programma attività (Lara Ergascov con Laura Bonci) *@
+    <button type="button" class="pulsante pulsante-tenue scheda" data-scheda="programma">Programma attività</button>
     <button type="button" class="pulsante pulsante-tenue scheda" data-scheda="valutazioni">Valutazioni specifiche</button>
     <button type="button" class="pulsante pulsante-tenue scheda" data-scheda="macroclienti">Macrosettori dei clienti</button>
     <button type="button" class="pulsante pulsante-tenue scheda" data-scheda="abbinamenti">Abbinamenti ai servizi</button>
@@ -213,6 +215,60 @@
     </div>
     <p class="sottotesto" id="msg-macrosettori"></p>
     <div id="corpo-macrosettori"></div>
+</section>
+
+@* 22/12/2026: programma attività (docs/definizioni/definizione-clienti-per-servizio.md §11) *@
+<section class="riquadro pannello" id="pannello-programma" style="display:none">
+    <p class="sottotesto">Per ogni cliente e servizio: il <strong>ciclo ArcLab</strong> dell'anno (data prevista = inizio del ciclo + durata della commessa,
+        stato da ArcLab: da fare, chiuso da fatturare, fatturato) e le <strong>attività</strong> scritte qui (sopralluoghi, riunione periodica,
+        prova di evacuazione, altro). <span style="color:#b00">In rosso</span> = da fare con il mese passato. I cicli aperti da più di 12 mesi sono
+        in fondo, «da verificare in ArcLab». ArcLab non cambia: i cicli si chiudono in ArcLab. Clicca sul cliente per contratto, attività, lavoratori e contatti.</p>
+    <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:end;margin-bottom:.6rem">
+        <label>Anno <select id="p-anno"></select></label>
+        <label>Periodo dei servizi
+            <select id="p-mesi">
+                <option value="12">ultimi 12 mesi</option>
+                <option value="24" selected>ultimi 24 mesi</option>
+                <option value="36">ultimi 36 mesi</option>
+                <option value="48">ultimi 48 mesi</option>
+            </select>
+        </label>
+        <label>Servizio <select id="p-servizio"><option value="">tutti</option></select></label>
+        <label>Consulente <select id="p-consulente"><option value="">tutti</option></select></label>
+        <label>Responsabile della prestazione (ArcLab) <select id="p-responsabile"><option value="">tutti</option></select></label>
+        <label style="position:relative">Cliente <input type="search" id="p-testo" autocomplete="off" placeholder="nome, sede, indirizzo, comune, P.IVA, C.F., codice" style="width:18rem" />
+            <div id="p-suggerimenti" class="riquadro suggerimenti-cliente" style="display:none;position:absolute;z-index:20;left:0;top:100%;width:28rem;max-height:22rem;overflow:auto;padding:.2rem;margin:0"></div>
+        </label>
+        <label>Stato <select id="p-stato">
+            <option value="">tutti</option><option value="ritardo">in ritardo</option><option value="dafare">da fare</option>
+            <option value="svolte">con attività svolte</option><option value="senzaattivita">senza attività</option></select></label>
+        <label>Mese <select id="p-mese"><option value="">tutti</option><option value="0">nessun mese</option></select></label>
+        <button type="button" class="pulsante" id="btn-p-cerca">Cerca</button>
+    </div>
+    <div style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-bottom:.6rem">
+        <button type="button" class="pulsante pulsante-tenue" id="btn-p-crea">Crea il programma dell'anno</button>
+        <span class="sottotesto">Per le righe dell'elenco con il contratto compilato crea solo le attività che mancano (sopralluoghi, riunione e prova solo se nel contratto).</span>
+        <a class="pulsante pulsante-tenue" href="/ClientiPerServizio/CicliDaVerificare">Excel dei cicli da verificare in ArcLab</a>
+    </div>
+    <p class="sottotesto" id="msg-programma"></p>
+    <p class="sottotesto" id="p-riepilogo"></p>
+    <div class="tabella-scorrevole">
+        <table class="tabella tabella-stretta">
+            <thead><tr><th style="width:18%">Cliente</th><th>Servizio</th><th>Consulente</th><th>Mese</th><th>Ciclo ArcLab dell'anno</th>
+                <th>Contratto</th><th style="width:28%">Attività</th></tr></thead>
+            <tbody id="corpo-programma"></tbody>
+        </table>
+    </div>
+    <button type="button" class="pulsante pulsante-tenue" id="btn-p-altri" style="display:none">Mostra altri</button>
+    <details style="margin-top:1rem">
+        <summary>Cicli da verificare in ArcLab <span id="p-n-verificare"></span></summary>
+        <p class="sottotesto">Cicli ancora aperti in ArcLab con la data prevista di più di 12 mesi fa (clienti attivi, commesse non chiuse né scadute).
+            Probabilmente il lavoro è stato fatto e il ciclo non è stato chiuso, oppure il cliente non c'è più: vanno sistemati in ArcLab.</p>
+        <table class="tabella tabella-stretta" style="color:#555">
+            <thead><tr><th>Cliente</th><th>Sede</th><th>Servizio</th><th>Commessa</th><th>Incarico</th><th>Responsabile</th><th>Inizio ciclo</th><th>Data prevista</th></tr></thead>
+            <tbody id="corpo-verificare"></tbody>
+        </table>
+    </details>
 </section>
 
 @* 21/12/2026: valutazioni specifiche dei clienti di Sicurezza e RSPP esterno (docs/definizioni/definizione-valutazioni-specifiche.md) *@

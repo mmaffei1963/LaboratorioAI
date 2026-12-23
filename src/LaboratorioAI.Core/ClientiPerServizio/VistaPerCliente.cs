@@ -21,8 +21,9 @@ public static class VistaPerCliente
     /// Servizi del cliente da mostrare, oppure null se il cliente non passa i filtri.
     /// <list type="bullet">
     /// <item><paramref name="servizi"/>: se scelti, il cliente deve averne almeno uno e si mostrano solo quelli.</item>
-    /// <item><paramref name="consulente"/>: il cliente passa se il consulente segue almeno uno dei servizi mostrati; si
-    /// mostrano TUTTI quei servizi, anche quelli seguiti da altri consulenti.</item>
+    /// <item><paramref name="consulente"/>: 22/12/2026 (Lara Ergascov con Laura Bonci, approvato da Mirko): il cliente passa se
+    /// il consulente segue UNO QUALSIASI dei suoi servizi, anche uno non scelto (es. Lara fa Sicurezza: con «RSPP esterno»
+    /// scelto vede i clienti dove l'RSPP lo fattura un collega). Si mostrano solo i servizi scelti, anche se seguiti da altri.</item>
     /// <item><paramref name="manca"/>: il cliente passa solo se NON ha quel servizio.</item>
     /// </list>
     /// </summary>
@@ -31,7 +32,7 @@ public static class VistaPerCliente
         if (!string.IsNullOrEmpty(manca) && c.Servizi.Any(s => s.Macrocategoria == manca)) return null;
         var mostrati = c.Servizi.Where(s => servizi.Count == 0 || servizi.Contains(s.Macrocategoria)).ToList();
         if (mostrati.Count == 0) return null;
-        if (!string.IsNullOrEmpty(consulente) && !mostrati.Any(s => SegueServizio(s, consulente))) return null;
+        if (!string.IsNullOrEmpty(consulente) && !c.Servizi.Any(s => SegueServizio(s, consulente))) return null;
         return mostrati;
     }
 

@@ -3174,3 +3174,49 @@ controllo, con costi veri, margini e confronto con la divisione ANA/ANE di oggi.
   laboratorio»; per Spador nessuna vendita fino alla riga ANA del 31/08/2026 «Rif. offerta dott. Zatterin».
 - DM Europe: lasciata com'è (decisione di Mirko).
 - Nessuna modifica al codice né al database.
+
+## 22/12/2026 — Clienti per servizio: programma attività (richiesta di Lara Ergascov (con Laura Bonci))
+- Nuova scheda **«Programma attività»**. Per ogni cliente e servizio:
+  - il **ciclo ArcLab dell'anno**: data prevista = inizio del ciclo + durata della commessa, come lo scadenzario Access;
+  - lo **stato preso da ArcLab**: da fare, chiuso da fatturare, fatturato;
+  - le **attività** scritte in LaboratorioAI: sopralluoghi, riunione periodica, prova di evacuazione, altro, con stato da fare / svolta / annullata.
+- In rosso: le attività e i cicli da fare con il mese passato.
+- Filtri: anno, servizio, consulente (AZW), **responsabile della prestazione (ArcLab)**, cliente, stato, mese.
+- **Contratto** per cliente e servizio:
+  - sopralluoghi all'anno, scritti a mano (DurataPres non si usa);
+  - riunione periodica e prova di evacuazione, solo se comprese nel contratto.
+- **«Crea il programma dell'anno»** crea solo le attività che mancano.
+- **«Copia il programma dell'anno precedente»** ora copia anche le attività.
+- Nella scheda del cliente: **numero lavoratori** e **contatti**.
+  - Ruoli: datore di lavoro, RLS, referente…
+  - Mai all'AI. Si disattivano, non si cancellano.
+  - I contatti ArcLab si vedono in sola lettura, con le sedi che hanno una commessa.
+- **Cicli da verificare in ArcLab**: aperti con la data prevista di più di 12 mesi fa. Sono a parte, non in rosso.
+  - C'è un Excel scaricabile, con la colonna «Fattura AZW dopo l'inizio del ciclo» (sì/no, senza importi).
+  - Copia in `docs/Cicli_ArcLab_da_verificare.xlsx`: 1.012 cicli (890 sì, 122 no).
+- Elenco: il **mese di lavorazione** è proposto da ArcLab (mese della data prevista). La tendina resta per correggerlo; anche nell'Excel.
+- **Filtro Consulente**: con dei servizi spuntati, il cliente passa se il consulente segue uno qualsiasi dei suoi servizi.
+  - Si vedono solo i servizi spuntati.
+  - Esempio: Lara con «RSPP esterno» vede i suoi 31 clienti di Sicurezza dove l'RSPP lo fattura un collega.
+- Guida: nuove voci «Programma attività», «Cicli da verificare» e «Perché i numeri sono diversi dallo scadenzario di Access».
+- Import notturno: nuova copia in sola lettura dei cicli ArcLab (tabella Prestazioni).
+  - Solo SELECT.
+  - Cicli aperti più quelli degli ultimi 3 anni.
+  - Controllo dell'80% come le altre copie.
+- **Migrazione `ProgrammaAttivitaClienti`**, applicata solo su LaboratorioAI_Test.
+  - 5 tabelle nuove nello schema `clienti`: `PrestazioniServizioArcLab`, `AttivitaProgramma`, `ImpostazioniServizioCliente`,
+    `DatiClienti`, `ContattiClienti`.
+  - Nessuna tabella esistente cambia.
+- 6 test nuovi, 1 cambiato (1246 superati). Provato in Edge su LaboratorioAI_Test; i dati di prova sono stati annullati o disattivati.
+- File:
+  - Core: Entita/ProgrammaAttivita.cs, ClientiPerServizio/ProgrammaAttivita.cs, ClientiPerServizio/VistaPerCliente.cs.
+  - Dati: Configurazioni/ConfigurazioniClientiPerServizio.cs, ContestoLaboratorioAI.cs, Provvigioni/ImportatoreAzw.cs,
+    Migrations/20261222190153_ProgrammaAttivitaClienti.
+  - Web:
+    - Servizi/ServizioProgrammaAttivita.cs, ServizioClientiPerServizio.cs;
+    - Controllers/ProgrammaAttivitaController.cs, ClientiPerServizioController.cs;
+    - Program.cs;
+    - Views/ClientiPerServizio/Index.cshtml, Views/Guide/_ClientiPerServizio.cshtml, Navigazione/Guide.cs;
+    - wwwroot/js/moduli/clienti-programma.js, clienti-per-servizio.js.
+  - tests: ProgrammaAttivitaTest.cs, ClientiPerServizioPiscineTest.cs.
+  - docs: definizioni/definizione-clienti-per-servizio.md.

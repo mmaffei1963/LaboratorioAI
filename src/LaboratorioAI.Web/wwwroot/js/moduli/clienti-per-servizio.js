@@ -3,6 +3,7 @@
 // abbinamenti ai servizi; macrosettori e settori. Nessuna cancellazione: si disattiva.
 // 21/12/2026: scheda «Valutazioni specifiche» in un modulo a parte.
 import { caricaValutazioni } from './clienti-valutazioni.js';
+import { caricaProgramma } from './clienti-programma.js';   // 22/12/2026
 import { casellaCliente } from './ricerca-cliente.js';
 const $ = id => document.getElementById(id);
 const esc = s => (s ?? '').toString().replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -33,7 +34,7 @@ document.querySelectorAll('.scheda').forEach(b => b.addEventListener('click', ()
 function apri(nome) {
     document.querySelectorAll('.pannello').forEach(p => p.style.display = p.id === 'pannello-' + nome ? '' : 'none');
     document.querySelectorAll('.scheda').forEach(b => b.classList.toggle('pulsante-tenue', b.dataset.scheda !== nome));
-    ({ elenco: caricaElenco, valutazioni: caricaValutazioni, macroclienti: caricaMacroClienti, abbinamenti: caricaAbbinamenti, consulenti: caricaConsulenti, commerciali: caricaCommerciali, macrosettori: caricaMacrosettori })[nome]()
+    ({ elenco: caricaElenco, programma: caricaProgramma, valutazioni: caricaValutazioni, macroclienti: caricaMacroClienti, abbinamenti: caricaAbbinamenti, consulenti: caricaConsulenti, commerciali: caricaCommerciali, macrosettori: caricaMacrosettori })[nome]()
         .catch(e => msg($('msg-generale'), e.message, true));
 }
 
@@ -168,9 +169,10 @@ function cellaCommerciale(r) {
         <option value="">nessun commerciale</option>${opz}</select>${c.assegnato ? '<div class="sottotesto">lo segue (scelto qui)</div>' : ''}${avviso}`;
 }
 // 21/12/2026: mese di lavorazione (cliente × servizio, anno scelto), si salva subito.
+// 22/12/2026: senza mese scelto a mano vale quello previsto da ArcLab (inizio ciclo + durata commessa): la tendina lo corregge.
 function cellaMese(r) {
-    return `<select class="sel-mese" data-cliente="${r.idCliente}" data-macro="${esc(r.macrocategoria)}" title="Mese di lavorazione del ${annoProgramma}">
-        <option value="">—</option>${MESI.map((m, i) => `<option value="${i + 1}"${r.mese === i + 1 ? ' selected' : ''}>${m}</option>`).join('')}</select>`;
+    return `<select class="sel-mese" data-cliente="${r.idCliente}" data-macro="${esc(r.macrocategoria)}" title="Mese di lavorazione del ${annoProgramma} (vuoto = quello previsto da ArcLab)">
+        <option value="">${r.meseArcLab ? 'ArcLab: ' + nomeMese(r.meseArcLab) : '—'}</option>${MESI.map((m, i) => `<option value="${i + 1}"${r.mese === i + 1 ? ' selected' : ''}>${m}</option>`).join('')}</select>`;
 }
 
 function disegnaElenco() {
@@ -214,7 +216,7 @@ function disegnaPerCliente() {
             if (!c) return '<td class="sottotesto" style="text-align:center">—</td>';
             if (c.diAltri) return '<td class="sottotesto" style="text-align:center" title="Servizio seguito da un altro consulente">·</td>';
             return `<td${conConsulente() && c.delConsulente ? ` style="${evidenza}"` : ''}>${esc(c.consulenti) || '<span class="sottotesto">non trovato</span>'}
-                <div class="sottotesto">${dataSegno(c.ultima)}</div>${c.mese ? `<div class="sottotesto" title="Mese di lavorazione del ${annoProgramma}">lavorazione: ${nomeMese(c.mese)}</div>` : ''}${c.incongruenza ? `<div style="color:#9a6700" title="${esc(c.incongruenza)}">⚠</div>` : ''}</td>`;
+                <div class="sottotesto">${dataSegno(c.ultima)}</div>${c.mese || c.meseArcLab ? `<div class="sottotesto" title="Mese di lavorazione del ${annoProgramma}">lavorazione: ${nomeMese(c.mese || c.meseArcLab)}${c.mese ? '' : ' (ArcLab)'}</div>` : ''}${c.incongruenza ? `<div style="color:#9a6700" title="${esc(c.incongruenza)}">⚠</div>` : ''}</td>`;
         }).join('')}
         <td style="word-break:break-all">${esc(r.email) || '<span style="color:#b00">nessuna</span>'}</td></tr>`).join('')
         || `<tr><td colspan="${MACRO.length + 5}" class="sottotesto">Nessun cliente con questi filtri.</td></tr>`;
@@ -244,10 +246,10 @@ $('corpo-percliente').addEventListener('change', cambioElenco);
 ['f-anno', 'f-mese', 'f-commerciale'].forEach(id => $(id).addEventListener('change', () => caricaElenco().catch(e => msg($('riepilogo'), e.message, true))));
 $('btn-copia-mesi').addEventListener('click', async () => {
     const anno = Number($('f-anno').value);
-    if (!confirm(`Copio nel ${anno} i mesi di lavorazione del ${anno - 1}? I mesi già scritti nel ${anno} non cambiano.`)) return;
+    if (!confirm(`Copio nel ${anno} i mesi di lavorazione e le attività del programma del ${anno - 1}? Quello già scritto nel ${anno} non cambia.`)) return;
     try {
         const j = await post('/api/clienti-servizio/mesi/copia?anno=' + anno);
-        msg($('msg-mesi'), `Copiati ${j.copiate} mesi dal ${anno - 1}${j.giaPresenti ? `; ${j.giaPresenti} c'erano già e non sono cambiati` : ''}.`);
+        msg($('msg-mesi'), `Copiati ${j.copiate} mesi e ${j.attivita} attività del programma dal ${anno - 1}${j.giaPresenti ? `; ${j.giaPresenti} mesi c'erano già e non sono cambiati` : ''}.`);
         await caricaElenco();
     } catch (x) { msg($('msg-mesi'), x.message, true); }
 });

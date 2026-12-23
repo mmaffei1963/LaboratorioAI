@@ -224,6 +224,53 @@ in `Permessi.Tutti` e `DatiIniziali.Catalogo()`, **non assegnato a nessun ruolo*
   ancora niente (né un mese né un valore svuotato). Una voce d'audit con l'elenco delle righe copiate.
 - Compilano tutti quelli che hanno il permesso «Clienti per servizio».
 
+## 11. Programma attività (22/12/2026, richiesta di Lara Ergascov (con Laura Bonci), approvata da Mirko)
+
+### 11.1 Filtro consulente
+- Con dei servizi spuntati, il cliente passa se il consulente segue **uno qualsiasi** dei suoi servizi (anche uno non spuntato);
+  si mostrano solo i servizi spuntati. Caso di Lara: segue la Sicurezza di 31 clienti con RSPP esterno, dove la riga RSP la
+  fattura un collega (MARCO, STEFAN); prima con «RSPP esterno» spuntato non li vedeva. Il consulente resta quello di AZW (§3).
+
+### 11.2 Cicli ArcLab (tabella Prestazioni)
+- Un ciclo = la prestazione annuale di una commessa di consulenza (5) o formazione (4). Copia notturna in sola lettura
+  `clienti.PrestazioniServizioArcLab`: cicli aperti e cicli iniziati negli ultimi 3 anni (circa 7.900), con il controllo dell'80%
+  come le altre copie (§6.1).
+- **Data prevista = inizio del ciclo + `commessa.Durata`** (365 giorni se manca o è 0), come lo scadenzario Access.
+- **Stato da ArcLab**: *fatturato* (data fattura), *chiuso, da fatturare* (data fine senza data fattura), *da fare* (aperto).
+  Aperto con la data prevista di più di 12 mesi fa = **«da verificare in ArcLab»**: a parte, non in rosso (decisione di Mirko, opzione b).
+- Responsabile = `Prestazioni.IdResponsabilePrestazione` → mansione → Organico. È un filtro della scheda.
+- Restano le commesse con **scadenza futura** (Access mostra solo quelle senza scadenza). Non si mostrano i cicli aperti di
+  commesse chiuse o scadute, di sedi non in uso o di clienti non attivi.
+- **DurataPres non si usa** (compilata in pochi casi): il numero dei sopralluoghi si scrive a mano.
+- **Mese previsto** = mese della data prevista del ciclo dell'anno. Nell'Elenco è il mese di lavorazione proposto; il mese
+  scelto a mano (§9.4) lo corregge.
+
+### 11.3 Tabelle di LaboratorioAI (schema clienti, migrazione `ProgrammaAttivitaClienti`)
+- `AttivitaProgramma`: cliente, sede facoltativa, servizio, anno, commessa ArcLab facoltativa, tipo (Sopralluogo, Riunione periodica,
+  Prova di evacuazione, Altro), descrizione, mese previsto, stato (da fare / svolta con data e consulente / annullata), note,
+  origine (Automatica, Copia, Manuale). Non si cancella: si annulla.
+- `ImpostazioniServizioCliente`: per cliente e servizio, sopralluoghi all'anno (a mano), riunione periodica e prova di evacuazione
+  **comprese nel contratto** (sì/no).
+- `DatiClienti`: numero dei lavoratori.
+- `ContattiClienti`: nome, ruolo (Datore di lavoro, RLS, Referente, ASPP, Preposto, Addetto emergenze, Medico competente, Altro),
+  sede facoltativa, telefono, email, note, attivo. Si disattiva, non si cancella. **Mai all'AI.** I contatti ArcLab si vedono in sola lettura.
+- Audit su ogni modifica (per i contatti solo nome e ruolo).
+
+### 11.4 Automatismi
+- **«Crea il programma dell'anno»** (per le righe filtrate con il contratto compilato, o per una riga): crea solo le attività che
+  mancano. N sopralluoghi distribuiti nell'anno dal mese di lavorazione (es. 2 da marzo = marzo e settembre); riunione periodica e
+  prova di evacuazione solo se comprese nel contratto, nel mese di lavorazione. Un'attività annullata conta come presente.
+- **«Copia il programma dell'anno precedente»** copia anche le attività non annullate, come «da fare», con lo stesso mese; per ogni
+  tipo solo quelle che mancano.
+- **In rosso**: attività da fare con il mese passato (senza mese: con l'anno passato) e cicli ArcLab da fare con il mese della data prevista passato.
+
+### 11.5 Cicli da verificare
+- Excel **«Cicli_ArcLab_da_verificare.xlsx»** (pulsante nella scheda; copia del 22/12/2026 in `docs`): cliente, codice AZW, sede,
+  servizio, commessa, incarico, responsabile, inizio ciclo, data prevista e **«Fattura AZW dopo l'inizio del ciclo»** (sì/no, senza
+  importi: fattura a quel cliente con una riga dello stesso servizio, regole del §1.1).
+- Al 22/12/2026: 1.012 cicli (890 con fattura dopo l'inizio, 122 senza); 966 di Vaccarini e 38 di Giulini; quasi tutti Legionella
+  (891). La scheda ne mostra 863: solo i clienti con un servizio nel periodo scelto.
+
 ## 8. Fuori da questa fase (punti aperti)
 
 - **Invio delle circolari** (es. liste e campagne Brevo con disiscrizione) e **verifica del consenso privacy**: rimandati

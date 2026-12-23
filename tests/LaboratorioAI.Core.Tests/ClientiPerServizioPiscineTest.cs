@@ -131,10 +131,14 @@ public class VistaPerClienteTest
     }
 
     [Fact]
-    public void Consulente_ConServiziScelti_ContaSoloQuelli()
+    // 22/12/2026 (Lara Ergascov con Laura Bonci): il consulente conta su TUTTI i servizi del cliente; si mostrano solo quelli scelti.
+    public void Consulente_ConServiziScelti_ContaQualsiasiServizio()
     {
-        var c = C(S(Macrocategorie.Sicurezza, "ROSSI"), S(Macrocategorie.Privacy, "BIANCHI"));
-        Assert.Null(VistaPerCliente.Servizi(c, new HashSet<string> { Macrocategorie.Privacy }, "ROSSI", null));
+        var c = C(S(Macrocategorie.Sicurezza, "ROSSI"), S(Macrocategorie.RsppEsterno, "BIANCHI"));
+        var r = VistaPerCliente.Servizi(c, new HashSet<string> { Macrocategorie.RsppEsterno }, "ROSSI", null);
+        Assert.NotNull(r);
+        Assert.Equal(Macrocategorie.RsppEsterno, Assert.Single(r!).Macrocategoria);   // solo il servizio scelto
+        Assert.Null(VistaPerCliente.Servizi(c, new HashSet<string> { Macrocategorie.RsppEsterno }, "VERDI", null));
     }
 
     [Fact]

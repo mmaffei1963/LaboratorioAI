@@ -197,3 +197,77 @@ public class ConfigurazioneValutazioneCliente : IEntityTypeConfiguration<Valutaz
         e.HasOne<TipoValutazione>().WithMany().HasForeignKey(x => x.IdTipoValutazione).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+// 22/12/2026: programma attività (definizione-clienti-per-servizio.md §11): copia dei cicli ArcLab e tabelle di LaboratorioAI.
+public class ConfigurazionePrestazioneServizioArcLab : IEntityTypeConfiguration<PrestazioneServizioArcLab>
+{
+    public void Configure(EntityTypeBuilder<PrestazioneServizioArcLab> e)
+    {
+        e.ToTable("PrestazioniServizioArcLab", "clienti");
+        e.HasKey(x => x.IdPrestazioneServizioArcLab);
+        e.Property(x => x.DescrizioneIncarico).HasMaxLength(500);
+        e.Property(x => x.Responsabile).HasMaxLength(100);
+        e.Property(x => x.CommessaResponsabile).HasMaxLength(20);
+        e.HasIndex(x => x.IdInsediamento);
+        e.HasIndex(x => x.IdCommessa);
+    }
+}
+
+public class ConfigurazioneAttivitaProgramma : IEntityTypeConfiguration<AttivitaProgramma>
+{
+    public void Configure(EntityTypeBuilder<AttivitaProgramma> e)
+    {
+        e.ToTable("AttivitaProgramma", "clienti");
+        e.HasKey(x => x.IdAttivitaProgramma);
+        e.Property(x => x.Macrocategoria).HasMaxLength(20).IsRequired();
+        e.Property(x => x.Descrizione).HasMaxLength(300);
+        e.Property(x => x.DataSvolta).HasColumnType("date");
+        e.Property(x => x.ConsulenteSvolta).HasMaxLength(100);
+        e.Property(x => x.Note).HasMaxLength(500);
+        e.Property(x => x.Origine).HasMaxLength(20).IsRequired();
+        e.Property(x => x.NomeUtenteCreazione).HasMaxLength(100);
+        e.Property(x => x.NomeUtenteModifica).HasMaxLength(100);
+        e.HasIndex(x => new { x.IdClienteArcLab, x.Macrocategoria, x.Anno });
+        e.HasIndex(x => x.Anno);
+    }
+}
+
+public class ConfigurazioneImpostazioniServizioCliente : IEntityTypeConfiguration<ImpostazioniServizioCliente>
+{
+    public void Configure(EntityTypeBuilder<ImpostazioniServizioCliente> e)
+    {
+        e.ToTable("ImpostazioniServizioCliente", "clienti");
+        e.HasKey(x => x.IdImpostazioniServizioCliente);
+        e.Property(x => x.Macrocategoria).HasMaxLength(20).IsRequired();
+        e.Property(x => x.NomeUtenteModifica).HasMaxLength(100);
+        e.HasIndex(x => new { x.IdClienteArcLab, x.Macrocategoria }).IsUnique();
+    }
+}
+
+public class ConfigurazioneDatiCliente : IEntityTypeConfiguration<DatiCliente>
+{
+    public void Configure(EntityTypeBuilder<DatiCliente> e)
+    {
+        e.ToTable("DatiClienti", "clienti");
+        e.HasKey(x => x.IdDatiCliente);
+        e.Property(x => x.NomeUtenteModifica).HasMaxLength(100);
+        e.HasIndex(x => x.IdClienteArcLab).IsUnique();
+    }
+}
+
+public class ConfigurazioneContattoCliente : IEntityTypeConfiguration<ContattoCliente>
+{
+    public void Configure(EntityTypeBuilder<ContattoCliente> e)
+    {
+        e.ToTable("ContattiClienti", "clienti");
+        e.HasKey(x => x.IdContattoCliente);
+        e.Property(x => x.Nome).HasMaxLength(150).IsRequired();
+        e.Property(x => x.Ruolo).HasMaxLength(50).IsRequired();
+        e.Property(x => x.Telefono).HasMaxLength(50);
+        e.Property(x => x.Email).HasMaxLength(150);
+        e.Property(x => x.Note).HasMaxLength(300);
+        e.Property(x => x.Attivo).HasDefaultValue(true);
+        e.Property(x => x.NomeUtenteModifica).HasMaxLength(100);
+        e.HasIndex(x => x.IdClienteArcLab);
+    }
+}

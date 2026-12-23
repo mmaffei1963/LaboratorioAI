@@ -46,7 +46,7 @@ public static class Guide
             "Un cliente telefona e chiede il codice per entrare nel portale: trovarlo e inviarlo all'email registrata.",
             new[] { "/CodicePortale" }, Permessi.ClientiCodicePortale, new DateOnly(2026, 12, 16)),
         new("ClientiPerServizio", "Clienti per servizio",
-            "Trovare i clienti per servizio acquistato, chi esegue il lavoro, responsabile e macrosettore; scaricare l'Excel; confermare i macrosettori; valutazioni specifiche in scadenza (DVR, rumore, stress…).",
+            "Trovare i clienti per servizio acquistato, chi esegue il lavoro, responsabile e macrosettore; scaricare l'Excel; confermare i macrosettori; valutazioni specifiche in scadenza (DVR, rumore, stress…); programma attività (sopralluoghi, riunioni, prove di evacuazione).",
             new[] { "/ClientiPerServizio" }, Permessi.ClientiPerServizio, new DateOnly(2026, 12, 16)),
         new("ClientiDaSeguire", "Clienti da seguire",
             "Chi chiamare: clienti in calo, Legionella in ritardo, richiami in scadenza; come segnare telefonate e visite.",

@@ -127,6 +127,7 @@ public sealed class ImportatoreAzw
                 if (insediamenti is not null) await _db.InsediamentiArcLab.ExecuteDeleteAsync(ct);
                 if (copie.Contatti is not null) await _db.ContattiArcLab.ExecuteDeleteAsync(ct);
                 if (copie.Commesse is not null) await _db.CommesseServizioArcLab.ExecuteDeleteAsync(ct);
+                if (copie.Prestazioni is not null) await _db.PrestazioniServizioArcLab.ExecuteDeleteAsync(ct);   // 22/12/2026
                 await _db.CampioniInsediamentiArcLab.ExecuteDeleteAsync(ct);
                 await _db.PrestazioniInsediamentiArcLab.ExecuteDeleteAsync(ct);
                 await _db.AzwClienti.ExecuteDeleteAsync(ct);
@@ -161,6 +162,7 @@ public sealed class ImportatoreAzw
                 if (insediamenti is not null) _db.InsediamentiArcLab.AddRange(insediamenti);
                 if (copie.Contatti is not null) _db.ContattiArcLab.AddRange(copie.Contatti);
                 if (copie.Commesse is not null) _db.CommesseServizioArcLab.AddRange(copie.Commesse);
+                if (copie.Prestazioni is not null) _db.PrestazioniServizioArcLab.AddRange(copie.Prestazioni);
                 _db.CampioniInsediamentiArcLab.AddRange(campioniIns);
                 _db.PrestazioniInsediamentiArcLab.AddRange(prestazioniIns);
                 _db.AzwClienti.AddRange(dati.Anagrafiche);
@@ -307,7 +309,7 @@ public sealed class ImportatoreAzw
 
     /// <summary>Copie ArcLab per «Clienti per servizio»: null = non aggiornare quella tabella (motivo in <c>Motivi</c>).</summary>
     private sealed record CopieClientiPerServizio(List<InsediamentoArcLab>? Insediamenti, List<ContattoSedeArcLab>? Contatti,
-        List<CommessaServizioArcLab>? Commesse, List<string> Motivi);
+        List<CommessaServizioArcLab>? Commesse, List<PrestazioneServizioArcLab>? Prestazioni, List<string> Motivi);
 
     /// <summary>
     /// 16/12/2026: legge sedi (con cliente attivo, email, «non in uso»), contatti e commesse di consulenza e formazione con
@@ -339,7 +341,9 @@ public sealed class ImportatoreAzw
         var ins = await Leggi("sedi", () => LeggiInsediamentiArcLabAsync(ct), () => _db.InsediamentiArcLab.CountAsync(ct));
         var con = await Leggi("contatti", () => LeggiContattiArcLabAsync(ct), () => _db.ContattiArcLab.CountAsync(ct));
         var com = await Leggi("commesse di consulenza", () => LeggiCommesseServizioArcLabAsync(ct), () => _db.CommesseServizioArcLab.CountAsync(ct));
-        return new CopieClientiPerServizio(ins, con, com, motivi);
+        // 22/12/2026: cicli annuali (Prestazioni) per il programma attività.
+        var pre = await Leggi("cicli delle commesse", () => LeggiPrestazioniServizioArcLabAsync(ct), () => _db.PrestazioniServizioArcLab.CountAsync(ct));
+        return new CopieClientiPerServizio(ins, con, com, pre, motivi);
     }
 
     /// <summary>Contatti delle sedi (solo per la pagina e l'Excel: mai all'AI). ArcLab è letto, mai scritto.</summary>
@@ -359,6 +363,44 @@ public sealed class ImportatoreAzw
         using var cn = await _arcLab.ApriAsync(ct);
         var adesso = DateTime.UtcNow;
         var righe = (await cn.QueryAsync<ContattoSedeArcLab>(new CommandDefinition(sql, cancellationToken: ct, commandTimeout: 300))).ToList();
+        foreach (var r in righe) r.DataLettura = adesso;
+        return righe;
+    }
+
+    /// <summary>
+    /// 22/12/2026 (programma attività, definizione-clienti-per-servizio.md §11): cicli annuali (Prestazioni) delle commesse di
+    /// consulenza (5) e formazione (4) con data, aperti o iniziati negli ultimi 3 anni. Data prevista = inizio + commessa.Durata
+    /// (365 se manca o è 0), come lo scadenzario Access. Responsabile = Prestazioni.IdResponsabilePrestazione → mansione → Organico.
+    /// ArcLab è letto, mai scritto.
+    /// </summary>
+    private async Task<List<PrestazioneServizioArcLab>> LeggiPrestazioniServizioArcLabAsync(CancellationToken ct)
+    {
+        const string sql = """
+            WITH TI AS (
+                SELECT DescrIncarico, MIN(ID_Tipo_Incarico) AS IdTipoIncarico FROM dbo.Tipi_Incarico GROUP BY DescrIncarico
+            )
+            SELECT p.IdPrestazione, p.IdCommessa, c.IDInsediamento AS IdInsediamento, c.IdTipoCommessa, ti.IdTipoIncarico,
+                   NULLIF(LEFT(LTRIM(RTRIM(CAST(c.DescrIncarico AS nvarchar(600)))), 500), '') AS DescrizioneIncarico,
+                   p.DataInizioPres AS DataInizio, p.DataFinePres AS DataFine, p.DataFattura,
+                   TRY_CONVERT(int, c.Durata) AS DurataCommessa,
+                   DATEADD(day, CASE WHEN TRY_CONVERT(int, c.Durata) > 0 THEN TRY_CONVERT(int, c.Durata) ELSE 365 END,
+                           CAST(p.DataInizioPres AS date)) AS DataPrevista,
+                   o.IdOrganico AS IdOrganicoResponsabile,
+                   NULLIF(LEFT(LTRIM(RTRIM(CONCAT(CAST(o.CognomeOrg AS nvarchar(100)), ' ', CAST(o.NomeOrg AS nvarchar(100))))), 100), '') AS Responsabile,
+                   NULLIF(LEFT(LTRIM(RTRIM(CAST(o.Commessa AS nvarchar(50)))), 20), '') AS CommessaResponsabile,
+                   CAST(ISNULL(c.Chiuso, 0) AS bit) AS CommessaChiusa, c.DataScadenzaInc AS ScadenzaCommessa
+            FROM dbo.Prestazioni p
+            JOIN dbo.commessa c       ON c.IdCommessa = p.IdCommessa
+            LEFT JOIN TI ti           ON ti.DescrIncarico = c.DescrIncarico
+            LEFT JOIN dbo.mansione m  ON m.IdMansione = p.IdResponsabilePrestazione
+            LEFT JOIN dbo.Organico o  ON o.IdOrganico = m.IdOrganico
+            WHERE c.IdTipoCommessa IN (4, 5) AND c.DataCommessa IS NOT NULL AND c.IDInsediamento IS NOT NULL
+              AND p.DataInizioPres IS NOT NULL
+              AND (p.DataFinePres IS NULL OR p.DataInizioPres >= DATEADD(year, -3, CAST(GETDATE() AS date)))
+            """;
+        using var cn = await _arcLab.ApriAsync(ct);
+        var adesso = DateTime.UtcNow;
+        var righe = (await cn.QueryAsync<PrestazioneServizioArcLab>(new CommandDefinition(sql, cancellationToken: ct, commandTimeout: 300))).ToList();
         foreach (var r in righe) r.DataLettura = adesso;
         return righe;
     }

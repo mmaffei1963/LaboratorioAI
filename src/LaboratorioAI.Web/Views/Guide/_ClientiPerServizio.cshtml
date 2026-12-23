@@ -1,7 +1,8 @@
 @model LaboratorioAI.Web.Navigazione.Guida
 @* Guida «Clienti per servizio» (16/12/2026, docs/definizioni/definizione-clienti-per-servizio.md).
    19/12/2026: Piscine, Consulente, Responsabile del cliente (zona AZW), vista per cliente, servizio mancante.
-   21/12/2026: RSPP esterno, Commerciale («lo seguo io»), Consulente sicurezza, mese di lavorazione. *@
+   21/12/2026: RSPP esterno, Commerciale («lo seguo io»), Consulente sicurezza, mese di lavorazione.
+   22/12/2026: programma attività, mese previsto da ArcLab, filtro consulente su tutti i servizi del cliente. *@
 
 <div class="guida-intro">
     <p><strong>A cosa serve.</strong> Trovare i clienti per servizio acquistato: <strong>Legionella</strong> (solo consulenza),
@@ -81,14 +82,57 @@
     <summary>Programmare il mese di lavorazione dei servizi</summary>
     <ol class="passi">
         <li>Sopra l'elenco scegli l'<strong>anno del programma</strong> (di solito l'anno in corso).</li>
-        <li>Nella vista «una riga per cliente e servizio», colonna <strong>Mese di lavorazione</strong>, scegli il mese: si salva subito.
-            «—» toglie il mese.</li>
+        <li>Il mese è già proposto da <strong>ArcLab</strong>: è il mese della data prevista del ciclo (inizio del ciclo + durata della
+            commessa). Nella tendina si legge «ArcLab: marzo».</li>
+        <li>Se il mese di ArcLab non va bene, nella colonna <strong>Mese di lavorazione</strong> scegli quello giusto: si salva subito e vale più
+            di quello di ArcLab. La prima voce della tendina toglie la correzione (torna quello di ArcLab).</li>
         <li>Per vedere i lavori di un mese usa il filtro <strong>Mese di lavorazione</strong> («nessun mese» = quelli ancora da programmare).
             Con <strong>Ordine: mese di lavorazione</strong> l'elenco va da gennaio a dicembre. Anche l'Excel ha il mese.</li>
         <li>A inizio anno premi <span class="tasto">Copia il programma dell'anno precedente</span>: i mesi dell'anno prima vengono
-            copiati dove non hai ancora scritto niente. Quello che hai già scritto non cambia.</li>
+            copiati dove non hai ancora scritto niente, insieme alle attività del programma (come «da fare»). Quello che hai già scritto non cambia.</li>
     </ol>
     <p class="dopo">Nella vista «una riga per cliente» il mese si legge nella cella del servizio («lavorazione: marzo»). Ogni modifica resta nel registro delle operazioni.</p>
+</details>
+
+<details class="situazione">
+    <summary>Programma attività: cosa devo fare quest'anno per i miei clienti</summary>
+    <ol class="passi">
+        <li>Apri la scheda <strong>Programma attività</strong> e scegli l'<strong>anno</strong>. Per trovare i tuoi clienti scegli il tuo nome in
+            <strong>Responsabile della prestazione (ArcLab)</strong> (chi è scritto nel ciclo ArcLab) oppure in <strong>Consulente</strong> (chi fattura in AZW).</li>
+        <li>Ogni riga è un cliente con un servizio. <strong>Ciclo ArcLab dell'anno</strong>: data prevista (inizio del ciclo + durata della commessa)
+            e stato preso da ArcLab: <em>da fare</em>, <em>chiuso, da fatturare</em>, <em>fatturato</em>.</li>
+        <li>Clicca sul nome del cliente. In <strong>Contratto</strong> scrivi quanti <strong>sopralluoghi all'anno</strong> e spunta
+            <strong>riunione periodica</strong> e <strong>prova di evacuazione</strong> solo se sono comprese nel contratto. Premi
+            <span class="tasto">Crea le attività che mancano</span>: i sopralluoghi si distribuiscono nell'anno partendo dal mese di lavorazione.</li>
+        <li>Quando fai un'attività, metti <strong>svolta</strong> con la data e premi Salva. Un'attività che non si fa più si mette
+            <strong>annullata</strong> (non si cancella). Con l'ultima riga aggiungi un'attività a mano (anche «Altro», con la descrizione).</li>
+        <li><span style="color:#b00">In rosso</span>: attività o ciclo ancora da fare con il mese già passato. Il filtro <strong>Stato: in ritardo</strong> le mostra tutte.</li>
+        <li>Il pulsante <span class="tasto">Crea il programma dell'anno</span> fa la stessa cosa per tutte le righe dell'elenco che hanno il contratto
+            compilato. Puoi premerlo più volte: crea solo quello che manca.</li>
+    </ol>
+    <p class="dopo">Nella stessa scheda del cliente puoi scrivere il <strong>numero dei lavoratori</strong> e i <strong>contatti</strong> (datore di lavoro, RLS,
+        referente…). I contatti di ArcLab si vedono soltanto: si cambiano in ArcLab. I contatti non vanno mai all'AI.</p>
+</details>
+
+<details class="situazione">
+    <summary>Cicli da verificare in ArcLab</summary>
+    <p>In fondo alla scheda <em>Programma attività</em> ci sono i cicli ancora <strong>aperti</strong> in ArcLab con la data prevista di
+        <strong>più di 12 mesi fa</strong>. Non sono in rosso: quasi sempre il lavoro è stato fatto (o il cliente non c'è più) e il ciclo
+        non è stato chiuso. Vanno sistemati in ArcLab. Il pulsante <span class="tasto">Excel dei cicli da verificare in ArcLab</span> li
+        scarica tutti, con la colonna «Fattura AZW dopo l'inizio del ciclo» (sì/no) che aiuta a capire se il lavoro è stato fatto.</p>
+</details>
+
+<details class="situazione">
+    <summary>Perché i numeri sono diversi dallo scadenzario di Access</summary>
+    <p>La data prevista si calcola come in Access (inizio del ciclo + durata della commessa; se la durata manca, 365 giorni). I numeri
+        possono comunque essere diversi perché:</p>
+    <ul>
+        <li>qui restano anche le commesse con una <strong>scadenza futura</strong> (Access mostra solo quelle senza scadenza);</li>
+        <li>qui non ci sono le commesse <strong>chiuse</strong> o già <strong>scadute</strong>, i clienti <strong>non attivi</strong> e le sedi «non in uso»;</li>
+        <li>qui ci sono solo i clienti con il servizio nel periodo scelto (es. ultimi 24 mesi) e i servizi riconosciuti (Legionella, Sicurezza…);</li>
+        <li>i cicli aperti da più di 12 mesi sono a parte («da verificare in ArcLab»);</li>
+        <li>i dati sono quelli della <strong>notte</strong>: un ciclo chiuso oggi in ArcLab si vede chiuso domani.</li>
+    </ul>
 </details>
 
 <details class="situazione">
@@ -96,6 +140,8 @@
     <ol class="passi">
         <li>Scegli il <strong>Consulente</strong> e premi <span class="tasto">Cerca</span>: escono i clienti in cui segue almeno un servizio,
             con <strong>tutti</strong> i loro servizi, anche quelli seguiti da altri consulenti.</li>
+        <li>Se spunti dei servizi, il cliente esce lo stesso se il consulente segue <strong>un altro</strong> suo servizio. Esempio: Lara segue
+            la Sicurezza; con «RSPP esterno» spuntato vede i suoi clienti dove l'RSPP lo fattura un collega. Si vedono solo i servizi spuntati.</li>
         <li>I servizi seguiti da lui sono evidenziati in giallo.</li>
         <li>Per vedere <strong>solo</strong> i servizi che segue lui, spunta <strong>solo i servizi del consulente</strong> (si può
             spuntare solo dopo aver scelto il consulente). Nella vista «una riga per cliente» i servizi seguiti da altri consulenti
