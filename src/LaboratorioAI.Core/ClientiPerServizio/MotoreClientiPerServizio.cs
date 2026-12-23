@@ -41,8 +41,10 @@ public sealed class DatiClientiPerServizio
 /// <param name="NonConsulente">19/12/2026: commessa segnata «non è un consulente» (non va nel filtro Consulente).</param>
 public sealed record EsecutoreServizio(string Codice, string Nome, int Righe, bool NonConsulente = false);
 
+/// <param name="SediArcLab">23/12/2026 (lavoro per sede): sedi con una commessa ArcLab attiva del servizio → ultima attività
+/// su quella sede. Vuoto = servizio che risulta solo da AZW.</param>
 public sealed record ServizioCliente(string Macrocategoria, bool CommessaAttiva, bool FattureNelPeriodo, IReadOnlyList<EsecutoreServizio> Esecutori,
-    DateTime? UltimaFattura, DateTime? UltimaAttivitaArcLab, string? Incongruenza);
+    DateTime? UltimaFattura, DateTime? UltimaAttivitaArcLab, string? Incongruenza, IReadOnlyDictionary<int, DateTime>? SediArcLab = null);
 
 public sealed record ClienteConServizi(ClienteServizi Cliente, string? Zona, string? Responsabile, IReadOnlyList<string> Email,
     IReadOnlyList<ServizioCliente> Servizi);
@@ -101,6 +103,7 @@ public static class MotoreClientiPerServizio
         // ── Commesse ArcLab attive ──
         var clientePerSede = d.Clienti.SelectMany(c => c.Sedi.Select(s => (s.IdInsediamento, c))).ToDictionary(x => x.IdInsediamento, x => x.c);
         var arclab = new Dictionary<int, Dictionary<string, DateTime>>();   // cliente → macro → ultima attività
+        var perSede = new Dictionary<(int Cliente, string Macro), Dictionary<int, DateTime>>();   // 23/12/2026: sede → ultima attività
         foreach (var c in d.Commesse)
         {
             if (c.IdTipoCommessa == 3) continue;
@@ -122,6 +125,8 @@ public static class MotoreClientiPerServizio
             else { Conta("commesse senza attività nel periodo"); continue; }
             if (!arclab.TryGetValue(cli.IdClienteArcLab, out var m)) arclab[cli.IdClienteArcLab] = m = new();
             m[macro] = m.TryGetValue(macro, out var prec) && prec > attivita ? prec : attivita;
+            if (!perSede.TryGetValue((cli.IdClienteArcLab, macro), out var ps)) perSede[(cli.IdClienteArcLab, macro)] = ps = new();
+            ps[c.IdInsediamento] = ps.TryGetValue(c.IdInsediamento, out var precS) && precS > attivita ? precS : attivita;
         }
 
         // ── Incrocio per cliente ArcLab attivo ──
@@ -148,7 +153,8 @@ public static class MotoreClientiPerServizio
                 string? incongruenza = haA && !haF ? "Commessa attiva ma nessuna fattura nel periodo"
                     : haF && !haA ? "Fatture senza commessa ArcLab attiva" : null;
                 if (m == Macrocategorie.Formazione) incongruenza = null;   // la formazione non si registra più in ArcLab
-                return new ServizioCliente(m, haA, haF, esecutori, haF ? fatt![m].Ultima : null, haA ? arc![m] : null, incongruenza);
+                return new ServizioCliente(m, haA, haF, esecutori, haF ? fatt![m].Ultima : null, haA ? arc![m] : null, incongruenza,
+                    perSede.TryGetValue((cli.IdClienteArcLab, m), out var sedi) ? sedi : null);
             }).ToList();
             (string? Zona, string? Email) azw = cod is not null && d.AnagraficaAzw.TryGetValue(cod, out var z) ? z : (null, null);
             var zona = string.IsNullOrWhiteSpace(azw.Zona) ? null : azw.Zona.Trim().ToUpperInvariant();

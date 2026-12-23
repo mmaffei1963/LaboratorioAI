@@ -39,8 +39,8 @@ public class AttivitaProgramma
 {
     public int IdAttivitaProgramma { get; set; }
     public int IdClienteArcLab { get; set; }
-    /// <summary>Sede ArcLab (facoltativa).</summary>
-    public int? IdInsediamento { get; set; }
+    /// <summary>Sede ArcLab della riga. 23/12/2026 (lavoro per sede): obbligatoria, 0 = «sede non indicata».</summary>
+    public int IdInsediamento { get; set; }
     public string Macrocategoria { get; set; } = "";
     public int Anno { get; set; }
     /// <summary>Commessa ArcLab collegata (facoltativa).</summary>
@@ -61,12 +61,18 @@ public class AttivitaProgramma
     public string? NomeUtenteModifica { get; set; }
 }
 
-/// <summary>Cosa prevede il contratto di un cliente per un servizio: sopralluoghi all'anno, riunione periodica, prova di evacuazione.</summary>
-public class ImpostazioniServizioCliente
+/// <summary>Cosa prevede il contratto di una sede per un servizio: sopralluoghi all'anno, riunione periodica, prova di evacuazione.
+/// 23/12/2026 (lavoro per sede, Lara Ergascov con Laura Bonci, approvato da Mirko): per sede (0 = «sede non indicata»),
+/// con il consulente di riferimento scelto a mano.</summary>
+public class ImpostazioniServizioSede
 {
-    public int IdImpostazioniServizioCliente { get; set; }
+    public int IdImpostazioniServizioSede { get; set; }
     public int IdClienteArcLab { get; set; }
+    /// <summary>Sede ArcLab; 0 = «sede non indicata» (servizio che risulta solo da AZW su un cliente con più sedi).</summary>
+    public int IdInsediamento { get; set; }
     public string Macrocategoria { get; set; } = "";
+    /// <summary>Codice della commessa AZW del consulente di riferimento (es. LARA). Vuoto = automatico (responsabile ArcLab, poi AZW).</summary>
+    public string? CodiceConsulenteRiferimento { get; set; }
     public byte? SopralluoghiAnno { get; set; }
     public bool RiunioneInContratto { get; set; }
     public bool ProvaEvacuazioneInContratto { get; set; }
@@ -74,11 +80,12 @@ public class ImpostazioniServizioCliente
     public string? NomeUtenteModifica { get; set; }
 }
 
-/// <summary>Dati del cliente scritti in LaboratorioAI (per ora il numero dei lavoratori).</summary>
-public class DatiCliente
+/// <summary>Dati di una sede scritti in LaboratorioAI (per ora il numero dei lavoratori). 23/12/2026: per sede (0 = «sede non indicata»).</summary>
+public class DatiSede
 {
-    public int IdDatiCliente { get; set; }
+    public int IdDatiSede { get; set; }
     public int IdClienteArcLab { get; set; }
+    public int IdInsediamento { get; set; }
     public int? NumeroLavoratori { get; set; }
     public DateTime DataUltimaModifica { get; set; } = DateTime.UtcNow;
     public string? NomeUtenteModifica { get; set; }
@@ -89,6 +96,7 @@ public class ContattoCliente
 {
     public int IdContattoCliente { get; set; }
     public int IdClienteArcLab { get; set; }
+    /// <summary>Sede (facoltativa): vuota = vale per tutte le sedi del cliente (es. il titolare).</summary>
     public int? IdInsediamento { get; set; }
     public string Nome { get; set; } = "";
     public string Ruolo { get; set; } = "";

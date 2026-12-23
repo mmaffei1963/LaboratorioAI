@@ -271,6 +271,57 @@ in `Permessi.Tutti` e `DatiIniziali.Catalogo()`, **non assegnato a nessun ruolo*
 - Al 22/12/2026: 1.012 cicli (890 con fattura dopo l'inizio, 122 senza); 966 di Vaccarini e 38 di Giulini; quasi tutti Legionella
   (891). La scheda ne mostra 863: solo i clienti con un servizio nel periodo scelto.
 
+## 12. Lavoro per sede (23/12/2026, richiesta di Lara Ergascov (con Laura Bonci), approvata da Mirko)
+
+I consulenti lavorano per **insediamento (sede)**, non per cliente. Prova di confronto con lo scadenzario Access: Raganelli, 09/12/2026.
+Questa sezione cambia in parte il §11 (righe per cliente) e il §9.4 (mese di lavorazione).
+
+### 12.1 Righe per sede
+- Elenco, vista «una riga per cliente e sede» (era «per cliente») e Programma attività: **una riga per cliente + sede + servizio**
+  quando la sede è nota da ArcLab (commessa attiva del servizio su quella sede).
+- I servizi che risultano **solo da AZW** (la fattura non dice la sede) vanno sull'unica sede del cliente; se il cliente ha più sedi
+  diventano **«sede non indicata»** (sede 0). Per i clienti con una sola sede non cambia niente di visibile.
+- Le fatture AZW di un servizio con commesse ArcLab valgono per tutte le sedi di quel servizio.
+- Al 23/12/2026 (24 mesi): 4.310 righe (erano 3.910), 2.166 sedi, 1.804 clienti. Righe «sede non indicata»: 185, di cui 114 di Formazione.
+
+### 12.2 Consulente della riga e filtro
+1. Consulente di riferimento scelto a mano nel contratto della sede (codice della commessa AZW, es. LARA).
+2. Altrimenti il **responsabile ArcLab dell'ultimo ciclo** della sede per quel servizio (Organico.Commessa, es. Ergascov Lara = LARA).
+3. Altrimenti le commesse AZW del servizio (§3). La Formazione resta all'«Ufficio formazione».
+- Filtro consulente **per sede**: la sede passa se il consulente ne segue un servizio (§11.1 applicato alla sede). Con Lara, di
+  Raganelli escono Pesaro e Montelabbate, e solo la Sicurezza è sua (HACCP De Angelis, Privacy Bonci).
+- Filtro e colonna **«Sede»** (nome, indirizzo o comune) nell'Elenco, nel Programma e negli Excel (colonna «Sede» in fondo).
+
+### 12.3 Mese di lavorazione della riga
+Per ogni sede vale, in quest'ordine:
+1. la **prossima attività da fare** del programma (il mese più piccolo tra quelle da fare);
+2. il **mese scelto a mano** (resta per cliente e servizio, tabella `MesiLavorazione`, vale per tutte le sedi);
+3. il **ciclo ArcLab da fare** dell'anno (il primo); se nessun ciclo è da fare, il mese dell'ultimo ciclo con «(fatturato)»
+   (o «(da fatturare)» se è chiuso e non ancora fatturato).
+- Prima il mese ArcLab era il primo dell'anno anche se già fatturato (Raganelli mostrava «settembre»). Ora: Montelabbate Sicurezza
+  «dicembre» (Planimetrie 09/12 da fare), HACCP «novembre» (05/11 da fare); Pesaro «settembre (fatturato)».
+
+### 12.4 Cicli nella cella
+- Ogni ciclo mostra data prevista, **incarico abbreviato** («Gestione sicurezza», «DVR», «Piano di emergenza», «Planimetrie»,
+  «Manuale HACCP», «RSPP esterno», «Gestione privacy», «DUVRI», «MUD», «Rischio rumore»…; gli altri con i primi 30 caratteri),
+  stato e responsabile. Il testo intero è nel suggerimento.
+- Per intero i cicli **da fare** e **chiusi da fatturare** e l'**ultimo fatturato**; gli altri fatturati sotto «+ N fatturati», che si apre al clic.
+- Doppioni tolti solo se identici (stesso incarico, data e stato). Le «doppie» date di Raganelli non erano doppioni: in ogni sede
+  DVR e Piano di emergenza hanno la stessa data (Pesaro 23/09, Montelabbate 05/11).
+
+### 12.5 Contatti ArcLab
+- Si mostrano solo quelli con **telefono, cellulare o email** (al 23/12/2026: 456 su 7.058; 3.398 sono «X X»).
+- Nome finto («X X», una lettera, vuoto) → «(senza nome)».
+
+### 12.6 Tabelle (seconda migrazione `ProgrammaAttivitaPerSede`, solo su LaboratorioAI_Test; la prima resta com'è)
+- `ImpostazioniServizioCliente` → **`ImpostazioniServizioSede`**: cliente, **sede** (0 = non indicata), servizio, sopralluoghi all'anno,
+  riunione e prova di evacuazione nel contratto, **`CodiceConsulenteRiferimento`** (vuoto = automatico). Unica per cliente + sede + servizio.
+- `DatiClienti` → **`DatiSedi`**: cliente, sede, numero dei lavoratori. Unica per cliente + sede.
+- `AttivitaProgramma.IdInsediamento` diventa obbligatoria (0 = sede non indicata); indice cliente + sede + servizio + anno.
+- `ContattiClienti` non cambia: la sede resta facoltativa (vuota = vale per tutte le sedi, es. il titolare).
+- «Sede non indicata» = **0 e non vuoto**, perché con un campo vuoto l'indice unico lascerebbe passare dei doppioni.
+- In produzione le due migrazioni si applicano insieme alla pubblicazione: le due tabelle vecchie nascono e vengono tolte vuote.
+
 ## 8. Fuori da questa fase (punti aperti)
 
 - **Invio delle circolari** (es. liste e campagne Brevo con disiscrizione) e **verifica del consenso privacy**: rimandati

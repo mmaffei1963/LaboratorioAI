@@ -279,8 +279,8 @@ public class ContestoLaboratorioAI : DbContext
     // 22/12/2026: programma attività (cicli ArcLab copiati, attività, impostazioni, dati e contatti dei clienti).
     public DbSet<PrestazioneServizioArcLab> PrestazioniServizioArcLab => Set<PrestazioneServizioArcLab>();
     public DbSet<AttivitaProgramma> AttivitaProgramma => Set<AttivitaProgramma>();
-    public DbSet<ImpostazioniServizioCliente> ImpostazioniServizioCliente => Set<ImpostazioniServizioCliente>();
-    public DbSet<DatiCliente> DatiClienti => Set<DatiCliente>();
+    public DbSet<ImpostazioniServizioSede> ImpostazioniServizioSede => Set<ImpostazioniServizioSede>();   // 23/12/2026: per sede
+    public DbSet<DatiSede> DatiSedi => Set<DatiSede>();
     public DbSet<ContattoCliente> ContattiClienti => Set<ContattoCliente>();
     public DbSet<Macrosettore> Macrosettori => Set<Macrosettore>();
     public DbSet<Settore> Settori => Set<Settore>();

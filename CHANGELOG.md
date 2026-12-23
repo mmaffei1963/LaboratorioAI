@@ -3220,3 +3220,40 @@ controllo, con costi veri, margini e confronto con la divisione ANA/ANE di oggi.
     - wwwroot/js/moduli/clienti-programma.js, clienti-per-servizio.js.
   - tests: ProgrammaAttivitaTest.cs, ClientiPerServizioPiscineTest.cs.
   - docs: definizioni/definizione-clienti-per-servizio.md.
+
+## 23/12/2026 — Clienti per servizio: lavoro per sede e correzioni (richiesta di Lara Ergascov (con Laura Bonci))
+- **Una riga per cliente + sede + servizio** nell'Elenco e nel Programma attività, quando la sede è nota da ArcLab.
+  - I servizi che risultano solo da AZW vanno sull'unica sede; con più sedi sono «sede non indicata».
+  - Per i clienti con una sola sede non cambia niente di visibile.
+  - La vista «una riga per cliente» diventa «una riga per cliente e sede».
+  - Al 23/12/2026: 4.310 righe (erano 3.910), 2.166 sedi, 1.804 clienti.
+- **Consulente per sede**: scelto a mano nel contratto, altrimenti il responsabile ArcLab dell'ultimo ciclo della sede, altrimenti AZW.
+  - Il filtro consulente vale sulla sede: con Lara, di Raganelli escono le due sedi e solo la Sicurezza è sua.
+- **Per sede** anche: contratto (sopralluoghi, riunione, prova di evacuazione), consulente di riferimento, attività, numero dei lavoratori.
+- Filtro e colonna **«Sede»** nell'Elenco, nel Programma e negli Excel (colonna in fondo).
+- **Mese della riga**: prima la prossima attività da fare, poi il mese scelto a mano (per cliente e servizio), poi il ciclo ArcLab da fare.
+  - Se nessun ciclo è da fare: il mese dell'ultimo ciclo con «(fatturato)».
+  - Prima Raganelli mostrava «settembre» anche con il ciclo da fare a dicembre.
+- **Cicli nella cella**: incarico abbreviato («Gestione sicurezza», «DVR», «Planimetrie»…).
+  - Per intero i cicli da fare e l'ultimo fatturato; gli altri sotto «+ N fatturati», che si apre al clic.
+  - Tolti solo i doppioni identici: quelli di Raganelli erano DVR e Piano di emergenza con la stessa data.
+- **Contatti ArcLab**: si vedono solo quelli con telefono, cellulare o email; i nomi finti («X X») diventano «(senza nome)».
+- **Seconda migrazione `ProgrammaAttivitaPerSede`**, applicata solo su LaboratorioAI_Test (la prima resta com'è).
+  - `ImpostazioniServizioCliente` → `ImpostazioniServizioSede` (con sede e `CodiceConsulenteRiferimento`).
+  - `DatiClienti` → `DatiSedi` (con sede).
+  - `AttivitaProgramma.IdInsediamento` obbligatoria: 0 = sede non indicata.
+  - Le due tabelle vecchie si tolgono: su Test avevano solo i dati di prova azzerati; in produzione nascono vuote nella stessa pubblicazione.
+- Guida e definizione (§12) aggiornate.
+- 19 test nuovi (1265 superati). Provato in Edge su LaboratorioAI_Test con Lara su Raganelli, Cento Fiori e Hotel Nuovo Belvedere.
+  I dati di prova sono stati annullati o azzerati.
+- File:
+  - Core: ClientiPerServizio/LavoroPerSede.cs (nuovo), ClientiPerServizio/MotoreClientiPerServizio.cs, Entita/ProgrammaAttivita.cs.
+  - Dati: Configurazioni/ConfigurazioniClientiPerServizio.cs, ContestoLaboratorioAI.cs, Migrations/20261223114841_ProgrammaAttivitaPerSede.
+  - Documenti: EsportatoreClientiPerServizio.cs.
+  - Web:
+    - Servizi/ServizioClientiPerServizio.cs, ServizioProgrammaAttivita.cs;
+    - Controllers/ClientiPerServizioController.cs, ProgrammaAttivitaController.cs;
+    - Views/ClientiPerServizio/Index.cshtml, Views/Guide/_ClientiPerServizio.cshtml;
+    - wwwroot/js/moduli/clienti-per-servizio.js, clienti-programma.js.
+  - tests: LavoroPerSedeTest.cs (nuovo).
+  - docs: definizioni/definizione-clienti-per-servizio.md.

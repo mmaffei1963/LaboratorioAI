@@ -1704,8 +1704,10 @@ namespace LaboratorioAI.Dati.Migrations
                     b.Property<int?>("IdCommessaArcLab")
                         .HasColumnType("int");
 
-                    b.Property<int?>("IdInsediamento")
-                        .HasColumnType("int");
+                    b.Property<int>("IdInsediamento")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
 
                     b.Property<string>("Macrocategoria")
                         .IsRequired()
@@ -1742,7 +1744,7 @@ namespace LaboratorioAI.Dati.Migrations
 
                     b.HasIndex("Anno");
 
-                    b.HasIndex("IdClienteArcLab", "Macrocategoria", "Anno");
+                    b.HasIndex("IdClienteArcLab", "IdInsediamento", "Macrocategoria", "Anno");
 
                     b.ToTable("AttivitaProgramma", "clienti");
                 });
@@ -4296,18 +4298,21 @@ namespace LaboratorioAI.Dati.Migrations
                     b.ToTable("Convenzioni", "provv");
                 });
 
-            modelBuilder.Entity("LaboratorioAI.Core.Entita.DatiCliente", b =>
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.DatiSede", b =>
                 {
-                    b.Property<int>("IdDatiCliente")
+                    b.Property<int>("IdDatiSede")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdDatiCliente"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdDatiSede"));
 
                     b.Property<DateTime>("DataUltimaModifica")
                         .HasColumnType("datetime2");
 
                     b.Property<int>("IdClienteArcLab")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IdInsediamento")
                         .HasColumnType("int");
 
                     b.Property<string>("NomeUtenteModifica")
@@ -4317,12 +4322,12 @@ namespace LaboratorioAI.Dati.Migrations
                     b.Property<int?>("NumeroLavoratori")
                         .HasColumnType("int");
 
-                    b.HasKey("IdDatiCliente");
+                    b.HasKey("IdDatiSede");
 
-                    b.HasIndex("IdClienteArcLab")
+                    b.HasIndex("IdClienteArcLab", "IdInsediamento")
                         .IsUnique();
 
-                    b.ToTable("DatiClienti", "clienti");
+                    b.ToTable("DatiSedi", "clienti");
                 });
 
             modelBuilder.Entity("LaboratorioAI.Core.Entita.DelegaCliente", b =>
@@ -6489,18 +6494,25 @@ namespace LaboratorioAI.Dati.Migrations
                     b.ToTable("ImpostazioniAndamento", "clienti");
                 });
 
-            modelBuilder.Entity("LaboratorioAI.Core.Entita.ImpostazioniServizioCliente", b =>
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.ImpostazioniServizioSede", b =>
                 {
-                    b.Property<int>("IdImpostazioniServizioCliente")
+                    b.Property<int>("IdImpostazioniServizioSede")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdImpostazioniServizioCliente"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdImpostazioniServizioSede"));
+
+                    b.Property<string>("CodiceConsulenteRiferimento")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<DateTime>("DataUltimaModifica")
                         .HasColumnType("datetime2");
 
                     b.Property<int>("IdClienteArcLab")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IdInsediamento")
                         .HasColumnType("int");
 
                     b.Property<string>("Macrocategoria")
@@ -6521,12 +6533,12 @@ namespace LaboratorioAI.Dati.Migrations
                     b.Property<byte?>("SopralluoghiAnno")
                         .HasColumnType("tinyint");
 
-                    b.HasKey("IdImpostazioniServizioCliente");
+                    b.HasKey("IdImpostazioniServizioSede");
 
-                    b.HasIndex("IdClienteArcLab", "Macrocategoria")
+                    b.HasIndex("IdClienteArcLab", "IdInsediamento", "Macrocategoria")
                         .IsUnique();
 
-                    b.ToTable("ImpostazioniServizioCliente", "clienti");
+                    b.ToTable("ImpostazioniServizioSede", "clienti");
                 });
 
             modelBuilder.Entity("LaboratorioAI.Core.Entita.InsediamentoArcLab", b =>

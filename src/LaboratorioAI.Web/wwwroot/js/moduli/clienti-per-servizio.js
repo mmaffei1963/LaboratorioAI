@@ -85,6 +85,7 @@ function parametri() {
     if ($('f-esecutore').value && $('f-solo-consulente').checked) p.set('soloConsulente', 'true');   // 19/12/2026
     v('idMacrosettore', 'f-macrosettore');   // 21/12/2026: era finito per sbaglio nel commento qui sopra (filtro Macrosettore ignorato)
     v('idSettore', 'f-settore'); v('provincia', 'f-provincia'); v('comune', 'f-comune'); v('manca', 'f-manca');
+    v('sede', 'f-sede');   // 23/12/2026: lavoro per sede
     if (vista() === 'cliente') p.set('vista', 'cliente');
     p.set('ordine', $('f-ordine').value);
     v('commerciale', 'f-commerciale'); v('mese', 'f-mese');   // 21/12/2026
@@ -119,8 +120,8 @@ async function caricaElenco() {
     info(j);
     const perMacro = MACRO.map(m => `${m} ${j.perMacro[m] ?? 0}`).join(' · ');
     msg($('riepilogo'), vista() === 'cliente'
-        ? `${j.clienti} clienti, periodo dal ${data(j.dal)}. Per servizio: ${perMacro}. In ogni servizio: consulente, data dell'ultima fattura o attività e mese di lavorazione del ${j.anno}; «—» = servizio assente.`
-        : `${j.clienti} clienti, ${righe.length} righe (cliente × servizio), periodo dal ${data(j.dal)}. Per servizio: ${perMacro}.`);
+        ? `${j.clienti} clienti, ${perCliente.length} righe (cliente × sede), periodo dal ${data(j.dal)}. Per servizio: ${perMacro}. In ogni servizio: consulente, data dell'ultima fattura o attività e mese di lavorazione del ${j.anno}; «—» = servizio assente.`
+        : `${j.clienti} clienti, ${j.sedi} sedi, ${righe.length} righe (cliente × sede × servizio), periodo dal ${data(j.dal)}. Per servizio: ${perMacro}.`);
     $('btn-excel').href = '/ClientiPerServizio/Excel?' + parametri();
     disegnaElenco();
     $('n-abbinare').textContent = `(${j.daAbbinare.length})`;
@@ -169,11 +170,15 @@ function cellaCommerciale(r) {
         <option value="">nessun commerciale</option>${opz}</select>${c.assegnato ? '<div class="sottotesto">lo segue (scelto qui)</div>' : ''}${avviso}`;
 }
 // 21/12/2026: mese di lavorazione (cliente × servizio, anno scelto), si salva subito.
-// 22/12/2026: senza mese scelto a mano vale quello previsto da ArcLab (inizio ciclo + durata commessa): la tendina lo corregge.
+// 23/12/2026 (lavoro per sede): la tendina è il mese scelto a mano (vale per tutte le sedi del servizio); sotto, il mese che vale
+// per la sede: prima la prossima attività da fare, poi il mese scelto a mano, poi il ciclo ArcLab (o l'ultimo fatturato).
+const testoMese = (m, fonte) => m ? `${nomeMese(m)} (${fonte})` : '';
 function cellaMese(r) {
-    return `<select class="sel-mese" data-cliente="${r.idCliente}" data-macro="${esc(r.macrocategoria)}" title="Mese di lavorazione del ${annoProgramma} (vuoto = quello previsto da ArcLab)">
-        <option value="">${r.meseArcLab ? 'ArcLab: ' + nomeMese(r.meseArcLab) : '—'}</option>${MESI.map((m, i) => `<option value="${i + 1}"${r.mese === i + 1 ? ' selected' : ''}>${m}</option>`).join('')}</select>`;
+    return `<select class="sel-mese" data-cliente="${r.idCliente}" data-macro="${esc(r.macrocategoria)}" title="Mese scelto a mano per ${esc(r.macrocategoria)} del ${annoProgramma}: vale per tutte le sedi, ma un'attività da fare della sede viene prima">
+        <option value="">—</option>${MESI.map((m, i) => `<option value="${i + 1}"${r.mese === i + 1 ? ' selected' : ''}>${m}</option>`).join('')}</select>`
+        + (r.meseEffettivo ? `<div class="sottotesto" title="Mese che vale per questa sede">vale: ${esc(testoMese(r.meseEffettivo, r.fonteMese))}</div>` : '');
 }
+const cellaSede = r => r.idInsediamento ? esc(r.sede) : `<span class="sottotesto" title="Servizio che risulta solo dalle fatture AZW: il cliente ha più sedi e non si sa quale">${esc(r.sede)}</span>`;
 
 function disegnaElenco() {
     const cliente = vista() === 'cliente';
@@ -188,8 +193,9 @@ function disegnaElenco() {
             : r.macrosettoreProposto ? `<span class="sottotesto">proposto: ${esc(r.macrosettoreProposto)}</span>` : '';
         return `<tr>
             <td><strong>${esc(r.ragioneSociale)}</strong> <span class="sottotesto">${esc(r.codiceCliente || '')}${r.partitaIva ? ' · P.IVA ' + esc(r.partitaIva) : ''}${cfDiverso(r) ? ' · C.F. ' + esc(r.codiceFiscale) : ''}</span>
-                <details><summary class="sottotesto">${r.sedi.length} sedi, ${r.contatti.length} contatti</summary>
+                <details><summary class="sottotesto">${r.idInsediamento ? "indirizzo" : r.sedi.length + " sedi"}, ${r.contatti.length} contatti</summary>
                 <ul style="margin:.2rem 0 0 1rem;padding:0">${sedi}</ul>${contatti ? `<div class="sottotesto">Contatti</div><ul style="margin:.2rem 0 0 1rem;padding:0">${contatti}</ul>` : ''}</details></td>
+            <td>${cellaSede(r)}</td>
             <td>${esc(r.macrocategoria)}</td>
             <td${conConsulente() && r.delConsulente ? ` style="${evidenza}"` : ''}>${esc(r.esecutori) || '<span class="sottotesto">non trovato</span>'}${r.incongruenza ? `<div style="color:#9a6700">⚠ ${esc(r.incongruenza)}</div>` : ''}</td>
             <td>${esc(r.responsabile || '')}</td>
@@ -197,17 +203,18 @@ function disegnaElenco() {
             <td>${data(r.ultimaFattura)}</td><td>${dataSegno(r.ultimaAttivitaArcLab)}</td>
             <td>${macro}${r.altriMacrosettori ? `<div class="sottotesto">+ ${esc(r.altriMacrosettori)}</div>` : ''}</td>
             <td style="word-break:break-all">${esc(r.email) || '<span style="color:#b00">nessuna</span>'}</td></tr>`;
-    }).join('') || '<tr><td colspan="10" class="sottotesto">Nessun cliente con questi filtri.</td></tr>';
+    }).join('') || '<tr><td colspan="11" class="sottotesto">Nessun cliente con questi filtri.</td></tr>';
     $('btn-altri').style.display = righe.length > mostrati ? '' : 'none';
 }
 
 // 19/12/2026: vista per cliente: una colonna per servizio con consulente e data, «—» se manca.
 function disegnaPerCliente() {
     // 21/12/2026: colonne più strette, perché la tabella stia nella pagina (Cliente resta leggibile).
-    $('testa-percliente').innerHTML = '<th style="min-width:11rem">Cliente</th><th>Responsabile del cliente (zona AZW)</th><th>Commerciale</th><th>Macrosettore</th>'
+    $('testa-percliente').innerHTML = '<th style="min-width:11rem">Cliente</th><th style="min-width:7rem">Sede</th><th>Responsabile del cliente (zona AZW)</th><th>Commerciale</th><th>Macrosettore</th>'
         + MACRO.map(m => `<th style="min-width:5.5rem">${m}</th>`).join('') + '<th style="min-width:8rem">Email da usare</th>';
     $('corpo-percliente').innerHTML = perCliente.slice(0, mostrati).map(r => `<tr>
         <td><strong>${esc(r.ragioneSociale)}</strong> <span class="sottotesto">${esc(r.codiceCliente || '')}${r.comuni ? ' · ' + esc(r.comuni) : ''}</span></td>
+        <td>${cellaSede(r)}</td>
         <td>${esc(r.responsabile || '')}</td>
         <td>${cellaCommerciale(r)}</td>
         <td>${esc(r.macrosettore || '')}${r.settore ? `<div class="sottotesto">${esc(r.settore)}</div>` : ''}</td>
@@ -216,10 +223,10 @@ function disegnaPerCliente() {
             if (!c) return '<td class="sottotesto" style="text-align:center">—</td>';
             if (c.diAltri) return '<td class="sottotesto" style="text-align:center" title="Servizio seguito da un altro consulente">·</td>';
             return `<td${conConsulente() && c.delConsulente ? ` style="${evidenza}"` : ''}>${esc(c.consulenti) || '<span class="sottotesto">non trovato</span>'}
-                <div class="sottotesto">${dataSegno(c.ultima)}</div>${c.mese || c.meseArcLab ? `<div class="sottotesto" title="Mese di lavorazione del ${annoProgramma}">lavorazione: ${nomeMese(c.mese || c.meseArcLab)}${c.mese ? '' : ' (ArcLab)'}</div>` : ''}${c.incongruenza ? `<div style="color:#9a6700" title="${esc(c.incongruenza)}">⚠</div>` : ''}</td>`;
+                <div class="sottotesto">${dataSegno(c.ultima)}</div>${c.meseEffettivo ? `<div class="sottotesto" title="Mese di lavorazione del ${annoProgramma} per questa sede">lavorazione: ${esc(testoMese(c.meseEffettivo, c.fonteMese))}</div>` : ''}${c.incongruenza ? `<div style="color:#9a6700" title="${esc(c.incongruenza)}">⚠</div>` : ''}</td>`;
         }).join('')}
         <td style="word-break:break-all">${esc(r.email) || '<span style="color:#b00">nessuna</span>'}</td></tr>`).join('')
-        || `<tr><td colspan="${MACRO.length + 5}" class="sottotesto">Nessun cliente con questi filtri.</td></tr>`;
+        || `<tr><td colspan="${MACRO.length + 6}" class="sottotesto">Nessun cliente con questi filtri.</td></tr>`;
     $('btn-altri').style.display = perCliente.length > mostrati ? '' : 'none';
 }
 $('btn-altri').addEventListener('click', () => { mostrati += PAGINA; disegnaElenco(); });
@@ -231,9 +238,9 @@ async function cambioElenco(e) {
         if (t.classList.contains('sel-mese')) {
             const mese = Number(t.value) || null;
             await post('/api/clienti-servizio/mese', { idCliente: Number(t.dataset.cliente), macrocategoria: t.dataset.macro, anno: annoProgramma, mese });
-            const r = righe.find(x => x.idCliente === Number(t.dataset.cliente) && x.macrocategoria === t.dataset.macro);
-            if (r) r.mese = mese;
-            msg($('riepilogo'), `Salvato: ${t.dataset.macro}, mese di lavorazione del ${annoProgramma} ${mese ? nomeMese(mese) : 'tolto'}.`);
+            // 23/12/2026: il mese che vale per le sedi può cambiare: si rilegge l'elenco.
+            await caricaElenco();
+            msg($('riepilogo'), `Salvato: ${t.dataset.macro}, mese scelto a mano del ${annoProgramma} ${mese ? nomeMese(mese) : 'tolto'} (vale per tutte le sedi).`);
         } else if (t.classList.contains('sel-commerciale')) {
             await post('/api/clienti-servizio/commerciali/assegna', { idCliente: Number(t.dataset.cliente), codice: t.value || null });
             await caricaElenco();
@@ -256,6 +263,7 @@ $('btn-copia-mesi').addEventListener('click', async () => {
 $('btn-cerca').addEventListener('click', () => caricaElenco().catch(e => msg($('riepilogo'), e.message, true)));
 $('f-mesi').addEventListener('change', () => caricaElenco().catch(e => msg($('riepilogo'), e.message, true)));
 $('f-comune').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-cerca').click(); });
+$('f-sede').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-cerca').click(); });
 
 // 17/12/2026: il C.F. si mostra quando è diverso dalla P.IVA (associazioni e A.S.D. con P.IVA «99999999999»); nell'Excel c'è sempre.
 function cfDiverso(x) { return !!x.codiceFiscale && x.codiceFiscale !== (x.partitaIva || '').trim().toUpperCase(); }

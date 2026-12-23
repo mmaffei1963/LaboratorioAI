@@ -227,31 +227,35 @@ public class ConfigurazioneAttivitaProgramma : IEntityTypeConfiguration<Attivita
         e.Property(x => x.Origine).HasMaxLength(20).IsRequired();
         e.Property(x => x.NomeUtenteCreazione).HasMaxLength(100);
         e.Property(x => x.NomeUtenteModifica).HasMaxLength(100);
-        e.HasIndex(x => new { x.IdClienteArcLab, x.Macrocategoria, x.Anno });
+        // 23/12/2026: per sede (0 = «sede non indicata»).
+        e.Property(x => x.IdInsediamento).HasDefaultValue(0);
+        e.HasIndex(x => new { x.IdClienteArcLab, x.IdInsediamento, x.Macrocategoria, x.Anno });
         e.HasIndex(x => x.Anno);
     }
 }
 
-public class ConfigurazioneImpostazioniServizioCliente : IEntityTypeConfiguration<ImpostazioniServizioCliente>
+// 23/12/2026: lavoro per sede: ImpostazioniServizioCliente → ImpostazioniServizioSede, DatiClienti → DatiSedi (0 = «sede non indicata»).
+public class ConfigurazioneImpostazioniServizioSede : IEntityTypeConfiguration<ImpostazioniServizioSede>
 {
-    public void Configure(EntityTypeBuilder<ImpostazioniServizioCliente> e)
+    public void Configure(EntityTypeBuilder<ImpostazioniServizioSede> e)
     {
-        e.ToTable("ImpostazioniServizioCliente", "clienti");
-        e.HasKey(x => x.IdImpostazioniServizioCliente);
+        e.ToTable("ImpostazioniServizioSede", "clienti");
+        e.HasKey(x => x.IdImpostazioniServizioSede);
         e.Property(x => x.Macrocategoria).HasMaxLength(20).IsRequired();
+        e.Property(x => x.CodiceConsulenteRiferimento).HasMaxLength(20);
         e.Property(x => x.NomeUtenteModifica).HasMaxLength(100);
-        e.HasIndex(x => new { x.IdClienteArcLab, x.Macrocategoria }).IsUnique();
+        e.HasIndex(x => new { x.IdClienteArcLab, x.IdInsediamento, x.Macrocategoria }).IsUnique();
     }
 }
 
-public class ConfigurazioneDatiCliente : IEntityTypeConfiguration<DatiCliente>
+public class ConfigurazioneDatiSede : IEntityTypeConfiguration<DatiSede>
 {
-    public void Configure(EntityTypeBuilder<DatiCliente> e)
+    public void Configure(EntityTypeBuilder<DatiSede> e)
     {
-        e.ToTable("DatiClienti", "clienti");
-        e.HasKey(x => x.IdDatiCliente);
+        e.ToTable("DatiSedi", "clienti");
+        e.HasKey(x => x.IdDatiSede);
         e.Property(x => x.NomeUtenteModifica).HasMaxLength(100);
-        e.HasIndex(x => x.IdClienteArcLab).IsUnique();
+        e.HasIndex(x => new { x.IdClienteArcLab, x.IdInsediamento }).IsUnique();
     }
 }
 

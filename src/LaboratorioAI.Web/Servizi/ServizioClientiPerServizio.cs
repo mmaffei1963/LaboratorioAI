@@ -225,10 +225,56 @@ public sealed class ServizioClientiPerServizio
         return c;
     }
 
-    /// <summary>Mese previsto da ArcLab per cliente e servizio nell'anno: il primo mese tra i cicli con la data prevista in quell'anno.</summary>
-    public async Task<Dictionary<(int IdCliente, string Macro), int>> MesiArcLabAsync(int anno, CancellationToken ct) =>
-        (await CicliAsync(ct)).Where(x => !x.DaIgnorare && x.DataPrevista.Year == anno)
-            .GroupBy(x => (x.IdCliente, x.Macrocategoria)).ToDictionary(g => g.Key, g => g.Min(x => x.DataPrevista.Month));
+    // ── Lavoro per sede (23/12/2026, definizione-clienti-per-servizio.md §12) ──
+
+    /// <summary>Nome da mostrare di una commessa AZW (consulente), e se è segnata «non è un consulente».</summary>
+    private static EsecutoreServizio Esecutore(Fonte fonte, string codice, string? nomeArcLab) =>
+        new(codice, fonte.NomiCommesseAzw.TryGetValue(codice, out var n) && !string.IsNullOrWhiteSpace(n) ? n.Trim() : nomeArcLab?.Trim() ?? codice, 0,
+            fonte.NonConsulenti.Contains(codice));
+
+    /// <summary>
+    /// Consulente di riferimento di cliente + sede + servizio: quello scelto a mano (ImpostazioniServizioSede), altrimenti il
+    /// responsabile ArcLab dell'ultimo ciclo della sede (codice della commessa AZW dell'Organico). Null = restano le commesse AZW.
+    /// Si legge a ogni richiesta, così una scelta a mano si vede subito.
+    /// </summary>
+    public async Task<Func<int, int, string, EsecutoreServizio?>> RiferimentiAsync(CancellationToken ct)
+    {
+        var fonte = await FonteAsync(ct);
+        var manuali = (await _ctx.ImpostazioniServizioSede.AsNoTracking().Where(i => i.CodiceConsulenteRiferimento != null)
+                .Select(i => new { i.IdClienteArcLab, i.IdInsediamento, i.Macrocategoria, i.CodiceConsulenteRiferimento }).ToListAsync(ct))
+            .GroupBy(i => (i.IdClienteArcLab, i.IdInsediamento, i.Macrocategoria))
+            .ToDictionary(g => g.Key, g => g.First().CodiceConsulenteRiferimento!.Trim().ToUpperInvariant());
+        var arclab = (await CicliAsync(ct)).Where(c => !c.DaIgnorare && !string.IsNullOrWhiteSpace(c.CommessaResponsabile))
+            .GroupBy(c => (c.IdInsediamento, c.Macrocategoria))
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(c => c.DataInizio).ThenByDescending(c => c.IdPrestazione).First());
+        return (cliente, sede, macro) =>
+            manuali.TryGetValue((cliente, sede, macro), out var cod) ? Esecutore(fonte, cod, null)
+            : arclab.TryGetValue((sede, macro), out var c) ? Esecutore(fonte, c.CommessaResponsabile!.Trim().ToUpperInvariant(), c.Responsabile)
+            : null;
+    }
+
+    /// <summary>Clienti del periodo divisi per sede (una voce per cliente + sede, con i servizi di quella sede).</summary>
+    public async Task<(EsitoClientiPerServizio Esito, IReadOnlyList<ClienteSede> Sedi, InfoDati Info, DateTime Dal)> PerSedeAsync(int mesi, CancellationToken ct)
+    {
+        var (esito, info, dal) = await EsitoAsync(mesi, ct);
+        var rif = await RiferimentiAsync(ct);
+        var sedi = esito.Clienti.SelectMany(c => LavoroPerSede.Dividi(c, (sede, macro) => rif(c.Cliente.IdClienteArcLab, sede, macro))).ToList();
+        return (esito, sedi, info, dal);
+    }
+
+    /// <summary>Consulenti che si possono scegliere come riferimento (commesse AZW, senza i «non consulenti»), per la scheda.</summary>
+    public async Task<IReadOnlyList<(string Codice, string Nome)>> ConsulentiRiferimentoAsync(CancellationToken ct)
+    {
+        var fonte = await FonteAsync(ct);
+        return fonte.NomiCommesseAzw.Where(x => !fonte.NonConsulenti.Contains(x.Key))
+            .Select(x => (x.Key, string.IsNullOrWhiteSpace(x.Value) ? x.Key : x.Value.Trim()))
+            .OrderBy(x => x.Item2, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    /// <summary>Il testo cercato è nella sede (nome, indirizzo, comune); la «sede non indicata» non passa.</summary>
+    private static bool PassaSede(SedeCliente? s, string? testo) =>
+        string.IsNullOrWhiteSpace(testo) || s is not null && new[] { s.Nome, s.Indirizzo, s.Citta }
+            .Any(x => (x ?? "").Contains(testo.Trim(), StringComparison.CurrentCultureIgnoreCase));
 
     // ── Suggerimenti per il filtro «Cliente» (16/12/2026) ──
     public sealed record SuggerimentoCliente(int IdCliente, string? CodiceCliente, string RagioneSociale, string? PartitaIva, string? Comuni,
@@ -253,31 +299,34 @@ public sealed class ServizioClientiPerServizio
         string? Esecutore = null, string? Responsabile = null, int? IdMacrosettore = null, int? IdSettore = null, bool AncheAggiuntivi = false,
         string? Provincia = null, string? Comune = null, bool SoloConEmail = false, int? IdCliente = null,
         string? Manca = null, bool PiuRecenti = false, bool SoloDelConsulente = false,
-        string? Commerciale = null, int? Anno = null, int? Mese = null, bool PerMese = false);
+        string? Commerciale = null, int? Anno = null, int? Mese = null, bool PerMese = false, string? Sede = null);
+    // 23/12/2026: Sede = testo cercato nella sede (nome, indirizzo, comune). Consulente, provincia e comune ora valgono per sede.
     // 21/12/2026: Commerciale = codice venditore («-» = nessun commerciale); Anno = anno del programma dei mesi di lavorazione
     // (vuoto = anno in corso); Mese = filtro sul mese (0 = nessun mese); PerMese = ordine per mese di lavorazione.
     // 19/12/2026: Manca = «servizio mancante» (il cliente non ha quel servizio); PiuRecenti = vista per cliente ordinata per
-    // attività più recente. «Esecutore» ora è il Consulente e filtra il cliente (con tutti i suoi servizi).
+    // attività più recente. «Esecutore» ora è il Consulente.
 
     public sealed record SedeRiga(string? Nome, string? Indirizzo, string? Cap, string? Citta, string? Provincia, string? Email);
     public sealed record ContattoRiga(string Nome, string? Mansione, string? Telefono, string? Cellulare, string? Email);
 
+    // 23/12/2026: una riga per cliente + sede + servizio. Mese = scelto a mano (cliente e servizio, per la tendina);
+    // MeseEffettivo/FonteMese = quello che vale per la sede (attività, scelto a mano, ciclo ArcLab).
     public sealed record RigaElenco(int IdCliente, string? CodiceCliente, string RagioneSociale, string? PartitaIva, string? CodiceFiscale, string Macrocategoria,
         string Esecutori, string? Zona, string? Responsabile, DateTime? UltimaFattura, DateTime? UltimaAttivitaArcLab, string? Incongruenza,
         string? Macrosettore, string? Settore, string? AltriMacrosettori, string? MacrosettoreProposto, string Email,
         IReadOnlyList<SedeRiga> Sedi, IReadOnlyList<ContattoRiga> Contatti, bool DelConsulente = true,
-        CommercialeCliente? Commerciale = null, int? Mese = null, int? MeseArcLab = null);
-    // 22/12/2026: MeseArcLab = mese della data prevista del ciclo ArcLab; Mese (scelto a mano) lo corregge.
+        CommercialeCliente? Commerciale = null, int? Mese = null, int IdInsediamento = 0, string? Sede = null,
+        int? MeseEffettivo = null, string? FonteMese = null);
 
-    /// <summary>19/12/2026: cella della vista per cliente (consulente e data dell'ultima fattura o attività).</summary>
+    /// <summary>19/12/2026: cella della vista per sede (consulente e data dell'ultima fattura o attività).</summary>
     /// <param name="DiAltri">19/12/2026: con «solo i servizi del consulente», servizio seguito da altri (si mostra «·»).</param>
     public sealed record CellaServizio(string Consulenti, DateTime? Ultima, string? Incongruenza, bool DelConsulente, bool DiAltri = false, int? Mese = null,
-        int? MeseArcLab = null);
+        int? MeseEffettivo = null, string? FonteMese = null);
 
-    /// <summary>19/12/2026: una riga per cliente, una cella per servizio (manca la chiave = servizio assente).</summary>
+    /// <summary>19/12/2026: una riga per cliente (23/12/2026: per cliente + sede), una cella per servizio (manca la chiave = servizio assente).</summary>
     public sealed record RigaCliente(int IdCliente, string? CodiceCliente, string RagioneSociale, string? PartitaIva, string? CodiceFiscale,
         string? Responsabile, string? Macrosettore, string? Settore, string Email, string Comuni, DateTime? UltimaAttivita,
-        IReadOnlyDictionary<string, CellaServizio> Servizi, CommercialeCliente? Commerciale = null);
+        IReadOnlyDictionary<string, CellaServizio> Servizi, CommercialeCliente? Commerciale = null, int IdInsediamento = 0, string? Sede = null);
 
     public sealed record OpzioniFiltri(IReadOnlyList<(string Codice, string Nome)> Esecutori, IReadOnlyList<(string Sigla, string Nome)> Responsabili,
         IReadOnlyList<string> Province, IReadOnlyList<OpzioneCommerciale>? Commerciali = null);
@@ -287,13 +336,31 @@ public sealed class ServizioClientiPerServizio
 
     public sealed record ElencoClienti(IReadOnlyList<RigaElenco> Righe, IReadOnlyList<RigaCliente> PerCliente, int Clienti, IReadOnlyDictionary<string, int> PerMacro,
         IReadOnlyDictionary<string, int> Contatori, IReadOnlyList<DaAbbinare> DaAbbinare, InfoDati Info, DateTime Dal, OpzioniFiltri Opzioni,
-        int Anno = 0);
+        int Anno = 0, int Sedi = 0);
 
     private sealed record MacroCliente(int IdMacrosettore, int? IdSettore, bool Principale, bool Confermato);
 
+    /// <summary>
+    /// 23/12/2026: mese che vale per cliente + sede + servizio nell'anno: la prossima attività da fare del programma, poi il mese
+    /// scelto a mano (cliente e servizio), poi il ciclo ArcLab da fare (se nessuno, l'ultimo chiuso con «(fatturato)»).
+    /// </summary>
+    public async Task<Func<int, int, string, MeseSede>> MesiAsync(int anno, CancellationToken ct)
+    {
+        var manuali = (await _ctx.MesiLavorazione.AsNoTracking().Where(m => m.Anno == anno && m.Mese != null)
+                .Select(m => new { m.IdClienteArcLab, m.Macrocategoria, m.Mese }).ToListAsync(ct))
+            .GroupBy(m => (m.IdClienteArcLab, m.Macrocategoria)).ToDictionary(g => g.Key, g => (int?)g.First().Mese);
+        var attivita = (await _ctx.AttivitaProgramma.AsNoTracking().Where(a => a.Anno == anno && a.Stato == (byte)StatoAttivita.DaFare && a.MesePrevisto != null)
+                .Select(a => new { a.IdClienteArcLab, a.IdInsediamento, a.Macrocategoria, a.MesePrevisto }).ToListAsync(ct))
+            .ToLookup(a => (a.IdClienteArcLab, a.IdInsediamento, a.Macrocategoria), a => (int?)a.MesePrevisto);
+        var cicli = (await CicliAsync(ct)).Where(c => !c.DaIgnorare && c.DataPrevista.Year == anno)
+            .ToLookup(c => (c.IdInsediamento, c.Macrocategoria), c => (c.DataPrevista, c.Stato));
+        return (cliente, sede, macro) => LavoroPerSede.Mese(attivita[(cliente, sede, macro)], manuali.GetValueOrDefault((cliente, macro)),
+            sede == LavoroPerSede.SedeNonIndicata ? Enumerable.Empty<(DateTime, StatoCiclo)>() : cicli[(sede, macro)]);
+    }
+
     public async Task<ElencoClienti> ElencoAsync(Filtri f, CancellationToken ct)
     {
-        var (esito, info, dal) = await EsitoAsync(f.Mesi, ct);
+        var (esito, perSede, info, dal) = await PerSedeAsync(f.Mesi, ct);
         var nomiMacro = await _ctx.Macrosettori.AsNoTracking().ToDictionaryAsync(m => m.IdMacrosettore, m => m.Nome, ct);
         var nomiSett = await _ctx.Settori.AsNoTracking().ToDictionaryAsync(s => s.IdSettore, s => s.Nome, ct);
         var macroClienti = (await _ctx.MacrosettoriClienti.AsNoTracking().Where(m => m.Attivo)
@@ -309,92 +376,103 @@ public sealed class ServizioClientiPerServizio
             c.CodiceCliente is { } cc && fonte.CodiciVenditore.TryGetValue(cc.Trim(), out var cv) ? cv : null,
             assegnati.GetValueOrDefault(c.IdClienteArcLab), nomiComm);
         var anno = f.Anno is int an && MesiLavorazione.AnnoValido(an, DateTime.Today) ? an : DateTime.Today.Year;
-        var mesi = (await _ctx.MesiLavorazione.AsNoTracking().Where(m => m.Anno == anno).Select(m => new { m.IdClienteArcLab, m.Macrocategoria, m.Mese }).ToListAsync(ct))
+        var manuali = (await _ctx.MesiLavorazione.AsNoTracking().Where(m => m.Anno == anno).Select(m => new { m.IdClienteArcLab, m.Macrocategoria, m.Mese }).ToListAsync(ct))
             .GroupBy(m => (m.IdClienteArcLab, m.Macrocategoria)).ToDictionary(g => g.Key, g => (int?)g.First().Mese);
-        int? MeseManuale(ClienteConServizi c, ServizioCliente s) => mesi.GetValueOrDefault((c.Cliente.IdClienteArcLab, s.Macrocategoria));
-        // 22/12/2026: mese previsto da ArcLab (inizio ciclo + durata commessa); il mese scelto a mano lo corregge.
-        var mesiArcLab = await MesiArcLabAsync(anno, ct);
-        int? MeseArcLab(ClienteConServizi c, ServizioCliente s) => mesiArcLab.TryGetValue((c.Cliente.IdClienteArcLab, s.Macrocategoria), out var m) ? m : null;
-        int? Mese(ClienteConServizi c, ServizioCliente s) => MeseManuale(c, s) ?? MeseArcLab(c, s);
+        var mesi = await MesiAsync(anno, ct);
+        MeseSede Mese(ClienteSede cs, ServizioCliente s) => mesi(cs.Cliente.Cliente.IdClienteArcLab, cs.IdInsediamento, s.Macrocategoria);
 
         // 16/12/2026: filtro «Cliente» con il motore di «Codice cliente portale»: un cliente scelto dai suggerimenti, oppure il testo.
         var filtroTesto = f.IdCliente is null ? RicercaClientiServizio.Filtro(f.Testo) : null;
         var macroScelte = (f.Macro ?? new()).Where(m => Macrocategorie.Tutte.Contains(m)).ToHashSet();
         var manca = f.Manca is { } mm && Macrocategorie.Tutte.Contains(mm) ? mm : null;
-        var righe = new List<(ClienteConServizi C, ServizioCliente S)>();
-        foreach (var c in esito.Clienti)
+        bool Luogo(ClienteSede cs, Func<SedeCliente, bool> passa) => cs.Sede is { } s ? passa(s) : cs.Cliente.Cliente.Sedi.Any(passa);
+        var righe = new List<(ClienteSede CS, ServizioCliente S)>();
+        foreach (var cs in perSede)
         {
+            var c = cs.Cliente;
             if (f.IdCliente is int idc && c.Cliente.IdClienteArcLab != idc) continue;
             if (filtroTesto is not null && !filtroTesto(c.Cliente)) continue;
             if (!string.IsNullOrEmpty(f.Responsabile) && !string.Equals(c.Zona, f.Responsabile, StringComparison.OrdinalIgnoreCase)) continue;
             if (f.SoloConEmail && c.Email.Count == 0) continue;
-            if (!string.IsNullOrWhiteSpace(f.Provincia) && !c.Cliente.Sedi.Any(s => string.Equals(s.Provincia?.Trim(), f.Provincia.Trim(), StringComparison.OrdinalIgnoreCase))) continue;
-            if (!string.IsNullOrWhiteSpace(f.Comune) && !c.Cliente.Sedi.Any(s => (s.Citta ?? "").Contains(f.Comune.Trim(), StringComparison.OrdinalIgnoreCase))) continue;
+            if (!string.IsNullOrWhiteSpace(f.Provincia) && !Luogo(cs, s => string.Equals(s.Provincia?.Trim(), f.Provincia.Trim(), StringComparison.OrdinalIgnoreCase))) continue;
+            if (!string.IsNullOrWhiteSpace(f.Comune) && !Luogo(cs, s => (s.Citta ?? "").Contains(f.Comune.Trim(), StringComparison.OrdinalIgnoreCase))) continue;
+            if (!PassaSede(cs.Sede, f.Sede)) continue;
             if (f.IdMacrosettore is not null || f.IdSettore is not null)
             {
                 var conf = macroClienti[c.Cliente.IdClienteArcLab].Where(m => m.Confermato && (f.AncheAggiuntivi || m.Principale));
                 if (f.IdMacrosettore is int idm && !conf.Any(m => m.IdMacrosettore == idm)) continue;
                 if (f.IdSettore is int ids && !conf.Any(m => m.IdSettore == ids)) continue;
             }
-            // 19/12/2026: consulente e servizio mancante a livello di cliente (VistaPerCliente.Servizi).
-            var servizi = VistaPerCliente.Servizi(c, macroScelte, f.Esecutore, manca);
+            // «Servizio mancante» sul cliente intero; consulente sulla sede (23/12/2026: passa la sede se il consulente ne segue un servizio).
+            if (manca is not null && c.Servizi.Any(s => s.Macrocategoria == manca)) continue;
+            var servizi = VistaPerCliente.Servizi(cs.PerSede, macroScelte, f.Esecutore, null);
             if (servizi is null) continue;
             if (!Commerciali.Passa(Comm(c.Cliente), f.Commerciale)) continue;
-            // 21/12/2026: filtro sul mese di lavorazione: restano i servizi di quel mese (0 = senza mese).
+            // 21/12/2026: filtro sul mese di lavorazione (23/12/2026: quello che vale per la sede).
             if (f.Mese is not null)
             {
-                servizi = servizi.Where(s => MesiLavorazione.Passa(Mese(c, s), f.Mese)).ToList();
+                servizi = servizi.Where(s => MesiLavorazione.Passa(Mese(cs, s).Mese, f.Mese)).ToList();
                 if (servizi.Count == 0) continue;
             }
-            foreach (var s in servizi) righe.Add((c, s));
+            foreach (var s in servizi) righe.Add((cs, s));
         }
 
-        var idSedi = righe.SelectMany(r => r.C.Cliente.Sedi.Select(s => s.IdInsediamento)).Distinct().ToList();
+        var idSedi = righe.SelectMany(r => r.CS.Sede is { } s ? new[] { s.IdInsediamento } : r.CS.Cliente.Cliente.Sedi.Select(x => x.IdInsediamento)).Distinct().ToList();
         var contatti = (idSedi.Count == 0 ? new List<ContattoSedeArcLab>()
                 : await _ctx.ContattiArcLab.AsNoTracking().Where(x => idSedi.Contains(x.IdInsediamento)).ToListAsync(ct))
             .ToLookup(x => x.IdInsediamento);
+        IReadOnlyList<SedeCliente> SediRiga(ClienteSede cs) => cs.Sede is { } s ? new[] { s } : cs.Cliente.Cliente.Sedi;
 
         string? Nome(int? id, Dictionary<int, string> d) => id is int i && d.TryGetValue(i, out var n) ? n : null;
         var elenco = righe.Where(r => VistaPerCliente.InElenco(r.S, f.Esecutore, f.SoloDelConsulente)).Select(r =>
         {
-            var mc = macroClienti[r.C.Cliente.IdClienteArcLab].ToList();
+            var c = r.CS.Cliente;
+            var mc = macroClienti[c.Cliente.IdClienteArcLab].ToList();
             var principale = mc.FirstOrDefault(m => m.Principale && m.Confermato);
             var proposto = mc.FirstOrDefault(m => m.Principale && !m.Confermato);
             var altri = string.Join("; ", mc.Where(m => !m.Principale && m.Confermato).Select(m => Nome(m.IdMacrosettore, nomiMacro)).Where(n => n is not null));
-            var cont = r.C.Cliente.Sedi.SelectMany(s => contatti[s.IdInsediamento])
-                .Select(x => new ContattoRiga(string.Join(' ', new[] { x.Nome, x.Cognome }.Where(n => !string.IsNullOrWhiteSpace(n))), x.Mansione, x.Telefono, x.Cellulare, x.Email))
-                .Where(x => x.Nome.Length > 0 || x.Telefono is not null || x.Cellulare is not null || x.Email is not null).ToList();
-            return new RigaElenco(r.C.Cliente.IdClienteArcLab, r.C.Cliente.CodiceCliente, r.C.Cliente.RagioneSociale, r.C.Cliente.PartitaIva,
-                r.C.Cliente.CodiceFiscale, r.S.Macrocategoria,
+            // 23/12/2026: contatti ArcLab solo con un telefono, un cellulare o un'email; nome finto → «(senza nome)».
+            var cont = SediRiga(r.CS).SelectMany(s => contatti[s.IdInsediamento])
+                .Where(x => LavoroPerSede.ContattoUtile(x.Telefono, x.Cellulare, x.Email))
+                .Select(x => new ContattoRiga(LavoroPerSede.NomeContatto(x.Nome, x.Cognome), x.Mansione, x.Telefono, x.Cellulare, x.Email)).ToList();
+            var me = Mese(r.CS, r.S);
+            return new RigaElenco(c.Cliente.IdClienteArcLab, c.Cliente.CodiceCliente, c.Cliente.RagioneSociale, c.Cliente.PartitaIva,
+                c.Cliente.CodiceFiscale, r.S.Macrocategoria,
                 VistaPerCliente.Consulenti(r.S),
-                r.C.Zona, r.C.Responsabile ?? r.C.Zona, r.S.UltimaFattura, r.S.UltimaAttivitaArcLab, r.S.Incongruenza,
+                c.Zona, c.Responsabile ?? c.Zona, r.S.UltimaFattura, r.S.UltimaAttivitaArcLab, r.S.Incongruenza,
                 Nome(principale?.IdMacrosettore, nomiMacro), Nome(principale?.IdSettore, nomiSett), altri.Length > 0 ? altri : null,
                 proposto is null ? null : Nome(proposto.IdMacrosettore, nomiMacro),
-                string.Join("; ", r.C.Email),
-                r.C.Cliente.Sedi.Select(s => new SedeRiga(s.Nome, s.Indirizzo, s.Cap, s.Citta, s.Provincia, s.Email)).ToList(), cont,
+                string.Join("; ", c.Email),
+                SediRiga(r.CS).Select(s => new SedeRiga(s.Nome, s.Indirizzo, s.Cap, s.Citta, s.Provincia, s.Email)).ToList(), cont,
                 string.IsNullOrEmpty(f.Esecutore) || VistaPerCliente.SegueServizio(r.S, f.Esecutore),
-                Comm(r.C.Cliente), MeseManuale(r.C, r.S), MeseArcLab(r.C, r.S));
+                Comm(c.Cliente), manuali.GetValueOrDefault((c.Cliente.IdClienteArcLab, r.S.Macrocategoria)),
+                r.CS.IdInsediamento, LavoroPerSede.NomeSede(r.CS.Sede), me.Mese, me.Fonte);
         }).ToList();
         // 21/12/2026: ordine per mese di lavorazione (prima gennaio, in fondo chi non ha il mese), poi come prima.
-        if (f.PerMese) elenco = elenco.OrderBy(r => MesiLavorazione.Ordine(r.Mese ?? r.MeseArcLab)).ToList();
+        if (f.PerMese) elenco = elenco.OrderBy(r => MesiLavorazione.Ordine(r.MeseEffettivo)).ToList();
 
-        // 19/12/2026: vista per cliente, dalle stesse righe filtrate.
-        var perCliente = righe.GroupBy(r => r.C.Cliente.IdClienteArcLab).Select(g =>
+        // 19/12/2026: vista per cliente (23/12/2026: per cliente + sede), dalle stesse righe filtrate.
+        var perCliente = righe.GroupBy(r => (r.CS.Cliente.Cliente.IdClienteArcLab, r.CS.IdInsediamento)).Select(g =>
         {
-            var c = g.First().C;
-            var riga = elenco.First(e => e.IdCliente == g.Key);
-            var celle = g.ToDictionary(x => x.S.Macrocategoria, x => VistaPerCliente.InElenco(x.S, f.Esecutore, f.SoloDelConsulente)
-                ? new CellaServizio(VistaPerCliente.Consulenti(x.S), VistaPerCliente.UltimaData(x.S),
-                    x.S.Incongruenza, string.IsNullOrEmpty(f.Esecutore) || VistaPerCliente.SegueServizio(x.S, f.Esecutore), Mese: MeseManuale(x.C, x.S),
-                    MeseArcLab: MeseArcLab(x.C, x.S))
-                : new CellaServizio("", null, null, false, DiAltri: true));
-            var comuni = string.Join(", ", c.Cliente.Sedi.Select(s => s.Citta?.Trim()).Where(x => !string.IsNullOrEmpty(x)).Distinct(StringComparer.OrdinalIgnoreCase));
-            return new RigaCliente(g.Key, c.Cliente.CodiceCliente, c.Cliente.RagioneSociale, c.Cliente.PartitaIva, c.Cliente.CodiceFiscale,
+            var cs = g.First().CS;
+            var c = cs.Cliente;
+            var riga = elenco.FirstOrDefault(e => e.IdCliente == g.Key.IdClienteArcLab && e.IdInsediamento == g.Key.IdInsediamento)
+                       ?? elenco.First(e => e.IdCliente == g.Key.IdClienteArcLab);
+            var celle = g.ToDictionary(x => x.S.Macrocategoria, x =>
+            {
+                if (!VistaPerCliente.InElenco(x.S, f.Esecutore, f.SoloDelConsulente)) return new CellaServizio("", null, null, false, DiAltri: true);
+                var me = Mese(x.CS, x.S);
+                return new CellaServizio(VistaPerCliente.Consulenti(x.S), VistaPerCliente.UltimaData(x.S),
+                    x.S.Incongruenza, string.IsNullOrEmpty(f.Esecutore) || VistaPerCliente.SegueServizio(x.S, f.Esecutore),
+                    Mese: manuali.GetValueOrDefault((c.Cliente.IdClienteArcLab, x.S.Macrocategoria)), MeseEffettivo: me.Mese, FonteMese: me.Fonte);
+            });
+            var comuni = string.Join(", ", SediRiga(cs).Select(s => s.Citta?.Trim()).Where(x => !string.IsNullOrEmpty(x)).Distinct(StringComparer.OrdinalIgnoreCase));
+            return new RigaCliente(g.Key.IdClienteArcLab, c.Cliente.CodiceCliente, c.Cliente.RagioneSociale, c.Cliente.PartitaIva, c.Cliente.CodiceFiscale,
                 riga.Responsabile, riga.Macrosettore, riga.Settore, riga.Email, comuni, celle.Values.Where(x => !x.DiAltri).Max(x => x.Ultima), celle,
-                riga.Commerciale);
-        });
+                riga.Commerciale, cs.IdInsediamento, LavoroPerSede.NomeSede(cs.Sede));
+        }).Where(r => r.Servizi.Values.Any(x => !x.DiAltri));
         var perClienteOrdinati = (f.PerMese
-            ? perCliente.OrderBy(x => x.Servizi.Values.Where(c => !c.DiAltri).Select(c => MesiLavorazione.Ordine(c.Mese ?? c.MeseArcLab)).DefaultIfEmpty(13).Min())
+            ? perCliente.OrderBy(x => x.Servizi.Values.Where(c => !c.DiAltri).Select(c => MesiLavorazione.Ordine(c.MeseEffettivo)).DefaultIfEmpty(13).Min())
                 .ThenBy(x => x.RagioneSociale, StringComparer.CurrentCultureIgnoreCase)
             : f.PiuRecenti
             ? perCliente.OrderByDescending(x => VistaPerCliente.DataPerOrdine(x.UltimaAttivita, DateTime.Today) ?? DateTime.MinValue)   // date future = oggi
@@ -405,7 +483,8 @@ public sealed class ServizioClientiPerServizio
         var tutti = esito.Clienti;
         var opzioni = new OpzioniFiltri(
             // 19/12/2026: un consulente per nome da mostrare (es. GIANLU e REMEDI = «Remedia Gianluca»), senza i «non consulenti».
-            tutti.SelectMany(c => c.Servizi).SelectMany(s => s.Esecutori).Where(e => e.Codice.Length > 0 && !e.NonConsulente)
+            // 23/12/2026: anche i responsabili ArcLab diventati consulenti di una sede.
+            perSede.SelectMany(c => c.PerSede.Servizi).SelectMany(s => s.Esecutori).Where(e => e.Codice.Length > 0 && !e.NonConsulente)
                 .GroupBy(e => e.Nome, StringComparer.OrdinalIgnoreCase)
                 .Select(g => (string.Join(", ", g.Select(e => e.Codice.ToUpperInvariant()).Distinct().Order()), g.Key))
                 .OrderBy(x => x.Item2, StringComparer.CurrentCultureIgnoreCase)
@@ -417,8 +496,10 @@ public sealed class ServizioClientiPerServizio
             tutti.Select(c => Comm(c.Cliente).Codice).Where(x => x is not null).Concat(nomiComm.Keys)
                 .GroupBy(x => x!).Select(g => new OpzioneCommerciale(g.Key, Commerciali.Nome(g.Key, nomiComm), g.Count() - (nomiComm.ContainsKey(g.Key) ? 1 : 0)))
                 .OrderBy(x => x.Nome, StringComparer.CurrentCultureIgnoreCase).ToList());
-        return new ElencoClienti(elenco, perClienteOrdinati, elenco.Select(r => r.IdCliente).Distinct().Count(), perMacro, esito.Contatori, esito.DaAbbinare, info, dal, opzioni, anno);
+        return new ElencoClienti(elenco, perClienteOrdinati, elenco.Select(r => r.IdCliente).Distinct().Count(), perMacro, esito.Contatori, esito.DaAbbinare, info, dal, opzioni, anno,
+            elenco.Select(r => (r.IdCliente, r.IdInsediamento)).Distinct().Count());
     }
+
 
     // ── Abbinamenti ──
     public Task<List<AbbinamentoMacrocategoria>> AbbinamentiAsync(CancellationToken ct) =>

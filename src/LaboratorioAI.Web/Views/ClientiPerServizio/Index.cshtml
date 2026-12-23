@@ -62,6 +62,8 @@
         <label><input type="checkbox" id="f-aggiuntivi" /> anche aggiuntivi</label>
         <label>Provincia <select id="f-provincia"><option value="">tutte</option></select></label>
         <label>Comune <input type="search" id="f-comune" style="width:9rem" /></label>
+        @* 23/12/2026: lavoro per sede: testo cercato nel nome, indirizzo o comune della sede *@
+        <label>Sede <input type="search" id="f-sede" style="width:9rem" placeholder="nome, via, comune" /></label>
         <label><input type="checkbox" id="f-email" /> solo con email</label>
         @* 21/12/2026: mese di lavorazione, legato all'anno *@
         <label>Mese di lavorazione <select id="f-mese"><option value="">tutti</option><option value="0">nessun mese</option></select></label>
@@ -71,8 +73,8 @@
     @* 19/12/2026: vista per servizio (com'era) o per cliente (una colonna per servizio) *@
     <div style="display:flex;gap:1rem;align-items:center;margin-bottom:.4rem">
         <span>Vista:</span>
-        <label><input type="radio" name="f-vista" value="servizio" checked /> una riga per cliente e servizio</label>
-        <label><input type="radio" name="f-vista" value="cliente" /> una riga per cliente</label>
+        <label><input type="radio" name="f-vista" value="servizio" checked /> una riga per cliente, sede e servizio</label>
+        <label><input type="radio" name="f-vista" value="cliente" /> una riga per cliente e sede</label>
         <label id="l-ordine">Ordine <select id="f-ordine"><option value="nome">ragione sociale</option><option value="recenti">attività più recente prima</option><option value="mese">mese di lavorazione</option></select></label>
     </div>
     @* 21/12/2026: anno del programma dei mesi di lavorazione *@
@@ -91,7 +93,7 @@
     <div class="tabella-scorrevole" id="tab-perservizio">
         <table class="tabella tabella-stretta">
             <thead><tr>
-                <th style="width:16%">Cliente</th><th>Servizio</th><th>Consulente</th><th>Responsabile del cliente (zona AZW)</th>
+                <th style="width:16%">Cliente</th><th>Sede</th><th>Servizio</th><th>Consulente</th><th>Responsabile del cliente (zona AZW)</th>
                 <th>Commerciale</th><th>Mese di lavorazione</th>
                 <th>Ultima fattura</th><th>Ultima attività ArcLab</th><th>Macrosettore</th><th style="width:14%">Email da usare</th>
             </tr></thead>
@@ -219,7 +221,7 @@
 
 @* 22/12/2026: programma attività (docs/definizioni/definizione-clienti-per-servizio.md §11) *@
 <section class="riquadro pannello" id="pannello-programma" style="display:none">
-    <p class="sottotesto">Per ogni cliente e servizio: il <strong>ciclo ArcLab</strong> dell'anno (data prevista = inizio del ciclo + durata della commessa,
+    <p class="sottotesto">Per ogni cliente, sede e servizio: i <strong>cicli ArcLab</strong> dell'anno (data prevista = inizio del ciclo + durata della commessa,
         stato da ArcLab: da fare, chiuso da fatturare, fatturato) e le <strong>attività</strong> scritte qui (sopralluoghi, riunione periodica,
         prova di evacuazione, altro). <span style="color:#b00">In rosso</span> = da fare con il mese passato. I cicli aperti da più di 12 mesi sono
         in fondo, «da verificare in ArcLab». ArcLab non cambia: i cicli si chiudono in ArcLab. Clicca sul cliente per contratto, attività, lavoratori e contatti.</p>
@@ -239,6 +241,7 @@
         <label style="position:relative">Cliente <input type="search" id="p-testo" autocomplete="off" placeholder="nome, sede, indirizzo, comune, P.IVA, C.F., codice" style="width:18rem" />
             <div id="p-suggerimenti" class="riquadro suggerimenti-cliente" style="display:none;position:absolute;z-index:20;left:0;top:100%;width:28rem;max-height:22rem;overflow:auto;padding:.2rem;margin:0"></div>
         </label>
+        <label>Sede <input type="search" id="p-sede" style="width:9rem" placeholder="nome, via, comune" /></label>
         <label>Stato <select id="p-stato">
             <option value="">tutti</option><option value="ritardo">in ritardo</option><option value="dafare">da fare</option>
             <option value="svolte">con attività svolte</option><option value="senzaattivita">senza attività</option></select></label>
@@ -254,7 +257,7 @@
     <p class="sottotesto" id="p-riepilogo"></p>
     <div class="tabella-scorrevole">
         <table class="tabella tabella-stretta">
-            <thead><tr><th style="width:18%">Cliente</th><th>Servizio</th><th>Consulente</th><th>Mese</th><th>Ciclo ArcLab dell'anno</th>
+            <thead><tr><th style="width:16%">Cliente</th><th>Sede</th><th>Servizio</th><th>Consulente</th><th>Mese</th><th>Cicli ArcLab dell'anno</th>
                 <th>Contratto</th><th style="width:28%">Attività</th></tr></thead>
             <tbody id="corpo-programma"></tbody>
         </table>

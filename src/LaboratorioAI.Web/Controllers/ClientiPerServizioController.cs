@@ -41,13 +41,14 @@ public class ClientiPerServizioController : Controller
     // ── Elenco ──
     private static ServizioClientiPerServizio.Filtri Filtri(int? mesi, string? testo, string? macro, string? esecutore, string? responsabile,
         int? idMacrosettore, int? idSettore, bool aggiuntivi, string? provincia, string? comune, bool soloEmail, int? idCliente,
-        string? manca, string? ordine, bool soloConsulente, string? commerciale, int? anno, int? mese) =>
+        string? manca, string? ordine, bool soloConsulente, string? commerciale, int? anno, int? mese, string? sede) =>
         new(MotoreClientiPerServizio.PeriodoValido(mesi), testo,
             (macro ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList(),
             esecutore, responsabile, idMacrosettore, idSettore, aggiuntivi, provincia, comune, soloEmail, idCliente,
             manca, ordine == "recenti", soloConsulente,
             // 21/12/2026: commerciale, anno del programma, mese (0 = nessun mese), ordine per mese.
-            commerciale, anno, mese is >= 0 and <= 12 ? mese : null, ordine == "mese");
+            commerciale, anno, mese is >= 0 and <= 12 ? mese : null, ordine == "mese",
+            sede);   // 23/12/2026: filtro «Sede» (lavoro per sede)
 
     // 19/12/2026: «vista=cliente» = una riga per cliente, una colonna per servizio (richiesta di Selene).
     private static bool PerCliente(string? vista) => vista == "cliente";
@@ -62,10 +63,10 @@ public class ClientiPerServizioController : Controller
     [HttpGet("api/clienti-servizio/elenco")]
     public async Task<IActionResult> Elenco(int? mesi, string? testo, string? macro, string? esecutore, string? responsabile, int? idMacrosettore,
         int? idSettore, bool aggiuntivi, string? provincia, string? comune, bool soloEmail, int? idCliente,
-        string? manca, string? vista, string? ordine, bool soloConsulente, string? commerciale, int? anno, int? mese, CancellationToken ct)
+        string? manca, string? vista, string? ordine, bool soloConsulente, string? commerciale, int? anno, int? mese, string? sede, CancellationToken ct)
     {
         var f = Filtri(mesi, testo, macro, esecutore, responsabile, idMacrosettore, idSettore, aggiuntivi, provincia, comune, soloEmail, idCliente, manca, ordine, soloConsulente,
-            commerciale, anno, mese);
+            commerciale, anno, mese, sede);
         var e = await _servizio.ElencoAsync(f, ct);
         return Json(new
         {
@@ -73,6 +74,7 @@ public class ClientiPerServizioController : Controller
             perCliente = PerCliente(vista) ? e.PerCliente : Array.Empty<ServizioClientiPerServizio.RigaCliente>(),
             servizi = Macrocategorie.Tutte,
             clienti = e.Clienti,
+            sedi = e.Sedi,   // 23/12/2026
             perMacro = e.PerMacro,
             contatori = e.Contatori,
             daAbbinare = e.DaAbbinare,
@@ -98,10 +100,10 @@ public class ClientiPerServizioController : Controller
     [HttpGet("/ClientiPerServizio/Excel")]
     public async Task<IActionResult> Excel(int? mesi, string? testo, string? macro, string? esecutore, string? responsabile, int? idMacrosettore,
         int? idSettore, bool aggiuntivi, string? provincia, string? comune, bool soloEmail, int? idCliente,
-        string? manca, string? vista, string? ordine, bool soloConsulente, string? commerciale, int? anno, int? mese, CancellationToken ct)
+        string? manca, string? vista, string? ordine, bool soloConsulente, string? commerciale, int? anno, int? mese, string? sede, CancellationToken ct)
     {
         var f = Filtri(mesi, testo, macro, esecutore, responsabile, idMacrosettore, idSettore, aggiuntivi, provincia, comune, soloEmail, idCliente, manca, ordine, soloConsulente,
-            commerciale, anno, mese);
+            commerciale, anno, mese, sede);
         var e = await _servizio.ElencoAsync(f, ct);
         if (PerCliente(vista))
         {
@@ -110,10 +112,10 @@ public class ClientiPerServizioController : Controller
                 Macrocategorie.Tutte.Select(m => r.Servizi.TryGetValue(m, out var c)
                     ? c.DiAltri ? VistaPerCliente.SegnoAltri   // 19/12/2026: seguito da un altro consulente
                     : string.Join(" – ", new[] { c.Consulenti.Length > 0 ? c.Consulenti : "consulente non trovato", c.Ultima is DateTime u ? VistaPerCliente.TestoData(u, DateTime.Today) : "",
-                        (c.Mese ?? c.MeseArcLab) is int me ? $"lavorazione: {MesiLavorazione.Nome(me)}{(c.Mese is null ? " (ArcLab)" : "")}" : "" }.Where(x => x.Length > 0))   // 21/12/2026: mese di lavorazione
+                        c.MeseEffettivo is not null ? "lavorazione: " + LavoroPerSede.Testo(new MeseSede(c.MeseEffettivo, c.FonteMese)) : "" }.Where(x => x.Length > 0))   // 23/12/2026: mese della sede
                     : "—").ToList(),
-                r.Email, r.Commerciale?.Nome)).ToList();
-            var descrC = $"Periodo: ultimi {f.Mesi} mesi (dal {e.Dal:dd/MM/yyyy}). {perCliente.Count} clienti. Mesi di lavorazione del {e.Anno}."
+                r.Email, r.Commerciale?.Nome, r.Sede)).ToList();
+            var descrC = $"Periodo: ultimi {f.Mesi} mesi (dal {e.Dal:dd/MM/yyyy}). {e.PerCliente.Select(x => x.IdCliente).Distinct().Count()} clienti, {perCliente.Count} righe (cliente × sede). Mesi di lavorazione del {e.Anno}."
                 + (VistaPerCliente.SoloDelConsulente(f.Esecutore, f.SoloDelConsulente) ? $" Solo i servizi di {f.Esecutore}: «·» = seguito da un altro consulente, «—» = servizio assente." : "");
             return File(_excel.GeneraPerCliente(perCliente, Macrocategorie.Tutte, descrC), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 _excel.NomeFile().Replace(".xlsx", "_PerCliente.xlsx"));
@@ -123,9 +125,9 @@ public class ClientiPerServizioController : Controller
             string.Join("\n", r.Sedi.Select(s => string.Join(", ", new[] { s.Nome, s.Indirizzo, string.Join(" ", new[] { s.Cap, s.Citta, s.Provincia is null ? null : $"({s.Provincia})" }.Where(x => !string.IsNullOrWhiteSpace(x))) }.Where(x => !string.IsNullOrWhiteSpace(x))))),
             string.Join("\n", r.Contatti.Select(c => string.Join(" · ", new[] { c.Nome, c.Mansione, c.Telefono, c.Cellulare, c.Email }.Where(x => !string.IsNullOrWhiteSpace(x))))),
             r.Email, r.Commerciale?.Nome,
-            // 22/12/2026: senza mese scelto a mano vale quello previsto da ArcLab.
-            r.Mese is not null ? MesiLavorazione.Nome(r.Mese) : r.MeseArcLab is int ma ? MesiLavorazione.Nome(ma) + " (ArcLab)" : "")).ToList();
-        var descr = $"Periodo: ultimi {f.Mesi} mesi (dal {e.Dal:dd/MM/yyyy}). {e.Clienti} clienti, {righe.Count} righe. Mesi di lavorazione del {e.Anno}."
+            // 23/12/2026: mese che vale per la sede (attività, scelto a mano, ciclo ArcLab) e sede della riga.
+            LavoroPerSede.Testo(new MeseSede(r.MeseEffettivo, r.FonteMese)), r.Sede)).ToList();
+        var descr = $"Periodo: ultimi {f.Mesi} mesi (dal {e.Dal:dd/MM/yyyy}). {e.Clienti} clienti, {e.Sedi} sedi, {righe.Count} righe. Mesi di lavorazione del {e.Anno}."
             + (VistaPerCliente.SoloDelConsulente(f.Esecutore, f.SoloDelConsulente) ? $" Solo i servizi seguiti da {f.Esecutore}." : "");
         return File(_excel.Genera(righe, descr), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", _excel.NomeFile());
     }

@@ -2,7 +2,8 @@
 @* Guida «Clienti per servizio» (16/12/2026, docs/definizioni/definizione-clienti-per-servizio.md).
    19/12/2026: Piscine, Consulente, Responsabile del cliente (zona AZW), vista per cliente, servizio mancante.
    21/12/2026: RSPP esterno, Commerciale («lo seguo io»), Consulente sicurezza, mese di lavorazione.
-   22/12/2026: programma attività, mese previsto da ArcLab, filtro consulente su tutti i servizi del cliente. *@
+   22/12/2026: programma attività, mese previsto da ArcLab, filtro consulente su tutti i servizi del cliente.
+   23/12/2026: lavoro per sede (righe, consulente, contratto e lavoratori per sede), mese della sede, cicli abbreviati, contatti ArcLab. *@
 
 <div class="guida-intro">
     <p><strong>A cosa serve.</strong> Trovare i clienti per servizio acquistato: <strong>Legionella</strong> (solo consulenza),
@@ -25,7 +26,7 @@
         <li>Per un cliente preciso scrivi nel campo <strong>Cliente</strong> (nome, sede, indirizzo, comune, P.IVA, codice fiscale o codice; parole anche
             a metà e in qualunque ordine) e scegli tra i suggerimenti. Se invece premi <span class="tasto">Cerca</span> senza sceglierne
             uno, vedi tutti i clienti con quelle parole: per esempio «hotel» trova anche chi ha «hotel» nel nome di una sede.</li>
-        <li>Premi <span class="tasto">Cerca</span>. Ogni riga è un cliente con un servizio. Apri «sedi, contatti» per vedere indirizzi e persone.</li>
+        <li>Premi <span class="tasto">Cerca</span>. Ogni riga è un cliente con una <strong>sede</strong> e un servizio. Apri «indirizzo, contatti» per vedere indirizzo e persone.</li>
         <li>Premi <span class="tasto">Scarica Excel</span>: esce l'elenco con gli stessi filtri. La colonna «Email da usare» ha le email
             del cliente, delle sedi e di AZW, <strong>senza doppioni e senza PEC</strong>.</li>
     </ol>
@@ -34,9 +35,23 @@
 </details>
 
 <details class="situazione">
-    <summary>Vedere tutti i servizi di ogni cliente in una riga (vista per cliente)</summary>
+    <summary>Lavorare per sede (clienti con più sedi)</summary>
     <ol class="passi">
-        <li>Sopra l'elenco scegli <strong>Vista: una riga per cliente</strong>. Ogni servizio ha la sua colonna (Legionella, Piscine, Formazione,
+        <li>I consulenti lavorano per <strong>sede</strong>: c'è una riga per ogni sede che ha una commessa ArcLab del servizio. Per i clienti
+            con una sola sede non cambia niente.</li>
+        <li>Un servizio che si vede solo dalle fatture AZW (es. la Formazione) va sull'unica sede; se il cliente ha più sedi la riga dice
+            <strong>«sede non indicata»</strong>, perché la fattura non dice la sede.</li>
+        <li>Il <strong>consulente</strong> della riga è quello scelto nel contratto della sede; se non c'è, il responsabile del ciclo ArcLab di
+            quella sede; se manca anche quello, chi fattura in AZW.</li>
+        <li>Con il filtro <strong>Consulente</strong> escono le sedi che segue lui, non le altre sedi dello stesso cliente seguite da colleghi.</li>
+        <li>Il filtro <strong>Sede</strong> cerca nel nome, nell'indirizzo e nel comune della sede. Anche l'Excel ha la colonna «Sede» (in fondo).</li>
+    </ol>
+</details>
+
+<details class="situazione">
+    <summary>Vedere tutti i servizi di ogni sede in una riga (vista per cliente e sede)</summary>
+    <ol class="passi">
+        <li>Sopra l'elenco scegli <strong>Vista: una riga per cliente e sede</strong>. Ogni servizio ha la sua colonna (Legionella, Piscine, Formazione,
             Sicurezza, RSPP esterno, HACCP, Privacy, Ambiente) con il <strong>consulente</strong> e la <strong>data</strong> dell'ultima fattura o attività;
             «—» vuol dire che il cliente non ha quel servizio.</li>
         <li>Con <strong>Ordine: attività più recente prima</strong> in cima ci sono i clienti seguiti di recente. Insieme al filtro
@@ -82,16 +97,17 @@
     <summary>Programmare il mese di lavorazione dei servizi</summary>
     <ol class="passi">
         <li>Sopra l'elenco scegli l'<strong>anno del programma</strong> (di solito l'anno in corso).</li>
-        <li>Il mese è già proposto da <strong>ArcLab</strong>: è il mese della data prevista del ciclo (inizio del ciclo + durata della
-            commessa). Nella tendina si legge «ArcLab: marzo».</li>
-        <li>Se il mese di ArcLab non va bene, nella colonna <strong>Mese di lavorazione</strong> scegli quello giusto: si salva subito e vale più
-            di quello di ArcLab. La prima voce della tendina toglie la correzione (torna quello di ArcLab).</li>
+        <li>Sotto la tendina si legge il mese che <strong>vale per la sede</strong> e da dove viene. Vale, in quest'ordine:
+            la prossima <strong>attività da fare</strong> del programma («attività»), il mese <strong>scelto a mano</strong>, il
+            <strong>ciclo ArcLab da fare</strong> («ArcLab»). Se nessun ciclo è da fare, il mese dell'ultimo ciclo con «(fatturato)».</li>
+        <li>Per correggerlo, nella colonna <strong>Mese di lavorazione</strong> scegli il mese: si salva subito e vale per
+            <strong>tutte le sedi</strong> di quel servizio (ma un'attività da fare della sede viene prima). «—» toglie la scelta.</li>
         <li>Per vedere i lavori di un mese usa il filtro <strong>Mese di lavorazione</strong> («nessun mese» = quelli ancora da programmare).
             Con <strong>Ordine: mese di lavorazione</strong> l'elenco va da gennaio a dicembre. Anche l'Excel ha il mese.</li>
         <li>A inizio anno premi <span class="tasto">Copia il programma dell'anno precedente</span>: i mesi dell'anno prima vengono
             copiati dove non hai ancora scritto niente, insieme alle attività del programma (come «da fare»). Quello che hai già scritto non cambia.</li>
     </ol>
-    <p class="dopo">Nella vista «una riga per cliente» il mese si legge nella cella del servizio («lavorazione: marzo»). Ogni modifica resta nel registro delle operazioni.</p>
+    <p class="dopo">Nella vista «una riga per cliente e sede» il mese si legge nella cella del servizio («lavorazione: dicembre (ArcLab)»). Ogni modifica resta nel registro delle operazioni.</p>
 </details>
 
 <details class="situazione">
@@ -99,9 +115,12 @@
     <ol class="passi">
         <li>Apri la scheda <strong>Programma attività</strong> e scegli l'<strong>anno</strong>. Per trovare i tuoi clienti scegli il tuo nome in
             <strong>Responsabile della prestazione (ArcLab)</strong> (chi è scritto nel ciclo ArcLab) oppure in <strong>Consulente</strong> (chi fattura in AZW).</li>
-        <li>Ogni riga è un cliente con un servizio. <strong>Ciclo ArcLab dell'anno</strong>: data prevista (inizio del ciclo + durata della commessa)
-            e stato preso da ArcLab: <em>da fare</em>, <em>chiuso, da fatturare</em>, <em>fatturato</em>.</li>
-        <li>Clicca sul nome del cliente. In <strong>Contratto</strong> scrivi quanti <strong>sopralluoghi all'anno</strong> e spunta
+        <li>Ogni riga è un cliente con una <strong>sede</strong> e un servizio. <strong>Cicli ArcLab dell'anno</strong>: data prevista (inizio del ciclo + durata della commessa),
+            incarico in breve («Gestione sicurezza», «DVR», «Planimetrie»…) e stato preso da ArcLab: <em>da fare</em>, <em>chiuso, da fatturare</em>, <em>fatturato</em>.
+            Si vedono i cicli da fare e l'ultimo fatturato; gli altri fatturati si aprono con «+ N fatturati». Il nome intero dell'incarico
+            compare tenendo il mouse sul ciclo.</li>
+        <li>Clicca sul nome del cliente. Il contratto è <strong>della sede</strong>. Se serve, scegli il <strong>consulente di riferimento</strong>
+            (vuoto = automatico). In <strong>Contratto</strong> scrivi quanti <strong>sopralluoghi all'anno</strong> e spunta
             <strong>riunione periodica</strong> e <strong>prova di evacuazione</strong> solo se sono comprese nel contratto. Premi
             <span class="tasto">Crea le attività che mancano</span>: i sopralluoghi si distribuiscono nell'anno partendo dal mese di lavorazione.</li>
         <li>Quando fai un'attività, metti <strong>svolta</strong> con la data e premi Salva. Un'attività che non si fa più si mette
@@ -110,8 +129,9 @@
         <li>Il pulsante <span class="tasto">Crea il programma dell'anno</span> fa la stessa cosa per tutte le righe dell'elenco che hanno il contratto
             compilato. Puoi premerlo più volte: crea solo quello che manca.</li>
     </ol>
-    <p class="dopo">Nella stessa scheda del cliente puoi scrivere il <strong>numero dei lavoratori</strong> e i <strong>contatti</strong> (datore di lavoro, RLS,
-        referente…). I contatti di ArcLab si vedono soltanto: si cambiano in ArcLab. I contatti non vanno mai all'AI.</p>
+    <p class="dopo">Nella stessa scheda puoi scrivere il <strong>numero dei lavoratori della sede</strong> e i <strong>contatti</strong> (datore di lavoro, RLS,
+        referente…; senza sede valgono per tutte le sedi). I contatti di ArcLab si vedono soltanto, e solo se hanno un telefono o un'email:
+        si cambiano in ArcLab. I contatti non vanno mai all'AI.</p>
 </details>
 
 <details class="situazione">
@@ -138,13 +158,13 @@
 <details class="situazione">
     <summary>Vedere i clienti di un consulente</summary>
     <ol class="passi">
-        <li>Scegli il <strong>Consulente</strong> e premi <span class="tasto">Cerca</span>: escono i clienti in cui segue almeno un servizio,
-            con <strong>tutti</strong> i loro servizi, anche quelli seguiti da altri consulenti.</li>
+        <li>Scegli il <strong>Consulente</strong> e premi <span class="tasto">Cerca</span>: escono le <strong>sedi</strong> in cui segue almeno un servizio,
+            con <strong>tutti</strong> i servizi della sede, anche quelli seguiti da altri consulenti.</li>
         <li>Se spunti dei servizi, il cliente esce lo stesso se il consulente segue <strong>un altro</strong> suo servizio. Esempio: Lara segue
             la Sicurezza; con «RSPP esterno» spuntato vede i suoi clienti dove l'RSPP lo fattura un collega. Si vedono solo i servizi spuntati.</li>
         <li>I servizi seguiti da lui sono evidenziati in giallo.</li>
         <li>Per vedere <strong>solo</strong> i servizi che segue lui, spunta <strong>solo i servizi del consulente</strong> (si può
-            spuntare solo dopo aver scelto il consulente). Nella vista «una riga per cliente» i servizi seguiti da altri consulenti
+            spuntare solo dopo aver scelto il consulente). Nella vista «una riga per cliente e sede» i servizi seguiti da altri consulenti
             mostrano <strong>«·»</strong>, quelli che il cliente non ha <strong>«—»</strong>. L'Excel scarica la stessa cosa.</li>
     </ol>
 </details>
