@@ -34,7 +34,7 @@ public sealed record AttivitaNuova(TipoAttivita Tipo, int? Mese, string? Descriz
 /// <list type="bullet">
 /// <item>Data prevista del ciclo ArcLab = inizio + durata della commessa (365 se manca), come lo scadenzario Access.</item>
 /// <item>Stato del ciclo da ArcLab: da fare, chiuso da fatturare, fatturato; aperto da più di 12 mesi = «da verificare in ArcLab» (non in rosso).</item>
-/// <item>«Crea il programma dell'anno»: solo le attività che mancano; sopralluoghi = numero scritto a mano (DurataPres non si usa);
+/// <item>«Crea il programma dell'anno»: solo le attività che mancano; sopralluoghi = numero scritto a mano (DurataPres non si usa: sono i tamponi compresi, 23/12/2026);
 /// riunione periodica e prova di evacuazione solo se comprese nel contratto.</item>
 /// <item>In rosso = attività «da fare» con il mese passato.</item>
 /// </list>

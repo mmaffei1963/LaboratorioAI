@@ -241,7 +241,8 @@ in `Permessi.Tutti` e `DatiIniziali.Catalogo()`, **non assegnato a nessun ruolo*
 - Responsabile = `Prestazioni.IdResponsabilePrestazione` → mansione → Organico. È un filtro della scheda.
 - Restano le commesse con **scadenza futura** (Access mostra solo quelle senza scadenza). Non si mostrano i cicli aperti di
   commesse chiuse o scadute, di sedi non in uso o di clienti non attivi.
-- **DurataPres non si usa** (compilata in pochi casi): il numero dei sopralluoghi si scrive a mano.
+- **DurataPres = numero di TAMPONI compresi nel ciclo**, non i sopralluoghi (chiarimento di Mirko, 23/12/2026; vedi §12.7). Non serve a
+  creare attività: il numero dei sopralluoghi si scrive a mano.
 - **Mese previsto** = mese della data prevista del ciclo dell'anno. Nell'Elenco è il mese di lavorazione proposto; il mese
   scelto a mano (§9.4) lo corregge.
 
@@ -321,6 +322,17 @@ Per ogni sede vale, in quest'ordine:
 - `ContattiClienti` non cambia: la sede resta facoltativa (vuota = vale per tutte le sedi, es. il titolare).
 - «Sede non indicata» = **0 e non vuoto**, perché con un campo vuoto l'indice unico lascerebbe passare dei doppioni.
 - In produzione le due migrazioni si applicano insieme alla pubblicazione: le due tabelle vecchie nascono e vengono tolte vuote.
+
+### 12.7 Tamponi compresi (Prestazioni.DurataPres, chiarimento di Mirko del 23/12/2026)
+- `Prestazioni.DurataPres` è il **numero di tamponi compresi nell'attività** del ciclo, **non** il numero dei sopralluoghi.
+  È lo stesso campo che il modulo «tamponi a contratto» HACCP già usa come numero dei tamponi.
+- **Non** crea sopralluoghi né altre attività: i sopralluoghi restano scritti a mano nel contratto (§11.4).
+- Si copia ogni notte nella copia `PrestazioniServizioArcLab`, colonna **`TamponiCompresi`** (terza migrazione `TamponiCompresiCicli`,
+  solo su LaboratorioAI_Test).
+- Si mostra nel ciclo come **«tamponi compresi: N»** solo se è maggiore di zero, e nell'Excel dei cicli da verificare (colonna
+  **«Tamponi compresi»**, vuota se zero o mancante).
+- Al 23/12/2026: compilato in 499 cicli su 7.882, quasi tutti «Gestione ed assistenza autocontrollo HACCP», con valori da 1 a 6.
+  Nell'anno 2026 sono 244 cicli HACCP; tra i cicli da verificare nessuno ha i tamponi.
 
 ## 8. Fuori da questa fase (punti aperti)
 

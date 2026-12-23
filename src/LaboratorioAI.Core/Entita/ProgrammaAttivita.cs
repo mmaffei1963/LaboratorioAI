@@ -31,6 +31,8 @@ public class PrestazioneServizioArcLab
     public string? CommessaResponsabile { get; set; }
     public bool CommessaChiusa { get; set; }
     public DateTime? ScadenzaCommessa { get; set; }
+    /// <summary>23/12/2026: Prestazioni.DurataPres = numero di TAMPONI compresi nel ciclo (non i sopralluoghi). Solo da mostrare.</summary>
+    public int? TamponiCompresi { get; set; }
     public DateTime DataLettura { get; set; }
 }
 

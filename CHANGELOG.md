@@ -3257,3 +3257,18 @@ controllo, con costi veri, margini e confronto con la divisione ANA/ANE di oggi.
     - wwwroot/js/moduli/clienti-per-servizio.js, clienti-programma.js.
   - tests: LavoroPerSedeTest.cs (nuovo).
   - docs: definizioni/definizione-clienti-per-servizio.md.
+
+## 23/12/2026 — Clienti per servizio: tamponi compresi nel ciclo (chiarimento di Mirko su Prestazioni.DurataPres)
+- `Prestazioni.DurataPres` è il **numero di tamponi** compresi nel ciclo, non i sopralluoghi. Non crea attività: i sopralluoghi restano a mano.
+- Programma attività: il ciclo mostra **«tamponi compresi: N»** quando N è maggiore di zero.
+- Excel dei cicli da verificare: nuova colonna **«Tamponi compresi»** in fondo (oggi vuota: nessun ciclo vecchio aperto ha i tamponi).
+- Import notturno: la copia `PrestazioniServizioArcLab` legge anche DurataPres (solo SELECT). Al 23/12/2026: 499 cicli su 7.882, quasi tutti HACCP.
+- **Terza migrazione `TamponiCompresiCicli`**, applicata solo su LaboratorioAI_Test: una colonna nuova `TamponiCompresi` (int, facoltativa)
+  in `clienti.PrestazioniServizioArcLab`. Nessun'altra tabella cambia.
+- Guida e definizione (§11.2, nuovo §12.7) aggiornate. Test: 1265 superati. Provato in Edge (IL MIO CASALE: «tamponi compresi: 6»).
+- File:
+  - Core: Entita/ProgrammaAttivita.cs, ClientiPerServizio/ProgrammaAttivita.cs (commento).
+  - Dati: Provvigioni/ImportatoreAzw.cs, Migrations/20261223131238_TamponiCompresiCicli.
+  - Web: Servizi/ServizioClientiPerServizio.cs, Servizi/ServizioProgrammaAttivita.cs, Views/Guide/_ClientiPerServizio.cshtml,
+    wwwroot/js/moduli/clienti-programma.js.
+  - docs: definizioni/definizione-clienti-per-servizio.md.

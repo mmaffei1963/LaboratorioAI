@@ -96,9 +96,10 @@ function opzioni(sel, valori) {
 const colore = rosso => rosso ? ` style="color:${ROSSO}"` : '';
 
 // 23/12/2026: per intero i cicli non fatturati e l'ultimo fatturato; gli altri fatturati sotto «+ N fatturati» (si apre al clic).
+// 23/12/2026: «tamponi compresi: N» = Prestazioni.DurataPres (tamponi, non sopralluoghi), solo se maggiore di zero.
 function testoCiclo(c) {
     return `<div${colore(c.inRitardo)} title="${esc(c.descrizione || '')} – commessa ${c.idCommessa}. Inizio ${data(c.dataInizio)}">
-        ${data(c.dataPrevista)} · <strong>${esc(c.incarico)}</strong> · ${esc(c.stato)}${c.responsabile ? ` <span class="sottotesto">${esc(c.responsabile)}</span>` : ''}</div>`;
+        ${data(c.dataPrevista)} · <strong>${esc(c.incarico)}</strong> · ${esc(c.stato)}${c.tamponiCompresi > 0 ? ` · tamponi compresi: ${c.tamponiCompresi}` : ''}${c.responsabile ? ` <span class="sottotesto">${esc(c.responsabile)}</span>` : ''}</div>`;
 }
 function testoCicli(r) {
     if (!r.cicli.length) return `<span class="sottotesto">${r.idInsediamento ? 'nessun ciclo con la data prevista in quest\'anno' : 'sede non indicata: nessun ciclo ArcLab'}</span>`;

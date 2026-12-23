@@ -9110,6 +9110,9 @@ namespace LaboratorioAI.Dati.Migrations
                     b.Property<DateTime?>("ScadenzaCommessa")
                         .HasColumnType("datetime2");
 
+                    b.Property<int?>("TamponiCompresi")
+                        .HasColumnType("int");
+
                     b.HasKey("IdPrestazioneServizioArcLab");
 
                     b.HasIndex("IdCommessa");

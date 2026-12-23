@@ -39,8 +39,10 @@ public sealed class ServizioProgrammaAttivita
         string? Stato, int? Mese, string? Sede = null);
 
     /// <param name="Incarico">23/12/2026: incarico abbreviato («Gestione sicurezza», «DVR», «Planimetrie»…).</param>
+    /// <param name="TamponiCompresi">23/12/2026: Prestazioni.DurataPres = tamponi compresi nel ciclo (si mostra se maggiore di zero).</param>
     public sealed record CicloRiga(int IdPrestazione, int IdCommessa, string? Sede, string? Descrizione, DateTime DataInizio, DateTime DataPrevista,
-        DateTime? DataFine, DateTime? DataFattura, string Stato, string? Responsabile, bool InRitardo, string Incarico, bool Fatturato);
+        DateTime? DataFine, DateTime? DataFattura, string Stato, string? Responsabile, bool InRitardo, string Incarico, bool Fatturato,
+        int? TamponiCompresi);
 
     public sealed record AttivitaRiga(int Id, int Tipo, string NomeTipo, string? Descrizione, int? Mese, int Stato, DateTime? DataSvolta,
         string? Consulente, string? Note, int IdInsediamento, string? Sede, string Origine, bool InRitardo, string? ModificatoDa, DateTime Modificato);
@@ -107,7 +109,7 @@ public sealed class ServizioProgrammaAttivita
                     .OrderBy(x => x.DataPrevista).ThenBy(x => x.Descrizione)
                     .Select(x => new CicloRiga(x.IdPrestazione, x.IdCommessa, x.Sede, x.Descrizione, x.DataInizio, x.DataPrevista, x.DataFine, x.DataFattura,
                         P.Nome(x.Stato), x.Responsabile, P.CicloInRitardo(x.Stato, x.DataPrevista, oggi), LavoroPerSede.IncaricoBreve(x.Descrizione),
-                        x.Stato == StatoCiclo.Fatturato)).ToList();
+                        x.Stato == StatoCiclo.Fatturato, x.TamponiCompresi > 0 ? x.TamponiCompresi : null)).ToList();
                 var mese = mesi(idCli, sede, s.Macrocategoria);
                 var att = attivita[(idCli, sede, s.Macrocategoria)].OrderBy(a => a.MesePrevisto ?? 13).ThenBy(a => a.Tipo).Select(a => new AttivitaRiga(a.IdAttivitaProgramma,
                     a.Tipo, P.Nome((TipoAttivita)a.Tipo), a.Descrizione, a.MesePrevisto, a.Stato, a.DataSvolta, a.ConsulenteSvolta, a.Note,
@@ -404,7 +406,7 @@ public sealed class ServizioProgrammaAttivita
         using var wb = new XLWorkbook();
         var ws = wb.AddWorksheet("Cicli da verificare");
         var testa = new[] { "Cliente", "Codice AZW", "Sede", "Servizio", "Commessa ArcLab", "Incarico", "Responsabile", "Inizio ciclo", "Data prevista",
-            "Fattura AZW dopo l'inizio del ciclo" };
+            "Fattura AZW dopo l'inizio del ciclo", "Tamponi compresi" };   // 23/12/2026: Tamponi compresi = DurataPres
         for (var i = 0; i < testa.Length; i++) ws.Cell(1, i + 1).Value = testa[i];
         ws.Row(1).Style.Font.Bold = true;
         var riga = 2;
@@ -421,6 +423,7 @@ public sealed class ServizioProgrammaAttivita
             ws.Cell(riga, 8).Value = c.DataInizio;
             ws.Cell(riga, 9).Value = c.DataPrevista;
             ws.Cell(riga, 10).Value = c.CodiceCliente is null ? "codice AZW mancante" : fatt ? "sì" : "no";
+            if (c.TamponiCompresi > 0) ws.Cell(riga, 11).Value = c.TamponiCompresi.Value;
             riga++;
         }
         ws.Range(2, 8, Math.Max(2, riga - 1), 9).Style.DateFormat.Format = "dd/MM/yyyy";

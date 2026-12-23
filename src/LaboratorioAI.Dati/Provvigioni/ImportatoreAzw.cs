@@ -371,7 +371,7 @@ public sealed class ImportatoreAzw
     /// 22/12/2026 (programma attività, definizione-clienti-per-servizio.md §11): cicli annuali (Prestazioni) delle commesse di
     /// consulenza (5) e formazione (4) con data, aperti o iniziati negli ultimi 3 anni. Data prevista = inizio + commessa.Durata
     /// (365 se manca o è 0), come lo scadenzario Access. Responsabile = Prestazioni.IdResponsabilePrestazione → mansione → Organico.
-    /// ArcLab è letto, mai scritto.
+    /// ArcLab è letto, mai scritto. 23/12/2026: anche DurataPres = tamponi compresi nel ciclo (§12.7).
     /// </summary>
     private async Task<List<PrestazioneServizioArcLab>> LeggiPrestazioniServizioArcLabAsync(CancellationToken ct)
     {
@@ -388,7 +388,8 @@ public sealed class ImportatoreAzw
                    o.IdOrganico AS IdOrganicoResponsabile,
                    NULLIF(LEFT(LTRIM(RTRIM(CONCAT(CAST(o.CognomeOrg AS nvarchar(100)), ' ', CAST(o.NomeOrg AS nvarchar(100))))), 100), '') AS Responsabile,
                    NULLIF(LEFT(LTRIM(RTRIM(CAST(o.Commessa AS nvarchar(50)))), 20), '') AS CommessaResponsabile,
-                   CAST(ISNULL(c.Chiuso, 0) AS bit) AS CommessaChiusa, c.DataScadenzaInc AS ScadenzaCommessa
+                   CAST(ISNULL(c.Chiuso, 0) AS bit) AS CommessaChiusa, c.DataScadenzaInc AS ScadenzaCommessa,
+                   TRY_CONVERT(int, p.DurataPres) AS TamponiCompresi
             FROM dbo.Prestazioni p
             JOIN dbo.commessa c       ON c.IdCommessa = p.IdCommessa
             LEFT JOIN TI ti           ON ti.DescrIncarico = c.DescrIncarico

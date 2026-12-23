@@ -197,7 +197,8 @@ public sealed class ServizioClientiPerServizio
     /// scaduta, o su una sede «non in uso»: non va fatto, non si mostra.</summary>
     public sealed record CicloServizio(int IdPrestazione, int IdCommessa, int IdInsediamento, int IdCliente, string? CodiceCliente,
         string RagioneSociale, string Macrocategoria, string? Descrizione, DateTime DataInizio, DateTime? DataFine, DateTime? DataFattura,
-        DateTime DataPrevista, string? Responsabile, string? CommessaResponsabile, string? Sede, StatoCiclo Stato, bool DaIgnorare);
+        DateTime DataPrevista, string? Responsabile, string? CommessaResponsabile, string? Sede, StatoCiclo Stato, bool DaIgnorare,
+        int? TamponiCompresi = null);   // 23/12/2026: DurataPres = tamponi compresi
 
     /// <summary>Cicli della copia notturna, di clienti attivi e con un servizio riconosciuto (tenuti in memoria 10 minuti).</summary>
     public async Task<IReadOnlyList<CicloServizio>> CicliAsync(CancellationToken ct)
@@ -218,7 +219,7 @@ public sealed class ServizioClientiPerServizio
             var ignora = p.DataFine is null && (p.CommessaChiusa || sede.NonInUso || p.ScadenzaCommessa is DateTime sc && sc.Date < oggi);
             lista.Add(new CicloServizio(p.IdPrestazione, p.IdCommessa, p.IdInsediamento, sede.IdClienteArcLab, sede.CodiceCliente, sede.RagioneSociale,
                 macro, p.DescrizioneIncarico, p.DataInizio, p.DataFine, p.DataFattura, p.DataPrevista, p.Responsabile, p.CommessaResponsabile,
-                sede.NomeInsediamento ?? sede.Citta, stato, ignora));
+                sede.NomeInsediamento ?? sede.Citta, stato, ignora, p.TamponiCompresi));
         }
         c = lista;
         _cache.Set(ChiaveCicli, c, Durata);
