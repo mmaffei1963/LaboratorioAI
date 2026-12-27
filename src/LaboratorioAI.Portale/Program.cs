@@ -59,6 +59,8 @@ builder.Services.AddScoped<LaboratorioAI.Dati.Portale.ServizioSezioniPortale>();
 // Documenti (19/11/2026): documenti del cliente da Marea.Entries (sola lettura).
 builder.Services.AddScoped<IRepositoryDocumentiPortale, RepositoryDocumentiPortale>();
 builder.Services.AddScoped<ServizioDocumentiPortale>();
+// 27/12/2026: registro degli scarichi (portale.ScarichiDocumenti, solo aggiunta): ogni file consegnato viene prima registrato.
+builder.Services.AddScoped<ServizioRegistroScarichi>();
 // Accesso operatori con Microsoft 365 (19/11/2026), al posto del codice operatore con password.
 AccessoOperatore365.Configura(builder);
 // Approvazione delle Condizioni Generali (pagina /Firma, 10/10/2026): registro delle evidenze a impronte concatenate.
@@ -86,11 +88,53 @@ builder.Services.AddScoped<IServizioAccessoPortale, ServizioAccessoPortale>();
 
 builder.Services.AddHostedService<PuliziaSessioni>();
 
+// ═══════════════════════════════════════════════════════════════════
+// LIMITE DI VELOCITÀ (27/12/2026, tappa 1 della sicurezza del portale)
+// Richieste al minuto per indirizzo IP: un limite generale per tutto, più uno stretto per accesso/codici/firma e uno per
+// gli scarichi. Si aggiunge alla protezione da tentativi ripetuti (che conta i tentativi falliti nel database).
+// ═══════════════════════════════════════════════════════════════════
+var limiti = builder.Configuration.GetSection(OpzioniPortale.Sezione).Get<OpzioniPortale>() ?? new OpzioniPortale();
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.OnRejected = async (contesto, ct) =>
+    {
+        var http = contesto.HttpContext;
+        http.RequestServices.GetRequiredService<ILogger<Program>>().LogWarning(
+            "Limite di velocità superato da {Ip} su {Gruppo}.", http.Connection.RemoteIpAddress,
+            LaboratorioAI.Core.PubblicazionePortale.LimiteVelocitaPortale.Categoria(http.Request.Path.Value));
+        http.Response.Headers.RetryAfter = "60";
+        await http.Response.WriteAsJsonAsync(new { messaggio = "Troppe richieste in poco tempo: aspetta un minuto e riprova." }, ct);
+    };
+    static System.Threading.RateLimiting.FixedWindowRateLimiterOptions AlMinuto(int n) =>
+        new() { PermitLimit = Math.Max(1, n), Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true };
+    static string Ip(HttpContext h) => h.Connection.RemoteIpAddress?.ToString() ?? "sconosciuto";
+    o.GlobalLimiter = System.Threading.RateLimiting.PartitionedRateLimiter.CreateChained(
+        System.Threading.RateLimiting.PartitionedRateLimiter.Create<HttpContext, string>(h =>
+            LaboratorioAI.Core.PubblicazionePortale.LimiteVelocitaPortale.Categoria(h.Request.Path.Value) == LaboratorioAI.Core.PubblicazionePortale.CategoriaRichiestaPortale.Esclusa
+                ? System.Threading.RateLimiting.RateLimitPartition.GetNoLimiter("escluse")
+                : System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter("generale|" + Ip(h), _ => AlMinuto(limiti.RichiesteAlMinutoPerIp))),
+        System.Threading.RateLimiting.PartitionedRateLimiter.Create<HttpContext, string>(h =>
+            LaboratorioAI.Core.PubblicazionePortale.LimiteVelocitaPortale.Categoria(h.Request.Path.Value) switch
+            {
+                LaboratorioAI.Core.PubblicazionePortale.CategoriaRichiestaPortale.Accesso =>
+                    System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter("accesso|" + Ip(h), _ => AlMinuto(limiti.AccessiAlMinutoPerIp)),
+                LaboratorioAI.Core.PubblicazionePortale.CategoriaRichiestaPortale.Scarico =>
+                    System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter("scarico|" + Ip(h), _ => AlMinuto(limiti.ScarichiAlMinutoPerIp)),
+                _ => System.Threading.RateLimiting.RateLimitPartition.GetNoLimiter("nessuno")
+            }));
+});
+
 builder.Services.AddControllersWithViews();
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<ContestoLaboratorioAI>("database");
 
 var app = builder.Build();
+
+// 27/12/2026: il vecchio accesso operatore «MAREA» con password è spento. Se la sua credenziale è ancora impostata sul
+// server (variabile d'ambiente Portale__CredenzialeOperatore o file di configurazione) non si usa: lo dice il log, senza il valore.
+if (!string.IsNullOrWhiteSpace(app.Configuration[$"{OpzioniPortale.Sezione}:CredenzialeOperatore"]))
+    app.Logger.LogWarning("La credenziale del vecchio accesso operatore MAREA è ancora impostata ma non si usa più: toglila dalla configurazione del server.");
 
 // ═══════════════════════════════════════════════════════════════════
 // PIPELINE
@@ -118,7 +162,7 @@ var opzioniInoltro = new Microsoft.AspNetCore.Builder.ForwardedHeadersOptions
     ForwardLimit = 1
 };
 foreach (var rete in ReteFidata.Cloudflare.Concat(ReteFidata.Interne))
-    opzioniInoltro.KnownNetworks.Add(ReteFidata.Leggi(rete));
+    opzioniInoltro.KnownIPNetworks.Add(ReteFidata.Leggi(rete));   // 27/12/2026 (.NET 10): KnownIPNetworks al posto di KnownNetworks
 app.UseForwardedHeaders(opzioniInoltro);
 
 // 18/11/2026: intestazioni di sicurezza. Il portale usa solo risorse proprie: niente script esterni, niente inserimento
@@ -146,6 +190,8 @@ app.UseSerilogRequestLogging(opzioni =>
 });
 
 app.UseStaticFiles();
+// 27/12/2026: limite di velocità dopo i file statici (che non contano) e dopo l'indirizzo reale inoltrato da Cloudflare.
+app.UseRateLimiter();
 app.UseRouting();
 app.UseAuthentication(); // 19/11/2026: solo per il rientro dal login Microsoft degli operatori
 
@@ -211,9 +257,9 @@ static class ReteFidata
 
     public static readonly string[] Interne = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"];
 
-    public static Microsoft.AspNetCore.HttpOverrides.IPNetwork Leggi(string cidr)
+    public static System.Net.IPNetwork Leggi(string cidr)
     {
         var parti = cidr.Split('/');
-        return new Microsoft.AspNetCore.HttpOverrides.IPNetwork(System.Net.IPAddress.Parse(parti[0]), int.Parse(parti[1]));
+        return new System.Net.IPNetwork(System.Net.IPAddress.Parse(parti[0]), int.Parse(parti[1]));
     }
 }

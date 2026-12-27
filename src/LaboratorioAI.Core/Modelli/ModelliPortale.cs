@@ -19,7 +19,11 @@ public enum EsitoAccesso
 {
     Riuscito = 1,
     CredenzialiNonValide = 2,
-    TroppiTentativi = 3
+    TroppiTentativi = 3,
+    /// <summary>27/12/2026: browser nuovo e cliente senza email in ArcLab, con Portale:ClientiSenzaEmail = «blocca».</summary>
+    SenzaEmail = 4,
+    /// <summary>27/12/2026: browser nuovo e invio del codice non riuscito, con Portale:ClientiSenzaEmail = «blocca».</summary>
+    InvioCodiceNonRiuscito = 5
 }
 
 /// <summary>Sessione attiva sul portale.</summary>
@@ -28,6 +32,8 @@ public record SessioneAttiva
     public required string Token { get; init; }
     public int? IdCliente { get; init; }
     public string? RagioneSociale { get; init; }
+    /// <summary>27/12/2026: codice della sessione (codice contabilità del cliente o codice operatore), per il registro degli scarichi.</summary>
+    public string? CodiceContabilita { get; init; }
     public bool Operatore { get; init; }
     /// <summary>19/11/2026: e-mail 365 dell'operatore (null per clienti e vecchio accesso).</summary>
     public string? EmailOperatore { get; init; }

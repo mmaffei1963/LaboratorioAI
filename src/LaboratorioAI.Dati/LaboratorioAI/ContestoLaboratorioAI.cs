@@ -126,6 +126,8 @@ public class ContestoLaboratorioAI : DbContext
     // ── Portale ────────────────────────────────────────────────────
     public DbSet<SessionePortale> SessioniPortale => Set<SessionePortale>();
     public DbSet<TentativoAccesso> TentativiAccesso => Set<TentativoAccesso>();
+    /// <summary>27/12/2026: registro degli scarichi dal portale (solo aggiunta).</summary>
+    public DbSet<ScaricoDocumentoPortale> ScarichiDocumentiPortale => Set<ScaricoDocumentoPortale>();
 
     // ── Audit ──────────────────────────────────────────────────────
     public DbSet<VoceAudit> Audit => Set<VoceAudit>();

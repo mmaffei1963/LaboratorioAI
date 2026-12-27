@@ -87,7 +87,17 @@ public class ServizioOrdiniPortale
                 _log.LogError("PDF dell'Ordine pubblicato non trovato: lotto {IdLotto} versione {Versione} ({Percorso}).", idLotto, v.Versione, v.PercorsoFile);
                 return (null, "L'Ordine non è disponibile in questo momento: riprova più tardi o contatta MARE.A.");
             }
-            return (new Documento(await File.ReadAllBytesAsync(v.PercorsoFile, ct), v.NomeFile), null);
+            // 27/12/2026 (tappa 1 della sicurezza del portale): il file deve avere la stessa impronta SHA-256 registrata alla
+            // pubblicazione; se è stato cambiato o rovinato non si consegna.
+            var contenuto = await File.ReadAllBytesAsync(v.PercorsoFile, ct);
+            var impronta = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(contenuto));
+            if (!string.Equals(impronta, v.HashPdf, StringComparison.OrdinalIgnoreCase))
+            {
+                _log.LogError("PDF dell'Ordine pubblicato con impronta diversa: lotto {IdLotto} versione {Versione} ({Percorso}). Registrata {Attesa}, trovata {Trovata}.",
+                    idLotto, v.Versione, v.PercorsoFile, v.HashPdf, impronta);
+                return (null, "L'Ordine non è disponibile in questo momento: riprova più tardi o contatta MARE.A.");
+            }
+            return (new Documento(contenuto, v.NomeFile), null);
         }
 
         var ordine = await _repo.LeggiPerLottoAsync(idLotto, ct);

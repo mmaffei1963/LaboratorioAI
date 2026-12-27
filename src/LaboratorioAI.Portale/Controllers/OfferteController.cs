@@ -74,13 +74,15 @@ public class OfferteController : ControllerBase
     }
 
     [HttpGet("pdf")]
-    public async Task<IActionResult> Pdf(int? idCliente, CancellationToken ct)
+    public async Task<IActionResult> Pdf(int? idCliente, [FromServices] LaboratorioAI.Portale.Servizi.ServizioRegistroScarichi registro, CancellationToken ct)
     {
         if (ClienteDaUsare(idCliente) is not int id)
             return BadRequest(new { messaggio = "Scegli un cliente per scaricare la sua offerta." });
         var o = await _servizio.OffertaAsync(id, ct);
         if (o is null) return NotFound(new { messaggio = "Cliente non trovato." });
         var pdf = GeneratoreOffertaCliente.GeneraPdf(o, Path.Combine(_ambiente.WebRootPath, "images", "preventivo"), await _laboratori.CaricaAsync(ct));
-        return File(pdf, "application/pdf", GeneratoreOffertaCliente.NomeFile(o));
+        // 27/12/2026: registrato prima della consegna (registro degli scarichi).
+        return await registro.ConsegnaAsync(LaboratorioAI.Core.Entita.TipiScaricoPortale.Offerta, $"offerta del cliente {id}", id, pdf,
+            "application/pdf", GeneratoreOffertaCliente.NomeFile(o), ct);
     }
 }

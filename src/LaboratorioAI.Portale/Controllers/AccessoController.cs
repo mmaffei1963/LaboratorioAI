@@ -63,6 +63,19 @@ public class AccessoController : ControllerBase
                 Scadenza = sessione.Scadenza.ToLocalTime()
             }),
 
+            // 27/12/2026: verifica dei browser nuovi con Portale:ClientiSenzaEmail = «blocca».
+            EsitoAccesso.SenzaEmail => StatusCode(403, new
+            {
+                messaggio = "Per entrare da un nuovo browser serve un indirizzo email registrato presso MARE.A. " +
+                            "Scrivi a refertazione@mare-a.com o chiama lo 0541 830442."
+            }),
+
+            EsitoAccesso.InvioCodiceNonRiuscito => StatusCode(503, new
+            {
+                messaggio = "Non siamo riusciti a inviare il codice di accesso: riprova tra qualche minuto. " +
+                            "Se il problema continua scrivi a refertazione@mare-a.com."
+            }),
+
             EsitoAccesso.TroppiTentativi => StatusCode(429, new
             {
                 messaggio = "Troppi tentativi di accesso. Riprovare fra qualche minuto."

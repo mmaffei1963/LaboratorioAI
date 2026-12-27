@@ -90,7 +90,7 @@ public class CampioniController : ControllerBase
     /// <summary>Esporta in Excel i campioni corrispondenti ai criteri (stessa vista del cliente).</summary>
     [HttpPost("esporta")]
     [SezionePortale(SezioniPortale.Campioni)]
-    public async Task<IActionResult> Esporta([FromBody] CriteriPortale criteri, CancellationToken ct)
+    public async Task<IActionResult> Esporta([FromBody] CriteriPortale criteri, [FromServices] ServizioRegistroScarichi registro, CancellationToken ct)
     {
         var idCliente = ClienteDaUsare(criteri.IdCliente);
         // L'export include TUTTI i campioni che corrispondono ai filtri, non solo i primi mostrati a video.
@@ -98,7 +98,9 @@ public class CampioniController : ControllerBase
         var campioni = await _repository.CercaCampioniAsync(idCliente, criteriTutti, ct);
         var bytes = EsportatoreCampioniPortale.Genera(campioni);
         var nome = $"Campioni_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
-        return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", nome);
+        // 27/12/2026: registrato prima della consegna (registro degli scarichi), con il numero di campioni come riferimento.
+        return await registro.ConsegnaAsync(Core.Entita.TipiScaricoPortale.Campioni, $"Excel campioni: {campioni.Count} righe", idCliente, bytes,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", nome, ct);
     }
 
     /// <summary>

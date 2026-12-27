@@ -89,27 +89,14 @@ public class ServizioAccessoPortale : IServizioAccessoPortale
             return (EsitoAccesso.TroppiTentativi, null, null);
         }
 
-        // ── Accesso operatore MARE.A ───────────────────────────────
+        // ── Vecchio accesso operatore «MAREA» con password: SPENTO (27/12/2026, tappa 1 della sicurezza del portale) ──
+        // Gli operatori entrano solo con Microsoft 365. Il codice MAREA con password non apre più nessuna sessione, anche se
+        // una credenziale è ancora impostata sul server (all'avvio compare un avviso nel log).
         if (codice == _opzioni.CodiceOperatore.ToUpperInvariant())
         {
-            if (!_opzioni.OperatoreAbilitato)
-            {
-                _log.LogWarning("Tentativo di accesso operatore con credenziale non configurata.");
-                await RegistraTentativoAsync(codice, indirizzoIp, false, "operatore non configurato", ct);
-                return (EsitoAccesso.CredenzialiNonValide, null, null);
-            }
-
-            if (!ConfrontoSicuro(credenziale, _opzioni.CredenzialeOperatore!))
-            {
-                await RegistraTentativoAsync(codice, indirizzoIp, false, "credenziale errata", ct);
-                return (EsitoAccesso.CredenzialiNonValide, null, null);
-            }
-
-            var sessioneOperatore = await CreaSessioneAsync(
-                null, codice, "MARE.A srl — accesso operatore", true, indirizzoIp, userAgent, ct);
-
-            await RegistraTentativoAsync(codice, indirizzoIp, true, null, ct);
-            return (EsitoAccesso.Riuscito, sessioneOperatore, null);
+            _log.LogWarning("Tentativo con il vecchio accesso operatore {Codice}: spento, si entra solo con Microsoft 365.", codice);
+            await RegistraTentativoAsync(codice, indirizzoIp, false, "vecchio accesso operatore spento", ct);
+            return (EsitoAccesso.CredenzialiNonValide, null, null);
         }
 
         // ── Accesso cliente ────────────────────────────────────────
@@ -138,7 +125,8 @@ public class ServizioAccessoPortale : IServizioAccessoPortale
         if (_opzioni.VerificaBrowserNuovi && improntaPersonale is null && !await BrowserRiconosciutoAsync(cliente.IdCliente, tokenDispositivo, ct))
         {
             string? tokenVerifica;
-            try { tokenVerifica = await AvviaVerificaAsync(cliente, indirizzoIp, ct); }
+            EsitoAccesso? blocco;
+            try { (tokenVerifica, blocco) = await AvviaVerificaAsync(cliente, indirizzoIp, ct); }
             catch (LimiteVerificheException)
             {
                 // Troppe verifiche: si blocca (non si salta la verifica).
@@ -149,6 +137,13 @@ public class ServizioAccessoPortale : IServizioAccessoPortale
             {
                 await RegistraTentativoAsync(codice, indirizzoIp, true, "credenziali corrette, verifica email inviata", ct);
                 return (EsitoAccesso.Riuscito, null, tokenVerifica);
+            }
+            // 27/12/2026: con Portale:ClientiSenzaEmail = «blocca» (valore di base) senza email o senza invio non si entra.
+            if (blocco is EsitoAccesso b)
+            {
+                await RegistraTentativoAsync(codice, indirizzoIp, false,
+                    b == EsitoAccesso.SenzaEmail ? "browser nuovo, cliente senza email" : "browser nuovo, invio del codice non riuscito", ct);
+                return (b, null, null);
             }
         }
 
@@ -177,15 +172,22 @@ public class ServizioAccessoPortale : IServizioAccessoPortale
         return true;
     }
 
-    /// <summary>Invia il codice all'email del cliente; null se non c'è email (accesso come prima) o se l'invio fallisce.</summary>
-    private async Task<string?> AvviaVerificaAsync(ClientePortale cliente, string? ip, CancellationToken ct)
+    /// <summary>
+    /// Invia il codice all'email del cliente e restituisce il token della verifica. Senza email o se l'invio fallisce:
+    /// con Portale:ClientiSenzaEmail = «blocca» (27/12/2026, valore di base) restituisce l'esito che blocca l'accesso;
+    /// con «entra» nessun token e nessun blocco (si entra senza verifica, come prima).
+    /// </summary>
+    private async Task<(string? Token, EsitoAccesso? Blocco)> AvviaVerificaAsync(ClientePortale cliente, string? ip, CancellationToken ct)
     {
+        var blocca = _opzioni.BloccaSenzaEmail;
         var dati = await _credenziali.DatiAsync(cliente.IdCliente, ct);
         var indirizzi = dati?.IndirizziEmail ?? [];
         if (indirizzi.Count == 0)
         {
-            _log.LogWarning("Accesso senza verifica email: il cliente {IdCliente} non ha un'email in ArcLab", cliente.IdCliente);
-            return null;
+            _log.LogWarning(blocca
+                ? "Accesso bloccato: browser nuovo e il cliente {IdCliente} non ha un'email in ArcLab"
+                : "Accesso senza verifica email: il cliente {IdCliente} non ha un'email in ArcLab", cliente.IdCliente);
+            return (null, blocca ? EsitoAccesso.SenzaEmail : null);
         }
 
         var adesso = DateTime.UtcNow;
@@ -223,8 +225,10 @@ public class ServizioAccessoPortale : IServizioAccessoPortale
             """;
         try
         {
-            await _email.InviaAsync(indirizzi, "Area Clienti MARE.A — codice di accesso", corpo, ct);
-            return token;
+            // 27/12/2026: il mittente è no-reply: le risposte vanno a Portale:RispondiA (refertazione@mare-a.com).
+            await _email.InviaConAllegatiAsync(indirizzi, "Area Clienti MARE.A — codice di accesso", corpo, Array.Empty<AllegatoEmail>(), ct,
+                rispondiA: string.IsNullOrWhiteSpace(_opzioni.RispondiA) ? null : new[] { _opzioni.RispondiA.Trim() });
+            return (token, null);
         }
         catch (Exception ex)
         {
@@ -232,7 +236,7 @@ public class ServizioAccessoPortale : IServizioAccessoPortale
             _log.LogError(ex, "Invio del codice di verifica accesso non riuscito per il cliente {IdCliente}", cliente.IdCliente);
             v.Usata = true;
             await _ctx.SaveChangesAsync(ct);
-            return null;
+            return (null, blocca ? EsitoAccesso.InvioCodiceNonRiuscito : null);
         }
     }
 
@@ -371,6 +375,7 @@ public class ServizioAccessoPortale : IServizioAccessoPortale
             Token = token,
             IdCliente = idCliente,
             RagioneSociale = ragioneSociale,
+            CodiceContabilita = codice,
             Operatore = operatore,
             EmailOperatore = emailOperatore,
             Scadenza = scadenza
@@ -435,6 +440,7 @@ public class ServizioAccessoPortale : IServizioAccessoPortale
             Token = sessione.Token,
             IdCliente = sessione.IdCliente,
             RagioneSociale = sessione.RagioneSociale,
+            CodiceContabilita = sessione.CodiceContabilita,
             Operatore = sessione.Operatore,
             EmailOperatore = sessione.EmailOperatore,
             Scadenza = sessione.Scadenza

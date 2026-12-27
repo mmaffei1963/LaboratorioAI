@@ -40,11 +40,18 @@ public class OrdiniController : ControllerBase
     }
 
     [HttpGet("{idLotto:int}/pdf")]
-    public async Task<IActionResult> Pdf(int idLotto, int? idCliente, CancellationToken ct)
+    public async Task<IActionResult> Pdf(int idLotto, int? idCliente, [FromServices] ServizioRegistroScarichi registro, CancellationToken ct)
     {
         // Il cliente: sempre e solo i propri lotti. L'operatore: il cliente scelto, se indicato.
-        var (documento, errore) = await _servizio.DocumentoAsync(idLotto, ClienteDaUsare(idCliente), ct);
-        if (documento is null) return NotFound(new { messaggio = errore });
-        return File(documento.Contenuto, "application/pdf", documento.NomeFile);
+        var cliente = ClienteDaUsare(idCliente);
+        var (documento, errore) = await _servizio.DocumentoAsync(idLotto, cliente, ct);
+        if (documento is null)
+        {
+            await registro.RifiutoAsync(Core.Entita.TipiScaricoPortale.Ordine, $"lotto {idLotto}", cliente, errore ?? "non disponibile", ct);
+            return NotFound(new { messaggio = errore });
+        }
+        // 27/12/2026: registrato prima della consegna (registro degli scarichi).
+        return await registro.ConsegnaAsync(Core.Entita.TipiScaricoPortale.Ordine, $"lotto {idLotto}", cliente, documento.Contenuto,
+            "application/pdf", documento.NomeFile, ct);
     }
 }

@@ -272,7 +272,8 @@ async function esporta() {
             body: JSON.stringify(leggiCriteri())
         });
         if (risposta.status === 401 && token) { esci(false); throw new Error('Sessione scaduta.'); }
-        if (!risposta.ok) throw new Error(`Errore ${risposta.status}`);
+        // 27/12/2026: il messaggio del server (es. limite di velocità, registro degli scarichi non disponibile).
+        if (!risposta.ok) { let msg = `Errore ${risposta.status}`; try { msg = (await risposta.json()).messaggio || msg; } catch { } throw new Error(msg); }
 
         const blob = await risposta.blob();
         const cd = risposta.headers.get('content-disposition') || '';
@@ -685,7 +686,8 @@ async function scaricaOffertaPdf() {
             headers: token ? { [INTESTAZIONE]: token } : {}
         });
         if (risposta.status === 401 && token) { esci(false); throw new Error('Sessione scaduta.'); }
-        if (!risposta.ok) throw new Error(`Errore ${risposta.status}`);
+        // 27/12/2026: il messaggio del server (es. limite di velocità, registro degli scarichi non disponibile).
+        if (!risposta.ok) { let msg = `Errore ${risposta.status}`; try { msg = (await risposta.json()).messaggio || msg; } catch { } throw new Error(msg); }
         const blob = await risposta.blob();
         const cd = risposta.headers.get('content-disposition') || '';
         const nome = (cd.match(/filename="?([^";]+)"?/) || [])[1] || 'Offerta_laboratorio.pdf';
