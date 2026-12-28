@@ -51,12 +51,9 @@ public class GeneratoreRapportoNutrizionale : IGeneratoreRapportoNutrizionale
         }
     }
 
-    public string NomeFile(DatiRapportoNutrizionale d, string estensione)
-    {
-        var nome = new string((d.Denominazione ?? "Rapporto")
-            .Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray());
-        return $"Rapporto_Nutrizionale_{nome}_{d.DataRapporto:yyyyMMdd}.{estensione}";
-    }
+    // 28/12/2026: nome breve «Ricetta_<nome>_<cliente>_<data>», max 80 caratteri (prima ripeteva l'intera denominazione).
+    public string NomeFile(DatiRapportoNutrizionale d, string estensione) =>
+        NomeFileRicetta.Componi("Ricetta", d.Denominazione, d.Committente, d.DataRapporto, estensione);
 
     // ── Costruzione del documento ──────────────────────────────────
     private static Document Costruisci(DatiRapportoNutrizionale d)

@@ -79,16 +79,21 @@ public class RicetteController : Controller
     }
 
     // ── Elenco ─────────────────────────────────────────────────────
+    // 28/12/2026: ricerca anche per autore (testo libero sul nome, o menu «Autore» = idAutore: chi l'ha creata o modificata).
     [HttpGet("api/ricette/elenco")]
-    public async Task<IActionResult> Elenco(string? q, CancellationToken ct)
+    public async Task<IActionResult> Elenco(string? q, int? idAutore, CancellationToken ct)
     {
         var query = _ctx.Ricette.AsNoTracking().Where(r => r.Attivo);
         if (!string.IsNullOrWhiteSpace(q))
         {
             var t = q.Trim();
             query = query.Where(r => EF.Functions.Like(r.Denominazione, $"%{t}%")
-                                  || (r.Committente != null && EF.Functions.Like(r.Committente, $"%{t}%")));
+                                  || (r.Committente != null && EF.Functions.Like(r.Committente, $"%{t}%"))
+                                  || (r.UtenteCreazione != null && EF.Functions.Like(r.UtenteCreazione.NomeCompleto, $"%{t}%"))
+                                  || (r.UtenteUltimaModifica != null && EF.Functions.Like(r.UtenteUltimaModifica.NomeCompleto, $"%{t}%")));
         }
+        if (idAutore is int ida)
+            query = query.Where(r => r.IdUtenteCreazione == ida || r.IdUtenteUltimaModifica == ida);
 
         var righe = await query
             .OrderByDescending(r => r.DataUltimaModifica)
@@ -99,18 +104,36 @@ public class RicetteController : Controller
                 r.Denominazione,
                 r.Committente,
                 NRighe = r.Righe.Count,
-                DataUltimaModifica = r.DataUltimaModifica.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                DataUltimaModifica = r.DataUltimaModifica.ToLocalTime().ToString("dd/MM/yyyy HH:mm"),
+                Autore = r.UtenteCreazione != null ? r.UtenteCreazione.NomeCompleto : null,
+                ModificataDa = r.UtenteUltimaModifica != null ? r.UtenteUltimaModifica.NomeCompleto : null
             })
             .ToListAsync(ct);
         return Json(righe);
     }
 
     // ── Dettaglio ──────────────────────────────────────────────────
+    // 28/12/2026: persone che hanno creato o modificato almeno una ricetta attiva, per il menu «Autore».
+    [HttpGet("api/ricette/autori")]
+    public async Task<IActionResult> Autori(CancellationToken ct)
+    {
+        var attive = _ctx.Ricette.AsNoTracking().Where(r => r.Attivo);
+        var ids = await attive.Where(r => r.IdUtenteCreazione != null).Select(r => r.IdUtenteCreazione!.Value)
+            .Union(attive.Where(r => r.IdUtenteUltimaModifica != null).Select(r => r.IdUtenteUltimaModifica!.Value))
+            .ToListAsync(ct);
+        var autori = await _ctx.Utenti.AsNoTracking().Where(u => ids.Contains(u.IdUtente))
+            .OrderBy(u => u.NomeCompleto)
+            .Select(u => new { u.IdUtente, u.NomeCompleto })
+            .ToListAsync(ct);
+        return Json(autori);
+    }
+
     [HttpGet("api/ricette/{id:int}")]
     public async Task<IActionResult> Dettaglio(int id, CancellationToken ct)
     {
         var r = await _ctx.Ricette.AsNoTracking()
             .Include(x => x.Righe).ThenInclude(rr => rr.MateriaPrima)
+            .Include(x => x.UtenteCreazione).Include(x => x.UtenteUltimaModifica)
             .FirstOrDefaultAsync(x => x.IdRicetta == id, ct);
         if (r is null) return NotFound(new { messaggio = "Ricetta non trovata." });
 
@@ -119,6 +142,11 @@ public class RicetteController : Controller
             r.IdRicetta, r.Denominazione, r.IdClienteArcLab, r.Committente, r.Lotto,
             r.UnitaConsumoG, r.UnitaConsumoPezzi, r.CaloPesoPercentuale, r.PesoCottoKg, r.Note, r.RedattoDa,
             r.PorzioneDescrizioneUsa,
+            // 28/12/2026: autore e ultima modifica (null = «non indicato»).
+            Autore = r.UtenteCreazione?.NomeCompleto,
+            DataCreazione = r.DataCreazione.ToLocalTime().ToString("dd/MM/yyyy"),
+            ModificataDa = r.UtenteUltimaModifica?.NomeCompleto,
+            DataUltimaModifica = r.DataUltimaModifica.ToLocalTime().ToString("dd/MM/yyyy"),
             Righe = r.Righe.OrderBy(x => x.Ordine).Select(x => new
             {
                 x.IdMateriaPrima,
@@ -190,10 +218,13 @@ public class RicetteController : Controller
             _ctx.RigheRicetta.RemoveRange(r.Righe);
             r.Righe.Clear();
             r.DataUltimaModifica = ora;
+            r.IdUtenteUltimaModifica = _utente.IdUtente;   // 28/12/2026: chi salva per ultimo
         }
         else
         {
-            r = new Ricetta { DataCreazione = ora, DataUltimaModifica = ora };
+            // 28/12/2026: chi crea la ricetta ne è l'autore.
+            r = new Ricetta { DataCreazione = ora, DataUltimaModifica = ora,
+                              IdUtenteCreazione = _utente.IdUtente, IdUtenteUltimaModifica = _utente.IdUtente };
             _ctx.Ricette.Add(r);
         }
 

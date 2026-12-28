@@ -46,12 +46,9 @@ public class GeneratoreEtichettaUsa : IGeneratoreEtichettaUsa
         finally { if (File.Exists(tmp)) File.Delete(tmp); }
     }
 
-    public string NomeFile(DatiEtichettaUsa d, string estensione)
-    {
-        var nome = new string((d.Denominazione ?? "Etichetta")
-            .Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray());
-        return $"Nutrition_Facts_{nome}.{estensione}";
-    }
+    // 28/12/2026: stessa pulizia e lunghezza massima (80) dei file delle ricette.
+    public string NomeFile(DatiEtichettaUsa d, string estensione) =>
+        NomeFileRicetta.Componi("Nutrition_Facts", d.Denominazione, null, DateOnly.FromDateTime(DateTime.Today), estensione);
 
     private static Document Costruisci(DatiEtichettaUsa d)
     {

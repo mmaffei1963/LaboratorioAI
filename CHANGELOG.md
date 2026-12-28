@@ -3339,3 +3339,36 @@ controllo, con costi veri, margini e confronto con la divisione ANA/ANE di oggi.
   - nessun errore nei log.
 - File: src/LaboratorioAI.Web/LaboratorioAI.Web.csproj, src/LaboratorioAI.Portale/LaboratorioAI.Portale.csproj, src/LaboratorioAI.Documenti/LaboratorioAI.Documenti.csproj,
   src/LaboratorioAI.Dati/LaboratorioAI.Dati.csproj, src/LaboratorioAI.Tracciabilita.Dati/LaboratorioAI.Tracciabilita.Dati.csproj, HANDOFF_LaboratorioAI.md (riga del runtime).
+
+## 28/12/2026 — Ricette nutrizionali: nome breve dei file
+- Il PDF del rapporto si salvava con un nome lunghissimo, con le stesse informazioni ripetute due volte.
+  - Esempio di prima: «Rapporto_Nutrizionale_PIZZA_BASE_MARKET_BASKET_PA_R6_FROZEN_TO_AMBIENT_L23463_8_SERVING_PER_CONTAINER_1_4_CRUST__50G__20261228.pdf_ filename_=UTF-8''Rapporto_Nutrizionale_…pdf».
+  - Due cause: il nome conteneva l'intera denominazione; la pagina leggeva male l'intestazione del file e prendeva anche la seconda forma del nome (`filename*=`).
+- Ora il nome è «Ricetta_<nome ricetta>_<cliente>_<data>», es. «Ricetta_PIZZA_BASE_MARKET_BASKET_PA_R6_FROZEN_ALIMENTA_PRODUZIONI_20261228.pdf».
+  - Ha solo lettere e cifre, senza accenti; il cliente perde la forma societaria (S.R.L., S.P.A. …) e non si ripete se è già nel nome.
+  - Al massimo 80 caratteri: si accorcia prima il nome della ricetta, tra una parola e l'altra.
+  - Vale per PDF, Word ed Excel del rapporto. Stessa regola per i pannelli USA e Canada («Nutrition_Facts_<nome>_<data>», «Valeur_Nutritive_<nome>_<data>»).
+- Provato in Edge su LaboratorioAI_Test (rapporto PDF/Word/Excel e pannello USA); test 1289 superati.
+- File: src/LaboratorioAI.Core/Modelli/NomeFileRicetta.cs (nuovo); src/LaboratorioAI.Documenti/GeneratoreRapportoNutrizionale.cs, EsportatoreRapportoNutrizionale.cs, GeneratoreEtichettaUsa.cs, GeneratoreEtichettaCanada.cs;
+  src/LaboratorioAI.Web/wwwroot/js/moduli/ricette.js; src/LaboratorioAI.Web/Views/Guide/_Ricette.cshtml; tests/LaboratorioAI.Core.Tests/NomeFileRicettaTest.cs (nuovo). Nessuna migrazione.
+
+## 28/12/2026 — Ricette nutrizionali: autore della ricetta
+- **Elenco**: nuova colonna «Compilata da», con il nome di chi ha creato la ricetta; sotto compare «mod. Nome» se l'ultimo a modificarla è un'altra persona.
+- **Scheda**: sotto il titolo compare «Compilata da X il gg/mm/aaaa · ultima modifica Y il gg/mm/aaaa», oppure «Autore non indicato (creata il …)».
+- **Ricerca**: il testo libero trova anche il nome dell'autore o di chi ha modificato la ricetta. Nuovo menu «Autore», con le persone che hanno creato o modificato almeno una ricetta.
+- Da ora ogni salvataggio registra chi crea la ricetta e chi la salva per ultimo.
+- **Migrazione `AutoreRicette`** (applicata su LaboratorioAI_Test):
+  - `nutri.Ricette` ha due colonne nuove, `IdUtenteCreazione` e `IdUtenteUltimaModifica`, collegate a `sec.Utenti` (senza cascata) e con un indice ciascuna;
+  - le ricette esistenti si completano dal registro attività (`log.Audit`, «ricetta.salvata»), senza autori inventati:
+    - autore = primo salvataggio registrato, solo se avvenuto entro 2 minuti dalla creazione;
+    - ultima modifica = ultimo salvataggio registrato, solo se entro 2 minuti dall'ultima modifica;
+    - le altre restano vuote = «non indicato».
+  - Esito su Test: 3 ricette con l'autore recuperato e 3 «non indicato». Sono le ricette dal 12 al 14/08, salvate prima che il registro tracciasse le ricette (dal 27/08).
+  - In produzione il recupero avviene da solo alla pubblicazione.
+- Provato in Edge su Test: elenco, menu Autore (3 righe), ricerca «sviluppo» (3 righe), scheda; salvando una ricetta «non indicato» l'autore resta «non indicato» e l'ultima modifica diventa chi ha salvato. Test 1289 superati.
+- File:
+  - src/LaboratorioAI.Core/Entita/Ricetta.cs;
+  - src/LaboratorioAI.Dati/LaboratorioAI/Configurazioni/ConfigurazioniNutrizionale.cs;
+  - src/LaboratorioAI.Dati/Migrations/20261228175624_AutoreRicette (nuova) e lo snapshot;
+  - src/LaboratorioAI.Web/Controllers/RicetteController.cs (elenco, ricerca, autori, scheda, salvataggio);
+  - src/LaboratorioAI.Web/Views/Ricette/Index.cshtml; src/LaboratorioAI.Web/wwwroot/js/moduli/ricette.js; src/LaboratorioAI.Web/Views/Guide/_Ricette.cshtml.

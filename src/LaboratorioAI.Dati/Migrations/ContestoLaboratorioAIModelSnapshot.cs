@@ -11056,6 +11056,12 @@ namespace LaboratorioAI.Dati.Migrations
                     b.Property<int?>("IdInsediamentoArcLab")
                         .HasColumnType("int");
 
+                    b.Property<int?>("IdUtenteCreazione")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("IdUtenteUltimaModifica")
+                        .HasColumnType("int");
+
                     b.Property<string>("Lotto")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
@@ -11089,6 +11095,10 @@ namespace LaboratorioAI.Dati.Migrations
                     b.HasIndex("Denominazione");
 
                     b.HasIndex("IdClienteArcLab");
+
+                    b.HasIndex("IdUtenteCreazione");
+
+                    b.HasIndex("IdUtenteUltimaModifica");
 
                     b.ToTable("Ricette", "nutri");
                 });
@@ -16234,6 +16244,23 @@ namespace LaboratorioAI.Dati.Migrations
                         .HasForeignKey("IdProceduraProva")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.Ricetta", b =>
+                {
+                    b.HasOne("LaboratorioAI.Core.Entita.Utente", "UtenteCreazione")
+                        .WithMany()
+                        .HasForeignKey("IdUtenteCreazione")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("LaboratorioAI.Core.Entita.Utente", "UtenteUltimaModifica")
+                        .WithMany()
+                        .HasForeignKey("IdUtenteUltimaModifica")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("UtenteCreazione");
+
+                    b.Navigation("UtenteUltimaModifica");
                 });
 
             modelBuilder.Entity("LaboratorioAI.Core.Entita.RicevutaRimborso", b =>

@@ -108,6 +108,10 @@ public class ConfigurazioneRicetta : IEntityTypeConfiguration<Ricetta>
 
         e.HasIndex(x => x.Denominazione);
         e.HasIndex(x => x.IdClienteArcLab);
+
+        // 28/12/2026: autore e ultimo a modificare (sec.Utenti; gli utenti non si cancellano, quindi niente cascata).
+        e.HasOne(x => x.UtenteCreazione).WithMany().HasForeignKey(x => x.IdUtenteCreazione).OnDelete(DeleteBehavior.Restrict);
+        e.HasOne(x => x.UtenteUltimaModifica).WithMany().HasForeignKey(x => x.IdUtenteUltimaModifica).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

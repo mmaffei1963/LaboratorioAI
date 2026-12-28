@@ -19,12 +19,14 @@
 
 <section class="riquadro">
     <div class="griglia-filtri">
-        <label>Cerca ricetta<input type="search" id="f-q" placeholder="denominazione o committente" /></label>
+        <label>Cerca ricetta<input type="search" id="f-q" placeholder="denominazione, committente o autore" /></label>
+        @* 28/12/2026: filtro per autore (chi ha creato o modificato la ricetta). *@
+        <label>Autore<select id="f-autore"><option value="">Tutti</option></select></label>
     </div>
     <div class="tabella-scorrevole">
         <table class="tabella" id="tabella-elenco">
             <thead>
-                <tr><th>Denominazione</th><th>Committente</th><th class="numerico">Ingredienti</th><th>Ultima modifica</th></tr>
+                <tr><th>Denominazione</th><th>Committente</th><th>Compilata da</th><th class="numerico">Ingredienti</th><th>Ultima modifica</th></tr>
             </thead>
             <tbody></tbody>
         </table>
@@ -35,6 +37,7 @@
     <div class="barra-risultati">
         <h2 id="form-titolo">Nuova ricetta</h2>
     </div>
+    <p class="sottotesto nascosto" id="r-autore"></p>
 
     <input type="hidden" id="r-id" />
     <div class="griglia-filtri">

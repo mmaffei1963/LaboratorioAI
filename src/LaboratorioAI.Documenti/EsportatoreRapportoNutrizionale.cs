@@ -211,12 +211,9 @@ public class EsportatoreRapportoNutrizionale : IEsportatoreRapportoNutrizionale
         return flusso.ToArray();
     }
 
-    public string NomeFile(DatiRapportoNutrizionale d)
-    {
-        var nome = new string((d.Denominazione ?? "Rapporto")
-            .Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray());
-        return $"Rapporto_Nutrizionale_{nome}_{d.DataRapporto:yyyyMMdd}.xlsx";
-    }
+    // 28/12/2026: stesso nome breve del PDF.
+    public string NomeFile(DatiRapportoNutrizionale d) =>
+        NomeFileRicetta.Componi("Ricetta", d.Denominazione, d.Committente, d.DataRapporto, "xlsx");
 
     // ── Helper ─────────────────────────────────────────────────────
     private static void Campo(IXLWorksheet ws, int riga, int colLabel, string label, int colVal, string valore)

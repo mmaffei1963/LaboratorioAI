@@ -1,5 +1,5 @@
 @model LaboratorioAI.Web.Navigazione.Guida
-@* Guida «Ricette nutrizionali» (11/10/2026). *@
+@* Guida «Ricette nutrizionali» (11/10/2026; 28/12/2026 nome breve dei file e autore delle ricette). *@
 
 <div class="guida-intro">
     <p><strong>A cosa serve.</strong> A calcolare la <strong>dichiarazione nutrizionale</strong> di un prodotto partendo dalla ricetta (Reg. UE 1169/2011):
@@ -19,10 +19,23 @@
         <li>Se il prodotto si cuoce e perde acqua, scrivi il <strong>Calo peso (%)</strong> oppure il <strong>Peso cotto (kg)</strong>.</li>
         <li>La <strong>Dichiarazione nutrizionale</strong> si aggiorna da sola: valori per 100 g, per porzione e % delle assunzioni di riferimento (RI).
             Sotto la tabella trovi i <strong>valori arrotondati per l'etichetta</strong>.</li>
-        <li>Premi <span class="tasto">Salva ricetta</span>, poi <span class="tasto">Rapporto PDF</span> (o Word, Excel) per il cliente.</li>
+        <li>Premi <span class="tasto">Salva ricetta</span>, poi <span class="tasto">Rapporto PDF</span> (o Word, Excel) per il cliente.
+            Il file si chiama, per esempio, <em>Ricetta_PIZZA_BASE_ALIMENTA_PRODUZIONI_20261228.pdf</em>: nome della ricetta, cliente e data,
+            senza accenti e al massimo 80 caratteri (se il nome è lungo viene accorciato).</li>
     </ol>
     <img class="schermata" src="/img/guide/ricette-dichiarazione.png" alt="Ricetta: ingredienti con quantità e dichiarazione nutrizionale calcolata" loading="lazy" />
     <p class="nota">Se compare un <strong>avviso giallo</strong> sopra la tabella, indica un ingrediente i cui valori non sommano a circa 100 g. Correggi la materia prima prima di consegnare il rapporto.</p>
+</details>
+
+<details class="situazione">
+    <summary>Sapere chi ha compilato una ricetta, o trovare le ricette di un collega</summary>
+    <ul>
+        <li>Nell'elenco, la colonna <strong>Compilata da</strong> mostra chi ha creato la ricetta; sotto, «mod. Nome» se l'ultima modifica è di un'altra persona.</li>
+        <li>Aprendo la ricetta, sotto il titolo trovi chi l'ha compilata, quando, e chi l'ha modificata per ultimo.</li>
+        <li>Per trovare le ricette di una persona scegli il suo nome nel menu <strong>Autore</strong>, oppure scrivi il nome nella casella <strong>Cerca ricetta</strong>.</li>
+    </ul>
+    <p class="nota">Per le ricette più vecchie, salvate prima che il programma registrasse chi le salvava, compare «Autore non indicato»: l'autore non si può ricostruire.
+        Chi le salva da oggi in poi compare come «ultima modifica».</p>
 </details>
 
 <details class="situazione">

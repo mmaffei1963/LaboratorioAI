@@ -39,5 +39,14 @@ public class Ricetta
     public DateTime DataCreazione { get; set; }
     public DateTime DataUltimaModifica { get; set; }
 
+    // 28/12/2026: autore della ricetta. Vuoto = «non indicato» (ricette salvate prima che il registro attività le tracciasse).
+    /// <summary>Utente che ha creato la ricetta.</summary>
+    public int? IdUtenteCreazione { get; set; }
+    public Utente? UtenteCreazione { get; set; }
+
+    /// <summary>Utente che ha salvato la ricetta per ultimo.</summary>
+    public int? IdUtenteUltimaModifica { get; set; }
+    public Utente? UtenteUltimaModifica { get; set; }
+
     public ICollection<RigaRicetta> Righe { get; set; } = new List<RigaRicetta>();
 }

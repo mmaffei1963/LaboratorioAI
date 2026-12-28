@@ -19,24 +19,57 @@ let righe = [];   // { idMateriaPrima, denominazione, quantitaKg }
 // ── Elenco ricette ─────────────────────────────────────────────
 async function carica() {
     const q = $('f-q').value.trim();
+    const autore = $('f-autore').value;   // 28/12/2026: filtro per autore
+    const parametri = new URLSearchParams();
+    if (q) parametri.set('q', q);
+    if (autore) parametri.set('idAutore', autore);
     try {
-        elenco = await chiamaApi('/api/ricette/elenco' + (q ? '?q=' + encodeURIComponent(q) : ''));
+        elenco = await chiamaApi('/api/ricette/elenco' + (parametri.size ? '?' + parametri : ''));
         renderElenco();
     } catch (e) { avvisa(e.message, 'errore'); }
 }
 
 function renderElenco() {
     const corpo = document.querySelector('#tabella-elenco tbody');
-    if (elenco.length === 0) { corpo.innerHTML = '<tr><td colspan="4" class="vuoto">Nessuna ricetta.</td></tr>'; return; }
+    if (elenco.length === 0) { corpo.innerHTML = '<tr><td colspan="5" class="vuoto">Nessuna ricetta.</td></tr>'; return; }
     corpo.innerHTML = elenco.map(r => `
         <tr class="riga-cliccabile" data-id="${r.idRicetta}">
             <td><strong>${testo(r.denominazione)}</strong></td>
             <td>${testo(r.committente) || '—'}</td>
+            <td>${testoAutore(r)}</td>
             <td class="numerico">${r.nRighe}</td>
             <td>${testo(r.dataUltimaModifica)}</td>
         </tr>`).join('');
     corpo.querySelectorAll('.riga-cliccabile').forEach(t =>
         t.addEventListener('click', () => apri(Number(t.dataset.id))));
+}
+
+// 28/12/2026: chi ha compilato la ricetta e, se è un'altra persona, chi l'ha modificata per ultimo.
+function testoAutore(r) {
+    const autore = r.autore ? testo(r.autore) : '<span class="sottotesto">non indicato</span>';
+    const mod = r.modificataDa && r.modificataDa !== r.autore
+        ? `<br><span class="sottotesto">mod. ${testo(r.modificataDa)}</span>` : '';
+    return autore + mod;
+}
+
+function mostraAutore(r) {
+    const el = $('r-autore');
+    if (!r) { el.textContent = ''; el.classList.add('nascosto'); return; }
+    let t = r.autore ? `Compilata da ${r.autore} il ${r.dataCreazione}` : `Autore non indicato (creata il ${r.dataCreazione})`;
+    if (r.dataUltimaModifica && (r.modificataDa !== r.autore || r.dataUltimaModifica !== r.dataCreazione))
+        t += ` · ultima modifica ${r.modificataDa || 'non indicato'} il ${r.dataUltimaModifica}`;
+    el.textContent = t;
+    el.classList.remove('nascosto');
+}
+
+async function caricaAutori() {
+    try {
+        const autori = await chiamaApi('/api/ricette/autori');
+        const sel = $('f-autore'), scelto = sel.value;
+        sel.innerHTML = '<option value="">Tutti</option>' +
+            autori.map(a => `<option value="${a.idUtente}">${testo(a.nomeCompleto)}</option>`).join('');
+        sel.value = autori.some(a => String(a.idUtente) === scelto) ? scelto : '';
+    } catch (e) { avvisa(e.message, 'errore'); }
 }
 
 async function caricaClienti() { await committente.carica(); }
@@ -55,6 +88,7 @@ function pulisci() {
     $('pannello-ca').classList.add('nascosto');
     $('r-zucc-agg').value = '';
     $('risultati-avviso').classList.add('nascosto');
+    mostraAutore(null);
 }
 
 function apriNuova() {
@@ -78,6 +112,7 @@ async function apri(id) {
         $('r-peso-cotto').value = r.pesoCottoKg ?? '';
         $('r-redatto').value = r.redattoDa ?? '';
         $('r-porzione-desc').value = r.porzioneDescrizioneUsa ?? '';
+        mostraAutore(r);
         righe = (r.righe ?? []).map(x => ({ idMateriaPrima: x.idMateriaPrima, denominazione: x.denominazione, quantitaKg: x.quantitaKg }));
         renderRighe();
         $('form-titolo').textContent = 'Modifica ricetta';
@@ -212,8 +247,19 @@ async function salva(pulsante) {
         $('form-titolo').textContent = 'Modifica ricetta';
         avvisa('Ricetta salvata.', 'successo');
         await carica();
+        await caricaAutori();
+        mostraAutore(await chiamaApi('/api/ricette/' + esito.idRicetta));
     } catch (e) { avvisa(e.message, 'errore'); }
     finally { libera(); }
+}
+
+// 28/12/2026: legge il nome del file dall'intestazione Content-Disposition. Prima l'espressione prendeva tutto fino in
+// fondo («nome.pdf; filename*=UTF-8''nome.pdf») e il file salvato aveva il nome ripetuto due volte.
+function nomeDaIntestazione(cd) {
+    const utf8 = cd.match(/filename\*\s*=\s*UTF-8''([^;]+)/i);
+    if (utf8) { try { return decodeURIComponent(utf8[1].trim()); } catch { /* si prova il nome semplice */ } }
+    const semplice = cd.match(/filename\s*=\s*"([^"]+)"/i) || cd.match(/filename\s*=\s*([^;]+)/i);
+    return semplice ? semplice[1].trim() : '';
 }
 
 async function generaRapporto(pulsante, formato) {
@@ -233,8 +279,7 @@ async function generaRapporto(pulsante, formato) {
         }
         const blob = await risposta.blob();
         const cd = risposta.headers.get('Content-Disposition') || '';
-        const m = cd.match(/filename="?([^"]+)"?/);
-        const nome = m ? m[1] : (formato === 'word' ? 'Rapporto_Nutrizionale.rtf' : formato === 'excel' ? 'Rapporto_Nutrizionale.xlsx' : 'Rapporto_Nutrizionale.pdf');
+        const nome = nomeDaIntestazione(cd) || (formato === 'word' ? 'Ricetta.rtf' : formato === 'excel' ? 'Ricetta.xlsx' : 'Ricetta.pdf');
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url; a.download = nome; document.body.appendChild(a); a.click();
@@ -336,8 +381,7 @@ async function scaricaEtichettaCa(pulsante, formato) {
         }
         const blob = await risposta.blob();
         const cd = risposta.headers.get('Content-Disposition') || '';
-        const m = cd.match(/filename="?([^"]+)"?/);
-        const nome = m ? m[1] : (formato === 'word' ? 'Valeur_Nutritive.rtf' : 'Valeur_Nutritive.pdf');
+        const nome = nomeDaIntestazione(cd) || (formato === 'word' ? 'Valeur_Nutritive.rtf' : 'Valeur_Nutritive.pdf');
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url; a.download = nome; document.body.appendChild(a); a.click();
@@ -394,8 +438,7 @@ async function scaricaEtichettaUsa(pulsante, formato) {
         }
         const blob = await risposta.blob();
         const cd = risposta.headers.get('Content-Disposition') || '';
-        const m = cd.match(/filename="?([^"]+)"?/);
-        const nome = m ? m[1] : (formato === 'word' ? 'Nutrition_Facts.rtf' : 'Nutrition_Facts.pdf');
+        const nome = nomeDaIntestazione(cd) || (formato === 'word' ? 'Nutrition_Facts.rtf' : 'Nutrition_Facts.pdf');
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url; a.download = nome; document.body.appendChild(a); a.click();
@@ -439,8 +482,10 @@ $('btn-pdf').addEventListener('click', (e) => generaRapporto(e.currentTarget, 'p
 $('btn-word').addEventListener('click', (e) => generaRapporto(e.currentTarget, 'word'));
 $('btn-excel')?.addEventListener('click', (e) => generaRapporto(e.currentTarget, 'excel'));
 $('f-q').addEventListener('input', debounce(carica, 300));
+$('f-autore').addEventListener('change', carica);
 $('i-cerca').addEventListener('input', debounce(cercaIngredienti, 300));
 ['r-unita', 'r-calo', 'r-peso-cotto'].forEach(id => $(id).addEventListener('input', ricalcolaDeb));
 
 caricaClienti();
+caricaAutori();
 carica();

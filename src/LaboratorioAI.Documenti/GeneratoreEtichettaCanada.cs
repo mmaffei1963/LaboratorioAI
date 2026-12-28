@@ -45,12 +45,9 @@ public class GeneratoreEtichettaCanada : IGeneratoreEtichettaCanada
         finally { if (File.Exists(tmp)) File.Delete(tmp); }
     }
 
-    public string NomeFile(DatiEtichettaCanada d, string estensione)
-    {
-        var nome = new string((d.Denominazione ?? "Etichetta")
-            .Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray());
-        return $"Valeur_Nutritive_{nome}.{estensione}";
-    }
+    // 28/12/2026: stessa pulizia e lunghezza massima (80) dei file delle ricette.
+    public string NomeFile(DatiEtichettaCanada d, string estensione) =>
+        NomeFileRicetta.Componi("Valeur_Nutritive", d.Denominazione, null, DateOnly.FromDateTime(DateTime.Today), estensione);
 
     private const double RegolaSottile = 0.5, RegolaMedia = 2, RegolaSpessa = 5;
 
