@@ -59,11 +59,25 @@ public class DocumentiController : ControllerBase
     }
 
     [HttpGet("{id:int}/file")]
-    public async Task<IActionResult> Scarica(int id, int? idCliente, CancellationToken ct)
+    public async Task<IActionResult> Scarica(int id, int? idCliente, [FromServices] ServizioRegistroScarichi registro, CancellationToken ct)
     {
-        var (file, errore) = await _servizio.ScaricaAsync(id, ClienteDaUsare(idCliente), ct);
-        if (file is null) return NotFound(new { messaggio = errore });
-        return File(file.Contenuto, file.TipoContenuto, file.NomeFile);
+        var cliente = ClienteDaUsare(idCliente);
+        var (file, errore) = await _servizio.ScaricaAsync(id, cliente, ct);
+        if (file is null)
+        {
+            await registro.RifiutoAsync(Core.Entita.TipiScaricoPortale.Documento, $"documento {id}", cliente, errore ?? "non disponibile", ct);
+            return NotFound(new { messaggio = errore });
+        }
+        // 27/12/2026: il file si legge tutto per calcolarne l'impronta e registrarlo prima di consegnarlo.
+        byte[] contenuto;
+        await using (var flusso = file.Contenuto)
+        using (var memoria = new MemoryStream())
+        {
+            await flusso.CopyToAsync(memoria, ct);
+            contenuto = memoria.ToArray();
+        }
+        return await registro.ConsegnaAsync(Core.Entita.TipiScaricoPortale.Documento, $"documento {id}", cliente, contenuto,
+            file.TipoContenuto, file.NomeFile, ct);
     }
 
     [HttpPost("{id:int}/non-letto")]

@@ -99,7 +99,7 @@ API Anthropic via `HttpClient` (`IA\ClientAnthropic.cs`; modello predefinito in 
 
 | Livello | Tecnologia |
 |---|---|
-| Runtime | .NET 8 LTS |
+| Runtime | .NET 8 LTS (passaggio a .NET 10 pronto nel ramo git «net10», 27/12/2026: vedi `docs/Passaggio-NET10.md` in quel ramo) |
 | Web | ASP.NET Core MVC, Razor + ES modules (nessuna pipeline di build, niente npm) |
 | Dati | EF Core per il database proprio (migrazioni) + Dapper per ArcLab (sola lettura) |
 | Database | SQL Server (produzione su 192.168.23.1 / SRVMAREA; sviluppo `.\SQLEXPRESS` su entrambe le postazioni) |

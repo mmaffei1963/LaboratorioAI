@@ -9,6 +9,8 @@
   <ItemGroup>
     <PackageReference Include="ClosedXML" Version="0.104.1" />
     <PackageReference Include="DocumentFormat.OpenXml" Version="3.1.0" />
+    <!-- 27/12/2026: versione corretta di System.IO.Packaging (la 8.0.0 portata da OpenXml ha due vulnerabilità alte, CVE-2024-43483/43484). -->
+    <PackageReference Include="System.IO.Packaging" Version="8.0.1" />
     <PackageReference Include="PDFsharp-MigraDoc" Version="6.1.1" />
     <PackageReference Include="SkiaSharp" Version="2.88.8" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.2" />

@@ -1,5 +1,6 @@
 @model LaboratorioAI.Web.Navigazione.Guida
-@* Guida «Pubblicazione nel portale» (20/12/2026, decisione di Mirko; docs/definizioni/definizione-pubblicazione-portale.md). *@
+@* Guida «Pubblicazione nel portale» (20/12/2026, decisione di Mirko; docs/definizioni/definizione-pubblicazione-portale.md).
+   27/12/2026: sicurezza del portale (registro degli scarichi, impronta degli Ordini, accesso dei clienti, vecchio accesso MAREA spento). *@
 
 <div class="guida-intro">
     <p><strong>A cosa serve.</strong> Decidere cosa vedono i clienti nel portale (portale.mare-a.com): Campioni, Offerte, Ordini di accettazione,
@@ -47,4 +48,31 @@
     <summary>Dove finiscono i PDF pubblicati</summary>
     <p>Nella cartella indicata in <strong>Impostazioni documenti</strong> → «Cartella dei PDF degli Ordini di Accettazione pubblicati nel portale».
         LaboratorioAI li scrive, il portale li legge: tutti e due i siti devono poterci accedere. Un file per versione, mai sovrascritto.</p>
+</details>
+
+<details class="situazione">
+    <summary>Sapere chi ha scaricato un documento (prova di consegna)</summary>
+    <p>Dal 27/12/2026 ogni file scaricato dal portale (documenti, offerte, Ordini di accettazione, Excel dei campioni) viene
+        <strong>registrato prima di essere consegnato</strong>: chi (codice cliente oppure operatore con la sua email), quando,
+        da quale indirizzo, il nome del file e la sua <strong>impronta</strong>, che dimostra quale file esatto è stato consegnato.
+        Se il registro non funziona, il file non si consegna e il cliente vede «riprova tra qualche minuto».
+        Il registro non si può modificare né cancellare. Per ora si consulta dal database (tabella <code>portale.ScarichiDocumenti</code>).</p>
+    <p class="dopo">Gli Ordini pubblicati a mano si consegnano solo se il PDF è ancora quello registrato alla pubblicazione: se il file
+        è stato cambiato o rovinato, il cliente vede «non disponibile» e il log lo segnala. In quel caso ripubblica l'Ordine.</p>
+</details>
+
+<details class="situazione">
+    <summary>Accesso dei clienti: codice via email dai browser nuovi</summary>
+    <ol class="passi">
+        <li>Con la <strong>verifica dei browser nuovi</strong> accesa, chi entra con codice e partita IVA da un browser mai usato
+            riceve un codice all'indirizzo email del cliente scritto in <strong>ArcLab</strong> (anagrafica del cliente). Il browser
+            viene poi riconosciuto per 180 giorni. Chi ha scelto una password personale non riceve il codice.</li>
+        <li>Le risposte a quell'email arrivano a <strong>refertazione@mare-a.com</strong>.</li>
+        <li>Se il cliente <strong>non ha un'email in ArcLab</strong> (o l'invio non riesce) non entra e vede: «Per entrare da un nuovo
+            browser serve un indirizzo email registrato presso MARE.A. Scrivi a refertazione@mare-a.com o chiama lo 0541 830442».
+            Per farlo entrare: scrivi la sua email nell'anagrafica ArcLab e fagli riprovare.</li>
+        <li>Mirko accende e spegne la verifica con lo script <code>scripts\Imposta-SicurezzaPortale.ps1</code>, senza ripubblicare.</li>
+    </ol>
+    <p class="dopo">Gli operatori MARE.A entrano solo con <strong>Microsoft 365</strong> (pulsante «Accesso personale MARE.A (Microsoft 365)»): il vecchio codice
+        MAREA con password non funziona più.</p>
 </details>

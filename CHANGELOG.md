@@ -3272,3 +3272,70 @@ controllo, con costi veri, margini e confronto con la divisione ANA/ANE di oggi.
   - Web: Servizi/ServizioClientiPerServizio.cs, Servizi/ServizioProgrammaAttivita.cs, Views/Guide/_ClientiPerServizio.cshtml,
     wwwroot/js/moduli/clienti-programma.js.
   - docs: definizioni/definizione-clienti-per-servizio.md.
+
+## 27/12/2026 — Portale: sicurezza di quello che c'è (tappa 1, prima parte; solo su Test, non pubblicato)
+- **Vecchio accesso operatore «MAREA» con password spento.** Gli operatori entrano solo con Microsoft 365.
+  - Il codice MAREA viene sempre rifiutato, anche se la credenziale è ancora impostata sul server; il tentativo resta in `portale.TentativiAccesso` («vecchio accesso operatore spento»).
+  - Se la credenziale c'è ancora, all'avvio il log lo dice (senza il valore).
+- **Ordini pubblicati: controllo dell'impronta a ogni scarico.** Se il PDF sul disco non ha più l'impronta SHA-256 registrata alla pubblicazione, non si consegna e il log lo segnala.
+- **Limite di velocità generale** (limitatore di ASP.NET Core, per indirizzo IP reale inoltrato da Cloudflare), oltre il quale si risponde 429 «Troppe richieste in poco tempo: aspetta un minuto e riprova».
+  - Limiti: 300 richieste al minuto per tutto; 20 per accesso, codici, password, /Firma, /Indica; 60 scarichi (PDF ed Excel).
+  - Si cambiano con `Portale:RichiesteAlMinutoPerIp`, `AccessiAlMinutoPerIp`, `ScarichiAlMinutoPerIp`. I file statici e `/stato` non contano.
+- **Codice di verifica dei browser nuovi**: le risposte all'email vanno a refertazione@mare-a.com (Reply-To; impostazione `Portale:RispondiA`).
+  La verifica resta spenta di base (`Portale:VerificaBrowserNuovi`).
+- Nessuna migrazione. 16 test nuovi (1281 superati). Provato sul portale di sviluppo: MAREA rifiutato, 429 dopo 20 tentativi di accesso in un minuto,
+  codice via email deviato alla casella di sviluppo.
+- File:
+  - Core: PubblicazionePortale/LimiteVelocitaPortale.cs (nuovo).
+  - Portale: Program.cs, appsettings.json (commento), Servizi/OpzioniPortale.cs, Servizi/ServizioAccessoPortale.cs, Servizi/ServizioOrdiniPortale.cs.
+  - tests: LimiteVelocitaPortaleTest.cs (nuovo).
+
+## 27/12/2026 — Portale: registro degli scarichi e accesso dei clienti senza email (tappa 1, seconda parte; solo su Test, non pubblicato)
+- **Registro degli scarichi** (prova di consegna), tabella nuova `portale.ScarichiDocumenti`.
+  - Ogni file del portale (documenti, offerte, Ordini di accettazione, **Excel della scheda Campioni**) viene registrato **prima** di essere consegnato.
+  - Si registrano: chi (codice cliente, oppure operatore con la sua email 365), quando, indirizzo IP, browser, nome del file, dimensione, impronta SHA-256, esito (consegnato/rifiutato) e motivo.
+  - Se la registrazione non riesce, il file non si consegna («Lo scarico non è disponibile in questo momento: riprova tra qualche minuto»).
+  - Solo aggiunta: il trigger `TR_ScarichiDocumenti_SolaAggiunta` rifiuta modifiche e cancellazioni. Niente catena di impronte, per ora. Niente pulizia automatica (conservazione da decidere).
+- **Clienti senza email** (con la verifica dei browser nuovi accesa): nuova impostazione `Portale:ClientiSenzaEmail`, «blocca» (valore di base) o «entra» (come prima).
+  - Con «blocca»: chi non ha email in ArcLab non entra da un browser nuovo e vede «Per entrare da un nuovo browser serve un indirizzo email registrato presso MARE.A. Scrivi a refertazione@mare-a.com o chiama lo 0541 830442».
+  - Con «blocca», anche se l'invio del codice non riesce non si entra: «Non siamo riusciti a inviare il codice di accesso: riprova tra qualche minuto».
+  - Il tentativo resta in `portale.TentativiAccesso`.
+- Il portale mostra il messaggio del server anche quando non riesce a scaricare l'Excel dei campioni o l'offerta (prima solo «Errore 503»).
+- **Script `scripts\Imposta-SicurezzaPortale.ps1`**, sul modello di Imposta-CodicePortale.ps1.
+  - Cambia solo `Portale:VerificaBrowserNuovi`, `Portale:ClientiSenzaEmail` e `Smtp:NomeMittente` nell'appsettings.Production.json del portale.
+  - Mostra solo questi tre valori, fa una copia prima, controlla che il resto del file sia identico (altrimenti rimette la copia) e riavvia il portale con app_offline.htm.
+  - Provato su un file finto, anche con le sezioni assenti.
+- **Query `scripts\portale_senza_email.sql`** (sola lettura, da lanciare in SSMS sulla produzione): clienti entrati negli ultimi 6 mesi, quanti senza email e quanti con password personale.
+- Guida «Pubblicazione nel portale»: nuove voci «Sapere chi ha scaricato un documento» e «Accesso dei clienti: codice via email dai browser nuovi».
+- **Migrazione `RegistroScarichiPortale`**, applicata solo su LaboratorioAI_Test: una tabella nuova (`portale.ScarichiDocumenti`, 2 indici, trigger di sola aggiunta). Nessuna tabella esistente cambia.
+- Provato sul portale di sviluppo:
+  - Excel dei campioni e offerta registrati con l'impronta; documento non trovato registrato come rifiutato;
+  - UPDATE e DELETE sul registro rifiutati dal trigger;
+  - cliente senza email bloccato con il messaggio.
+  - Test: 1281 superati (Core) e 162 (Tracciato).
+- File:
+  - Core: Entita/ScaricoDocumentoPortale.cs (nuovo), Modelli/ModelliPortale.cs.
+  - Dati: ContestoLaboratorioAI.cs, Configurazioni/ConfigurazioneScaricoDocumentoPortale.cs (nuovo), Migrations/20261227125928_RegistroScarichiPortale.
+  - Portale:
+    - Program.cs, Servizi/ServizioRegistroScarichi.cs (nuovo), Servizi/ServizioAccessoPortale.cs, Servizi/OpzioniPortale.cs;
+    - Controllers/AccessoController.cs, DocumentiController.cs, OfferteController.cs, OrdiniController.cs, CampioniController.cs;
+    - wwwroot/js/portale.js.
+  - Web: Views/Guide/_PubblicazionePortale.cshtml.
+  - scripts: Imposta-SicurezzaPortale.ps1 (nuovo), portale_senza_email.sql (nuovo).
+
+## 27/12/2026 — Pacchetti con vulnerabilità corretti (su .NET 8) e ramo «net10»
+- Resta **.NET 8**: la tappa 1 della sicurezza del portale va in produzione prima, su .NET 8.
+- **Vulnerabilità corrette senza cambiare framework:**
+  - Microsoft.Identity.Web 2.19.1 → 3.16.1 (Web e Portale, accesso Microsoft 365; vulnerabilità moderata);
+  - System.IO.Packaging 8.0.0 → 8.0.1 (Documenti; due vulnerabilità alte);
+  - pacchetti indiretti bloccati alle versioni corrette in Dati e Tracciabilita.Dati: Microsoft.Extensions.Caching.Memory 8.0.1, System.Text.Json 8.0.6, Microsoft.Bcl.Cryptography 10.0.16, System.Security.Cryptography.Pkcs 10.0.16 (le ultime due funzionano anche con .NET 8).
+  - `dotnet list package --vulnerable --include-transitive`: nessun pacchetto vulnerabile.
+- **Passaggio a .NET 10** pronto e provato su Test nel **ramo git «net10»**, con un commit: tappa 1 + .NET 10 + `docs/Passaggio-NET10.md` (prove da fare e istruzioni per l'Hosting Bundle 10.0.16+).
+  Si unisce a main quando l'amministratore della VM ha installato l'Hosting Bundle.
+- Riprovato su .NET 8 con LaboratorioAI_Test:
+  - test 1281 + 162 superati;
+  - Portale: registro degli scarichi, codice via email deviato alla casella di sviluppo, cliente senza email bloccato, «MAREA» rifiutato;
+  - Web: pagine, offerta e contratto in PDF;
+  - nessun errore nei log.
+- File: src/LaboratorioAI.Web/LaboratorioAI.Web.csproj, src/LaboratorioAI.Portale/LaboratorioAI.Portale.csproj, src/LaboratorioAI.Documenti/LaboratorioAI.Documenti.csproj,
+  src/LaboratorioAI.Dati/LaboratorioAI.Dati.csproj, src/LaboratorioAI.Tracciabilita.Dati/LaboratorioAI.Tracciabilita.Dati.csproj, HANDOFF_LaboratorioAI.md (riga del runtime).

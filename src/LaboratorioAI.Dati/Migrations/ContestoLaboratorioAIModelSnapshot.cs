@@ -12070,6 +12070,86 @@ namespace LaboratorioAI.Dati.Migrations
                     b.ToTable("RuoliPermessi", "sec");
                 });
 
+            modelBuilder.Entity("LaboratorioAI.Core.Entita.ScaricoDocumentoPortale", b =>
+                {
+                    b.Property<long>("IdScarico")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("IdScarico"));
+
+                    b.Property<string>("CodiceSessione")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("DataOraUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<long?>("Dimensione")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("EmailOperatore")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Esito")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int?>("IdClienteArcLab")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ImprontaSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("nchar(64)")
+                        .IsFixedLength();
+
+                    b.Property<string>("IndirizzoIp")
+                        .HasMaxLength(45)
+                        .HasColumnType("nvarchar(45)");
+
+                    b.Property<string>("Motivo")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("NomeFile")
+                        .HasMaxLength(260)
+                        .HasColumnType("nvarchar(260)");
+
+                    b.Property<bool>("Operatore")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Riferimento")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("UserAgent")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.HasKey("IdScarico");
+
+                    b.HasIndex("IdClienteArcLab", "DataOraUtc");
+
+                    b.HasIndex("Tipo", "Riferimento");
+
+                    b.ToTable("ScarichiDocumenti", "portale", t =>
+                        {
+                            t.HasTrigger("TR_ScarichiDocumenti_SolaAggiunta");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
             modelBuilder.Entity("LaboratorioAI.Core.Entita.SceltaResponsabile", b =>
                 {
                     b.Property<int>("IdSceltaResponsabile")
