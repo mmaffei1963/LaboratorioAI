@@ -63,6 +63,7 @@ public class RepositoryOrdineAccettazione : IRepositoryOrdineAccettazione
             CONVERT(nvarchar(300), c.PuntoPrelievo)   AS PuntoPrelievo,
             CONVERT(nvarchar(300), c.LuogoPrelievo)   AS LuogoPrelievo,
             CONVERT(nvarchar(50),  c.TempRic)         AS TemperaturaRicevimento,
+            CAST(c.TempPrelievo AS float)             AS TemperaturaPrelievo,   -- 29/12/2026: T° al prelievo (real)
             CASE WHEN ISNULL(c.Urgente, 0) = 1 THEN CAST(1 AS bit) ELSE CAST(0 AS bit) END AS Urgente,
             NULLIF(LTRIM(RTRIM(ISNULL(org.CognomeOrg, '') + ' ' + ISNULL(org.NomeOrg, ''))), '') AS Prelevatore
         FROM Campione c
@@ -143,6 +144,7 @@ public class RepositoryOrdineAccettazione : IRepositoryOrdineAccettazione
         public string? PuntoPrelievo { get; set; }
         public string? LuogoPrelievo { get; set; }
         public string? TemperaturaRicevimento { get; set; }
+        public double? TemperaturaPrelievo { get; set; }
         public bool Urgente { get; set; }
         public string? Prelevatore { get; set; }
     }
@@ -291,6 +293,7 @@ public class RepositoryOrdineAccettazione : IRepositoryOrdineAccettazione
                 PuntoPrelievo = c.PuntoPrelievo?.Trim(),
                 LuogoPrelievo = string.IsNullOrWhiteSpace(c.LuogoPrelievo) ? null : c.LuogoPrelievo.Trim(),
                 TemperaturaRicevimento = c.TemperaturaRicevimento?.Trim(),
+                TemperaturaPrelievo = c.TemperaturaPrelievo,
                 Urgente = c.Urgente,
                 Prelevatore = c.Prelevatore?.Trim(),
                 AutocontrolloDichiarato = dichiarato,

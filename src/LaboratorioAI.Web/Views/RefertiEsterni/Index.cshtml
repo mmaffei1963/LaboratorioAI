@@ -1,0 +1,91 @@
+@{
+    ViewData["Titolo"] = "Referti dei laboratori esterni";
+}
+@* 29/12/2026: referti dei laboratori esterni, tappa 1 (arrivo e archivio). Definizione: docs/definizioni/referti-laboratori-esterni.md *@
+
+<div class="barra-strumenti">
+    <div>
+        <h1>Referti dei laboratori esterni</h1>
+        <p class="sottotitolo">I referti che i laboratori esterni mandano per email: il programma li legge da solo, riconosce il laboratorio dal mittente
+            e salva ogni PDF con la sua impronta. Le email non si toccano e non si cancella nulla.</p>
+    </div>
+    <div class="azioni">
+        <button type="button" class="pulsante pulsante-tenue" id="btn-carica">Carica un'email a mano</button>
+        <input type="file" id="f-file" accept=".msg,.eml" class="nascosto" />
+    </div>
+</div>
+
+<section class="riquadro">
+    <div class="barra-risultati">
+        <h2>Lettura delle email</h2>
+        <div class="azioni"><button type="button" class="pulsante pulsante-tenue nascosto" id="btn-leggi">Leggi adesso</button></div>
+    </div>
+    <p id="stato-lettura" class="sottotesto">Caricamento…</p>
+</section>
+
+<section class="riquadro">
+    <div class="griglia-filtri">
+        <label style="grid-column:span 2">Laboratorio<select id="f-lab"><option value="">Tutti</option></select></label>
+        <label>Stato<select id="f-stato">
+            <option value="">Tutti (non annullati)</option>
+            <option value="DaAbbinare">Da abbinare</option>
+            <option value="Abbinato">Abbinato</option>
+            <option value="Duplicato">Duplicato</option>
+            <option value="Annullato">Annullato</option>
+        </select></label>
+        <label>Arrivati negli ultimi<select id="f-giorni">
+            <option value="30">30 giorni</option><option value="90" selected>90 giorni</option><option value="365">12 mesi</option>
+        </select></label>
+    </div>
+    <div class="barra-risultati">
+        <h2>Referti arrivati <span id="conteggio" class="sottotesto"></span></h2>
+    </div>
+    <div class="tabella-scorrevole" style="max-height:32rem">
+        <table class="tabella" id="tabella-referti">
+            <thead><tr><th>Arrivato</th><th>Laboratorio</th><th>PDF</th><th>Email</th><th>Stato</th><th>Campioni</th><th></th></tr></thead>
+            <tbody></tbody>
+        </table>
+    </div>
+</section>
+
+<section class="riquadro">
+    <details id="det-email">
+        <summary style="cursor:pointer;font-weight:600">Email senza referto, con mittente non riconosciuto o non leggibili <span id="conteggio-email" class="sottotesto"></span></summary>
+        <p class="sottotesto">Se il mittente non è riconosciuto, aggiungi il suo dominio al laboratorio qui sotto: l'email viene riletta subito.</p>
+        <div class="tabella-scorrevole" style="max-height:24rem">
+            <table class="tabella" id="tabella-email">
+                <thead><tr><th>Data</th><th>Mittente</th><th>Oggetto</th><th>Laboratorio</th><th>Esito</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </details>
+</section>
+
+<section class="riquadro">
+    <details id="det-domini">
+        <summary style="cursor:pointer;font-weight:600">Domini dei mittenti per laboratorio</summary>
+        <p class="sottotesto">Scrivi il dominio delle email del laboratorio (es. <em>eptanord.it</em>) o un indirizzo preciso (es. <em>noreply@portale.it</em>),
+            separati da punto e virgola. La soglia è il numero di giorni oltre i quali un referto si considera in ritardo (vuota = 10 giorni o il valore del campione in ArcLab).</p>
+        <div class="tabella-scorrevole" style="max-height:28rem">
+            <table class="tabella" id="tabella-domini">
+                <thead><tr><th>Laboratorio (ArcLab)</th><th>Domini o indirizzi dei mittenti</th><th>Soglia (giorni)</th><th></th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </details>
+</section>
+
+<dialog id="dlg-annulla" style="max-width:32rem;width:90%;border:1px solid #ccc;border-radius:0.4rem;padding:1rem">
+    <h3>Annulla il referto</h3>
+    <p class="sottotesto" id="dlg-annulla-file"></p>
+    <label>Motivo (obbligatorio)<textarea id="dlg-annulla-motivo" rows="3" maxlength="500"></textarea></label>
+    <div class="azioni-filtri">
+        <div style="flex:1"></div>
+        <button type="button" class="pulsante pulsante-tenue" id="dlg-annulla-no">Chiudi</button>
+        <button type="button" class="pulsante" id="dlg-annulla-si">Annulla il referto</button>
+    </div>
+</dialog>
+
+@section Script {
+    <script type="module" src="~/js/moduli/referti-esterni.js" asp-append-version="true"></script>
+}

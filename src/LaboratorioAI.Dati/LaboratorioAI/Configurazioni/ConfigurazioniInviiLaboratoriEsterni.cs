@@ -17,6 +17,7 @@ public class ConfigurazioneContattoLaboratorioEsterno : IEntityTypeConfiguration
         e.Property(x => x.EmailDestinatari).HasMaxLength(1000);
         e.Property(x => x.EmailCopia).HasMaxLength(1000);
         e.Property(x => x.Note).HasMaxLength(1000);
+        e.Property(x => x.DominiMittente).HasMaxLength(1000);   // 29/12/2026: referti esterni
     }
 }
 

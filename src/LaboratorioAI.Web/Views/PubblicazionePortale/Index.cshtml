@@ -80,8 +80,8 @@
             </div>
         }
 
-        @* L'elenco si può preparare anche prima di passare a «Solo clienti di prova». *@
-        {
+        @* L'elenco si può preparare anche prima di passare a «Solo clienti di prova».
+           29/12/2026: tolte le graffe isolate { } attorno al blocco, che Razor mostrava come testo. *@
             <div style="margin-top:0.8rem;padding-top:0.6rem;border-top:1px solid #e5e7eb">
                 <strong>Clienti di prova</strong>
                 @if (s.Stato != StatoSezionePortale.Prova)
@@ -118,7 +118,6 @@
                     <button type="submit" class="pulsante" disabled>Aggiungi</button>
                 </form>
             </div>
-        }
     </section>
 }
 

@@ -45,6 +45,8 @@ public static class Permessi
     public const string LaboratoriEsterniAccreditamento = "labesterni.accreditamento";
     /// <summary>06/11/2026: inviare ai laboratori esterni l'Excel dei campioni spediti e gestirne gli indirizzi e-mail.</summary>
     public const string LaboratoriEsterniInvio = "labesterni.invio";
+    /// <summary>29/12/2026: vedere i referti arrivati dai laboratori esterni e abbinarli ai campioni inviati.</summary>
+    public const string LaboratoriEsterniReferti = "labesterni.referti";
 
     // ── DVR Legionella ─────────────────────────────────────────────
     public const string DvrGenera   = "dvr.genera";
@@ -251,7 +253,7 @@ public static class Permessi
         ConsultazioneCampioni, ConsultazioneCertificati, ConsultazioneClienti, ConsultazioneRisultati,
         MetodiConsulta, MetodiPrezzi,
         CommesseConsulta, CommessePrezzi,
-        LaboratoriEsterniConsulta, LaboratoriEsterniEsporta, LaboratoriEsterniAccreditamento, LaboratoriEsterniInvio,
+        LaboratoriEsterniConsulta, LaboratoriEsterniEsporta, LaboratoriEsterniAccreditamento, LaboratoriEsterniInvio, LaboratoriEsterniReferti,
         DvrGenera, DvrLotto, DvrRegistro,
         PiscineGenera, PiscineRegistro,
         PrefatturatoTamponi, PrefatturatoNonFatturare,
@@ -310,4 +312,6 @@ public static class Ruoli
     public const string Direzione            = "direzione";
     /// <summary>21/10/2026: amministrazione contabile (Silvia Migani, Federica Volponi): pagine di Amministrazione in sola lettura.</summary>
     public const string AmministrazioneContabile = "amministrazione-contabile";
+    /// <summary>29/12/2026: solo il permesso dei referti esterni, per chi lo deve avere senza tutto il suo ruolo (es. un commerciale).</summary>
+    public const string RefertiEsterni = "referti-esterni";
 }

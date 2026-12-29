@@ -17,6 +17,11 @@ public class ContattoLaboratorioEsterno
     /// <summary>Altri indirizzi in copia, separati da punto e virgola (refertazione@mare-a.com è sempre in copia).</summary>
     public string? EmailCopia { get; set; }
     public string? Note { get; set; }
+    // 29/12/2026 (migrazione RefertiEsterni): riconoscimento delle email dei referti e soglia di ritardo.
+    /// <summary>Domini (es. «eptanord.it») o indirizzi precisi dei mittenti dei referti, separati da punto e virgola.</summary>
+    public string? DominiMittente { get; set; }
+    /// <summary>Giorni oltre i quali un campione in attesa di referto è in ritardo (vuoto = valore del campione in ArcLab o generale).</summary>
+    public int? GiorniSogliaRitardo { get; set; }
     public bool Attivo { get; set; } = true;
     public DateTime? DataCancellazione { get; set; }
     public DateTime DataCreazione { get; set; }

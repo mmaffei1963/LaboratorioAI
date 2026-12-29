@@ -111,18 +111,18 @@ internal static class OrdineAccettazioneDocx
             {
                 Aggiungi(Titolo("RECAPITI INSEDIAMENTI PER LE COMUNICAZIONI"));
                 Aggiungi(Para(TestoRecapitiInsediamenti, size: 17, spazioDopo: 80));
-                var ti = Tabella(2552, 4252, 2835);
-                ti.Append(RigaTab(true, "F3F3F3", ("Insediamento", 2552, false), ("Indirizzo", 4252, false), ("Email", 2835, false)));
+                var ti = Tabella(2268, 3402, 3969);   // 29/12/2026: Email più larga (7 cm)
+                ti.Append(RigaTab(true, "F3F3F3", ("Insediamento", 2268, false), ("Indirizzo", 3402, false), ("Email", 3969, false)));
                 foreach (var ins in insediamenti)
                 {
                     var tr = new TableRow();
                     tr.Append(new TableCell(
-                        new TableCellProperties(new TableCellWidth { Type = TableWidthUnitValues.Dxa, Width = "2552" }),
+                        new TableCellProperties(new TableCellWidth { Type = TableWidthUnitValues.Dxa, Width = "2268" }),
                         Para(ins.Nome, size: 17, cella: true)));
                     tr.Append(new TableCell(
-                        new TableCellProperties(new TableCellWidth { Type = TableWidthUnitValues.Dxa, Width = "4252" }),
+                        new TableCellProperties(new TableCellWidth { Type = TableWidthUnitValues.Dxa, Width = "3402" }),
                         Para(ins.Indirizzo ?? "—", size: 17, cella: true)));
-                    tr.Append(CellaEmail(ins.Email, 2835));
+                    tr.Append(CellaEmail(ins.Email, 3969));
                     ti.Append(tr);
                 }
                 Aggiungi(ti);
@@ -154,8 +154,11 @@ internal static class OrdineAccettazioneDocx
 
             foreach (var c in o.Campioni)
             {
+                // 29/12/2026 (Mirko): blocco del campione tenuto insieme sulla stessa pagina quando ci sta (KeepNext).
+                var elementi = new List<OpenXmlElement>();
+                void AggiungiBlocco(OpenXmlElement e) { elementi.Add(e); Aggiungi(e); }
                 Aggiungi(DoppiaRiga());
-                Aggiungi(Titolo(c.Riferimento + " — " + (c.Denominazione ?? "").ToUpperInvariant()));
+                AggiungiBlocco(Titolo(c.Riferimento + " — " + (c.Denominazione ?? "").ToUpperInvariant()));
 
                 var d = Tabella(false, 4080, 5558); // etichette su una riga, i valori possono andare a capo // larghezza utile A4 con margini di 2 cm = 9638 twips
                 DatoRiga(d, "Riferimento", c.Riferimento);
@@ -166,6 +169,7 @@ internal static class OrdineAccettazioneDocx
                 if (c.LuogoPrelievo is not null) DatoRiga(d, "Luogo di prelievo", c.LuogoPrelievo);
                 DatoRiga(d, "Data accettazione", o.DataRicezione?.ToString("dd/MM/yyyy", It));
                 if (o.DataPrelievo is not null) DatoRiga(d, "Data prelievo", o.DataPrelievo?.ToString("dd/MM/yyyy", It));
+                DatoRiga(d, "T° al prelievo", c.TemperaturaPrelievoTesto);   // 29/12/2026 (Mirko): «Non comunicata dal Cliente» se vuota
                 if (!string.IsNullOrWhiteSpace(c.TemperaturaRicevimento)) DatoRiga(d, "T° di ricevimento", c.TemperaturaRicevimento);
                 // Priorità solo se urgente su richiesta del Cliente; prelievo e autocontrollo (Allegato A, Artt. 5.3 e 7.2).
                 if (c.Urgente) DatoRiga(d, "Priorità", "Urgente (su richiesta del Cliente)");
@@ -177,9 +181,9 @@ internal static class OrdineAccettazioneDocx
                 var ctrl = lab.TitoloControllo(c.IdControllo, c.Controllo, c.Analisi.Any(x => !string.IsNullOrWhiteSpace(x.LaboratorioEsterno)));
                 if (ctrl is not null) DatoRiga(d, "Controllo", ctrl);   // campi vuoti non stampati (15/10/2026)
                 if (c.IdControllo is int idc) DatoRiga(d, "Cod.", idc.ToString(It));
-                Aggiungi(d);
+                AggiungiBlocco(d);
 
-                Aggiungi(Para("Analisi", bold: true, size: 20, spazioPrima: 100, spazioDopo: 40));
+                AggiungiBlocco(Para("Analisi", bold: true, size: 20, spazioPrima: 100, spazioDopo: 40));
                 if (c.Analisi.Count > 0)
                 {
                     var ta = Tabella(4650, 4140, 850);
@@ -193,9 +197,10 @@ internal static class OrdineAccettazioneDocx
                             : (an.Accreditato ? "Sì" : "—");
                         ta.Append(RigaTab(false, null, (lab.Pulisci(CampioneAccettazione.EtichettaRaggruppata(an, numero), !string.IsNullOrWhiteSpace(an.LaboratorioEsterno)) ?? "—", 4650, false), (lab.Pulisci(an.Metodo, !string.IsNullOrWhiteSpace(an.LaboratorioEsterno)) ?? "—", 4140, false), (accr, 850, false)));
                     }
-                    Aggiungi(ta);
+                    AggiungiBlocco(ta);
                 }
-                else Aggiungi(Para("Nessuna prova associata.", size: 17));
+                else AggiungiBlocco(Para("Nessuna prova associata.", size: 17));
+                TieniInsieme(elementi);
             }
 
             // Frasi dei laboratori esterni (subappalto): una sola volta per laboratorio, con il simbolo
@@ -412,23 +417,12 @@ internal static class OrdineAccettazioneDocx
         }
         else
         {
-            const int sogliaSegmento = 16;
-            var ultimo = 0;
-            for (var i = 0; i < testo.Length; i++)
+            // 29/12/2026: un indirizzo per riga, mai spezzato a metà (RigheEmail).
+            var righe = RigheEmail.Righe(testo, 40);
+            for (var i = 0; i < righe.Count; i++)
             {
-                var spezzabile = testo[i] is '@' or '.' or '_' or '-';
-                if (spezzabile && i - ultimo >= sogliaSegmento)
-                {
-                    var run = new Run(new Text(testo.Substring(ultimo, i - ultimo + 1)) { Space = SpaceProcessingModeValues.Preserve });
-                    run.PrependChild((RunProperties)rPr.CloneNode(true));
-                    para.Append(run);
-                    para.Append(new Run(new Break()));
-                    ultimo = i + 1;
-                }
-            }
-            if (ultimo < testo.Length)
-            {
-                var run = new Run(new Text(testo.Substring(ultimo)) { Space = SpaceProcessingModeValues.Preserve });
+                if (i > 0) para.Append(new Run(new Break()));
+                var run = new Run(new Text(righe[i]) { Space = SpaceProcessingModeValues.Preserve });
                 run.PrependChild((RunProperties)rPr.CloneNode(true));
                 para.Append(run);
             }
@@ -436,6 +430,32 @@ internal static class OrdineAccettazioneDocx
 
         var tcPr = new TableCellProperties(new TableCellWidth { Type = TableWidthUnitValues.Dxa, Width = larghezza.ToString() });
         return new TableCell(tcPr, para);
+    }
+
+    /// <summary>
+    /// 29/12/2026: tiene il blocco di un campione sulla stessa pagina: «mantieni con il successivo» su tutti i paragrafi
+    /// tranne quelli dell'ultima riga, e righe che non si spezzano. Se il blocco è più lungo di una pagina Word lo divide comunque.
+    /// </summary>
+    private static void TieniInsieme(IReadOnlyList<OpenXmlElement> elementi)
+    {
+        var ultimo = elementi.LastOrDefault();
+        var ultimaRiga = (ultimo as Table)?.Elements<TableRow>().LastOrDefault();
+        foreach (var e in elementi)
+        {
+            foreach (var riga in e.Descendants<TableRow>())
+            {
+                var trPr = riga.TableRowProperties ?? riga.PrependChild(new TableRowProperties());
+                if (!trPr.Elements<CantSplit>().Any()) trPr.Append(new CantSplit());
+            }
+            var paragrafi = e is Paragraph p0 ? new[] { p0 } : e.Descendants<Paragraph>().ToArray();
+            foreach (var p in paragrafi)
+            {
+                if (ultimo is Paragraph && ReferenceEquals(p, ultimo)) continue;
+                if (ultimaRiga is not null && p.Ancestors<TableRow>().Any(r => ReferenceEquals(r, ultimaRiga))) continue;
+                var pPr = p.ParagraphProperties ?? p.PrependChild(new ParagraphProperties());
+                if (!pPr.Elements<KeepNext>().Any()) pPr.PrependChild(new KeepNext());
+            }
+        }
     }
 
     internal static void DatoRiga(Table t, string label, string? valore)

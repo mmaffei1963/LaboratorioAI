@@ -140,6 +140,14 @@ public class CampioneAccettazione
     /// <summary>Temperatura di ricevimento come testo (Campione.TempRic, es. "+4 °C", "AMB").</summary>
     public string? TemperaturaRicevimento { get; init; }
 
+    /// <summary>29/12/2026: temperatura al prelievo in °C (Campione.TempPrelievo); null = non comunicata dal Cliente.</summary>
+    public double? TemperaturaPrelievo { get; init; }
+
+    /// <summary>29/12/2026: testo per l'Ordine, es. «26 °C», «4,5 °C»; se manca «Non comunicata dal Cliente».</summary>
+    public string TemperaturaPrelievoTesto => TemperaturaPrelievo is double t
+        ? t.ToString("0.#", System.Globalization.CultureInfo.GetCultureInfo("it-IT")) + " °C"
+        : "Non comunicata dal Cliente";
+
     /// <summary>Priorità: true se Campione.Urgente = 1.</summary>
     public bool Urgente { get; init; }
 

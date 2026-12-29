@@ -72,12 +72,11 @@ public class GeneratoreOrdineAccettazione : IGeneratoreOrdineAccettazione
 
     public string NomeFile(OrdineAccettazione o, string estensione)
     {
-        // AAAAMMGG_OA_CodLotto_IdLotto_idInsediamento_ClienteSlug.ext (data = ricezione lotto)
-        var data = (o.DataRicezione ?? DateTime.Today).ToString("yyyyMMdd", It);
-        var cod = Slug(o.CodLotto, 20);
-        var ins = o.IdInsediamento?.ToString() ?? "0";
-        var cli = Slug(o.ClienteRagioneSociale, 30);
-        return $"{data}_OA_{cod}_{o.IdLotto}_{ins}_{cli}.{estensione}";
+        // 29/12/2026 (Mirko): nome breve e chiaro, stessa regola delle Ricette (solo lettere e cifre, senza forma
+        // societaria, al massimo 80 caratteri), es. «Ordine_accettazione_12052_CBRE_GWS_TECHNICAL_DIVISION_20261229.pdf».
+        // Data = ricezione del lotto. Prima: «AAAAMMGG_OA_CodLotto_IdLotto_idInsediamento_Cliente».
+        var data = DateOnly.FromDateTime(o.DataRicezione ?? DateTime.Today);
+        return NomeFileRicetta.Componi("Ordine_accettazione", o.CodLotto, o.ClienteRagioneSociale, data, estensione);
     }
 
     /// <summary>Slug per nome file: solo lettere/cifre, il resto diventa "_", niente ripetizioni, troncato.</summary>
@@ -115,6 +114,9 @@ public class GeneratoreOrdineAccettazione : IGeneratoreOrdineAccettazione
     private static Document Costruisci(OrdineAccettazione o, string? percorsoWwwRoot, IReadOnlyList<InsediamentoContatto> insediamenti, LaboratoriEsterniPerCliente lab)
     {
         var doc = new Document();
+        // 29/12/2026: titolo del PDF = nome del file (lo mostra la scheda del browser nell'anteprima).
+        doc.Info.Title = Path.GetFileNameWithoutExtension(NomeFileRicetta.Componi("Ordine_accettazione", o.CodLotto, o.ClienteRagioneSociale,
+            DateOnly.FromDateTime(o.DataRicezione ?? DateTime.Today), "pdf"));
         var normale = doc.Styles["Normal"]!;
         // PDF (PDFSharp): usa un font di sistema sempre risolvibile. Montserrat richiederebbe il file
         // TTF + un IFontResolver registrato; il Word invece usa Montserrat direttamente (vedi OrdineAccettazioneDocx).
@@ -263,9 +265,10 @@ public class GeneratoreOrdineAccettazione : IGeneratoreOrdineAccettazione
             var ti = sec.AddTable();
             ti.Borders.Width = 0.5;
             ti.Borders.Color = new Color(0xFFBBBBBB);
-            ti.AddColumn(Unit.FromCentimeter(4.5));
-            ti.AddColumn(Unit.FromCentimeter(7.5));
-            ti.AddColumn(Unit.FromCentimeter(5.0));
+            // 29/12/2026: colonna Email più larga (7 cm, prima 5) e un indirizzo per riga (RigheEmail).
+            ti.AddColumn(Unit.FromCentimeter(4.0));
+            ti.AddColumn(Unit.FromCentimeter(6.0));
+            ti.AddColumn(Unit.FromCentimeter(7.0));
             var hi = ti.AddRow();
             hi.Format.Font.Bold = true;
             hi.Shading.Color = new Color(0xFFF3F3F3);
@@ -312,78 +315,10 @@ public class GeneratoreOrdineAccettazione : IGeneratoreOrdineAccettazione
                 fraseLab.Add(lab.Nota(null, an.FraseLabEsterno));   // 10/12/2026: Frase di ArcLab + testo fisso, mai il nome
             }
 
+        // 29/12/2026 (Mirko): ogni campione è un'unica tabella (riga doppia, titolo, dati, analisi) tenuta insieme sulla
+        // stessa pagina quando ci sta; prima le analisi potevano spezzarsi lasciando una sola riga nella pagina dopo.
         foreach (var c in o.Campioni)
-        {
-            DoppiaRiga(sec);
-            var h = sec.AddParagraph(c.Riferimento + " — " + (c.Denominazione ?? "").ToUpperInvariant());
-            h.Format.Font.Bold = true;
-            h.Format.SpaceBefore = "0.35cm";
-            h.Format.SpaceAfter = "0.1cm";
-            h.Format.Shading.Color = new Color(0xFFEEEEEE);
-
-            // Dati identificativi
-            var d = sec.AddTable();
-            d.Borders.Width = 0;
-            d.AddColumn(Unit.FromCentimeter(7.2));   // etichette: «Comunicazione anticipata dei fuori limite» su una riga (09/10/2026)
-            d.AddColumn(Unit.FromCentimeter(9.8));
-            Dato(d, "Riferimento", c.Riferimento);
-            Dato(d, "Descrizione", c.Denominazione);
-            Dato(d, "Matrice", c.Matrice);
-            if (!string.IsNullOrWhiteSpace(c.Imballaggio)) Dato(d, "Imballaggio", c.Imballaggio);
-            if (!string.IsNullOrWhiteSpace(c.PuntoPrelievo)) Dato(d, "Punto di prelievo", c.PuntoPrelievo);
-            if (c.LuogoPrelievo is not null) Dato(d, "Luogo di prelievo", c.LuogoPrelievo);   // solo se compilato (15/10/2026)
-            Dato(d, "Data accettazione", o.DataRicezione?.ToString("dd/MM/yyyy", It));
-            if (o.DataPrelievo is not null) Dato(d, "Data prelievo", o.DataPrelievo?.ToString("dd/MM/yyyy", It));
-            if (!string.IsNullOrWhiteSpace(c.TemperaturaRicevimento)) Dato(d, "T° di ricevimento", c.TemperaturaRicevimento);
-            // Priorità: stampata solo se il Cliente ha chiesto l'urgenza ("Routine" non aggiunge nulla e
-            // non va letto come impegno sui tempi). Prelievo e autocontrollo: Allegato A, Artt. 5.3 e 7.2.
-            if (c.Urgente) Dato(d, "Priorità", "Urgente (su richiesta del Cliente)");
-            if (!string.IsNullOrWhiteSpace(c.Prelevatore)) Dato(d, "Prelievo eseguito da", c.Prelevatore);
-            if (c.AutocontrolloTesto is not null) Dato(d, "Autocontrollo", c.AutocontrolloTesto);
-            if (c.ComunicazioneAnticipataTesto is not null) Dato(d, "Comunicazione anticipata dei fuori limite", c.ComunicazioneAnticipataTesto);
-            if (o.GiudizioConformitaTesto is not null) Dato(d, "Giudizio di conformità e pareri", o.GiudizioConformitaTesto);
-            // 11/12/2026 (Mirko): titolo confermato del controllo quando c'è; il codice su una riga «Cod.» a parte.
-            var ctrl = lab.TitoloControllo(c.IdControllo, c.Controllo, c.Analisi.Any(x => !string.IsNullOrWhiteSpace(x.LaboratorioEsterno)));
-            if (ctrl is not null) Dato(d, "Controllo", ctrl);   // campi vuoti non stampati (15/10/2026)
-            if (c.IdControllo is int idc) Dato(d, "Cod.", idc.ToString(It));
-
-            // Analisi
-            var a = sec.AddParagraph("Analisi");
-            a.Format.Font.Bold = true;
-            a.Format.SpaceBefore = "0.15cm";
-            a.Format.SpaceAfter = "0.05cm";
-
-            if (c.Analisi.Count > 0)
-            {
-                var ta = sec.AddTable();
-                ta.Borders.Width = 0.5;
-                ta.Borders.Color = new Color(0xFFCCCCCC);
-                ta.AddColumn(Unit.FromCentimeter(8.2));   // denominazione (09/10/2026: più larga)
-                ta.AddColumn(Unit.FromCentimeter(7.3));
-                ta.AddColumn(Unit.FromCentimeter(1.5));   // Accr.: solo Sì / — / §
-                var har = ta.AddRow();
-                har.Format.Font.Bold = true;
-                har.Shading.Color = new Color(0xFFF7F7F7);
-                har.Cells[0].AddParagraph("Denominazione");
-                har.Cells[1].AddParagraph("Metodo");
-                har.Cells[2].AddParagraph("Accr.");
-                foreach (var (an, numero) in c.AnalisiRaggruppate())
-                {
-                    var r = ta.AddRow();
-                    r.Cells[0].AddParagraph(lab.Pulisci(CampioneAccettazione.EtichettaRaggruppata(an, numero), !string.IsNullOrWhiteSpace(an.LaboratorioEsterno)) ?? "—");
-                    r.Cells[1].AddParagraph(lab.Pulisci(an.Metodo, !string.IsNullOrWhiteSpace(an.LaboratorioEsterno)) ?? "—");
-                    // Come nelle offerte/preventivi: in subappalto il simbolo del laboratorio esterno
-                    // (§, §1, §2...) sostituisce l'indicazione di accreditamento nostro.
-                    r.Cells[2].AddParagraph(!string.IsNullOrWhiteSpace(an.LaboratorioEsterno)
-                        ? Simbolo(numeroLab.Count, numeroLab[an.LaboratorioEsterno!.Trim()])
-                        : (an.Accreditato ? "Sì" : "—"));
-                }
-            }
-            else
-            {
-                Piccolo(sec, "Nessuna prova associata.");
-            }
-        }
+            BloccoCampione(sec, o, c, lab, numeroLab);
 
         // Frasi dei laboratori esterni (subappalto): una sola volta per laboratorio, con il simbolo
         // corrispondente a quello riportato nell'allegato tecnico (semplice "§" se il laboratorio è uno solo).
@@ -504,28 +439,144 @@ public class GeneratoreOrdineAccettazione : IGeneratoreOrdineAccettazione
     // Doppia riga nera (due filetti paralleli) disegnata come tabella di una riga bassa con bordo sopra
     // e sotto. NON usare un paragrafo vuoto con bordi: in PDFsharp/MigraDoc 6.1 se capita in fondo alla
     // pagina l'impaginazione va in errore ("'Rectangle' must not be null here", 01/10/2026).
-    private static void DoppiaRiga(Section sec)
+    /// <summary>Righe al massimo di un campione tenute tutte sulla stessa pagina (oltre si tiene insieme solo l'inizio e la fine).</summary>
+    private const int RigheBloccoIntero = 30;
+
+    /// <summary>
+    /// 29/12/2026: blocco di un campione nell'allegato tecnico come un'unica tabella a 4 colonne (7,2 + 1 + 7,3 + 1,5 cm):
+    /// i dati usano le colonne 1 | 2-4, le analisi 1-2 | 3 | 4, così le larghezze restano quelle di prima. Se il blocco
+    /// non supera <see cref="RigheBloccoIntero"/> righe va tutto sulla stessa pagina; altrimenti restano insieme i dati con
+    /// le prime righe delle analisi, e le ultime due righe tra loro (mai una riga sola in cima alla pagina dopo).
+    /// </summary>
+    private static void BloccoCampione(Section sec, OrdineAccettazione o, CampioneAccettazione c, LaboratoriEsterniPerCliente lab,
+        Dictionary<string, int> numeroLab)
     {
-        var spazio = sec.AddParagraph();               // spazio prima, senza bordi
+        var spazio = sec.AddParagraph();               // spazio prima della riga doppia, legato alla tabella
         spazio.Format.Font.Size = 1;
         spazio.Format.SpaceBefore = "0.3cm";
+        spazio.Format.KeepWithNext = true;
 
         var t = sec.AddTable();
         t.Borders.Visible = false;
-        t.TopPadding = 0;
-        t.BottomPadding = 0;
-        t.AddColumn(Unit.FromCentimeter(17));
-        var r = t.AddRow();
-        r.HeightRule = RowHeightRule.Exactly;
-        r.Height = Unit.FromPoint(3);
-        r.Format.Font.Size = 1;
-        var c = r.Cells[0];
-        c.Borders.Top.Visible = true;
-        c.Borders.Top.Width = 1.0;
-        c.Borders.Top.Color = Colors.Black;
-        c.Borders.Bottom.Visible = true;
-        c.Borders.Bottom.Width = 1.0;
-        c.Borders.Bottom.Color = Colors.Black;
+        t.AddColumn(Unit.FromCentimeter(7.2));   // etichette: «Comunicazione anticipata dei fuori limite» su una riga (09/10/2026)
+        t.AddColumn(Unit.FromCentimeter(1.0));
+        t.AddColumn(Unit.FromCentimeter(7.3));
+        t.AddColumn(Unit.FromCentimeter(1.5));   // Accr.: solo Sì / — / §
+
+        // Riga doppia
+        var rd = t.AddRow();
+        rd.HeightRule = RowHeightRule.Exactly;
+        rd.Height = Unit.FromPoint(3);
+        rd.Format.Font.Size = 1;
+        rd.TopPadding = 0; rd.BottomPadding = 0;
+        rd.Cells[0].MergeRight = 3;
+        rd.Cells[0].Borders.Top.Width = 1.0; rd.Cells[0].Borders.Top.Color = Colors.Black;
+        rd.Cells[0].Borders.Bottom.Width = 1.0; rd.Cells[0].Borders.Bottom.Color = Colors.Black;
+
+        // Titolo del campione
+        var rt = t.AddRow();
+        rt.Cells[0].MergeRight = 3;
+        rt.Shading.Color = new Color(0xFFEEEEEE);
+        var h = rt.Cells[0].AddParagraph(c.Riferimento + " — " + (c.Denominazione ?? "").ToUpperInvariant());
+        h.Format.Font.Bold = true;
+        h.Format.SpaceBefore = "0.1cm";
+        h.Format.SpaceAfter = "0.1cm";
+        var spazioDopoTitolo = t.AddRow();
+        spazioDopoTitolo.HeightRule = RowHeightRule.Exactly;
+        spazioDopoTitolo.Height = Unit.FromCentimeter(0.1);
+        spazioDopoTitolo.Format.Font.Size = 1;
+
+        // Dati identificativi
+        void D(string etichetta, string? valore)
+        {
+            var r = t.AddRow();
+            var pl = r.Cells[0].AddParagraph(etichetta);
+            pl.Format.Font.Bold = true;
+            pl.Format.Font.Size = 9;
+            r.Cells[1].MergeRight = 2;
+            var pv = r.Cells[1].AddParagraph(string.IsNullOrWhiteSpace(valore) ? "—" : valore!.Trim());
+            pv.Format.Font.Size = 9;
+        }
+        D("Riferimento", c.Riferimento);
+        D("Descrizione", c.Denominazione);
+        D("Matrice", c.Matrice);
+        if (!string.IsNullOrWhiteSpace(c.Imballaggio)) D("Imballaggio", c.Imballaggio);
+        if (!string.IsNullOrWhiteSpace(c.PuntoPrelievo)) D("Punto di prelievo", c.PuntoPrelievo);
+        if (c.LuogoPrelievo is not null) D("Luogo di prelievo", c.LuogoPrelievo);   // solo se compilato (15/10/2026)
+        D("Data accettazione", o.DataRicezione?.ToString("dd/MM/yyyy", It));
+        if (o.DataPrelievo is not null) D("Data prelievo", o.DataPrelievo?.ToString("dd/MM/yyyy", It));
+        D("T° al prelievo", c.TemperaturaPrelievoTesto);   // 29/12/2026 (Mirko): sempre, «Non comunicata dal Cliente» se vuota
+        if (!string.IsNullOrWhiteSpace(c.TemperaturaRicevimento)) D("T° di ricevimento", c.TemperaturaRicevimento);
+        // Priorità: stampata solo se il Cliente ha chiesto l'urgenza ("Routine" non aggiunge nulla e
+        // non va letto come impegno sui tempi). Prelievo e autocontrollo: Allegato A, Artt. 5.3 e 7.2.
+        if (c.Urgente) D("Priorità", "Urgente (su richiesta del Cliente)");
+        if (!string.IsNullOrWhiteSpace(c.Prelevatore)) D("Prelievo eseguito da", c.Prelevatore);
+        if (c.AutocontrolloTesto is not null) D("Autocontrollo", c.AutocontrolloTesto);
+        if (c.ComunicazioneAnticipataTesto is not null) D("Comunicazione anticipata dei fuori limite", c.ComunicazioneAnticipataTesto);
+        if (o.GiudizioConformitaTesto is not null) D("Giudizio di conformità e pareri", o.GiudizioConformitaTesto);
+        // 11/12/2026 (Mirko): titolo confermato del controllo quando c'è; il codice su una riga «Cod.» a parte.
+        var ctrl = lab.TitoloControllo(c.IdControllo, c.Controllo, c.Analisi.Any(x => !string.IsNullOrWhiteSpace(x.LaboratorioEsterno)));
+        if (ctrl is not null) D("Controllo", ctrl);   // campi vuoti non stampati (15/10/2026)
+        if (c.IdControllo is int idc) D("Cod.", idc.ToString(It));
+
+        // Analisi
+        var ra = t.AddRow();
+        ra.Cells[0].MergeRight = 3;
+        var a = ra.Cells[0].AddParagraph("Analisi");
+        a.Format.Font.Bold = true;
+        a.Format.SpaceBefore = "0.15cm";
+        a.Format.SpaceAfter = "0.05cm";
+        var primaAnalisi = t.Rows.Count;   // indice della riga di intestazione delle analisi
+
+        var grigio = new Color(0xFFCCCCCC);
+        void Bordi(Row r)
+        {
+            r.Cells[0].MergeRight = 1;
+            foreach (var i in new[] { 0, 2, 3 })
+            {
+                var b = r.Cells[i].Borders;
+                b.Width = 0.5; b.Color = grigio;
+                b.Top.Visible = b.Bottom.Visible = b.Left.Visible = b.Right.Visible = true;
+            }
+        }
+        if (c.Analisi.Count > 0)
+        {
+            var har = t.AddRow();
+            Bordi(har);
+            har.Format.Font.Bold = true;
+            har.Shading.Color = new Color(0xFFF7F7F7);
+            har.Cells[0].AddParagraph("Denominazione");
+            har.Cells[2].AddParagraph("Metodo");
+            har.Cells[3].AddParagraph("Accr.");
+            foreach (var (an, numero) in c.AnalisiRaggruppate())
+            {
+                var r = t.AddRow();
+                Bordi(r);
+                r.Cells[0].AddParagraph(lab.Pulisci(CampioneAccettazione.EtichettaRaggruppata(an, numero), !string.IsNullOrWhiteSpace(an.LaboratorioEsterno)) ?? "—");
+                r.Cells[2].AddParagraph(lab.Pulisci(an.Metodo, !string.IsNullOrWhiteSpace(an.LaboratorioEsterno)) ?? "—");
+                // Come nelle offerte/preventivi: in subappalto il simbolo del laboratorio esterno
+                // (§, §1, §2...) sostituisce l'indicazione di accreditamento nostro.
+                r.Cells[3].AddParagraph(!string.IsNullOrWhiteSpace(an.LaboratorioEsterno)
+                    ? Simbolo(numeroLab.Count, numeroLab[an.LaboratorioEsterno!.Trim()])
+                    : (an.Accreditato ? "Sì" : "—"));
+            }
+        }
+        else
+        {
+            var r = t.AddRow();
+            r.Cells[0].MergeRight = 3;
+            r.Cells[0].AddParagraph("Nessuna prova associata.").Format.Font.Size = 8.5;
+        }
+
+        // Tenere insieme (KeepWith = righe seguenti da tenere con questa).
+        var totale = t.Rows.Count;
+        if (totale <= RigheBloccoIntero)
+            t.Rows[0].KeepWith = totale - 1;
+        else
+        {
+            t.Rows[0].KeepWith = Math.Min(totale - 1, primaAnalisi + 2);   // dati + intestazione + 2 righe di analisi
+            t.Rows[totale - 2].KeepWith = 1;                                 // le ultime due righe insieme
+        }
     }
 
     private static string? Immagine(string? percorsoWwwRoot, string nomeFile)
@@ -598,41 +649,20 @@ public class GeneratoreOrdineAccettazione : IGeneratoreOrdineAccettazione
     }
 
     /// <summary>
-    /// Scrive un'email in cella andando a capo manualmente quando è lunga: un indirizzo email non ha
-    /// spazi, quindi MigraDoc non lo spezzerebbe da solo e sforerebbe la larghezza della colonna.
-    /// L'interruzione si inserisce dopo ogni carattere "di aggancio" naturale (@ . _ -) quando il
-    /// segmento accumulato supera una soglia, così l'indirizzo va a capo dentro la cella.
+    /// 29/12/2026: email in cella, un indirizzo per riga, senza spezzare un indirizzo a metà (vedi <see cref="RigheEmail"/>).
+    /// In 7 cm a 8,5 punti stanno circa 40 caratteri.
     /// </summary>
     private static void CellaEmail(Cell cella, string? email)
     {
         var p = cella.AddParagraph();
         p.Format.Font.Size = 8.5;
-        var testo = string.IsNullOrWhiteSpace(email) ? null : email!.Trim();
-        if (testo is null) { p.AddText("—"); return; }
-
-        const int sogliaSegmento = 16;
-        var ultimo = 0;
-        for (var i = 0; i < testo.Length; i++)
+        var righe = RigheEmail.Righe(email, 40);
+        if (righe.Count == 0) { p.AddText("—"); return; }
+        for (var i = 0; i < righe.Count; i++)
         {
-            var spezzabile = testo[i] is '@' or '.' or '_' or '-';
-            if (spezzabile && i - ultimo >= sogliaSegmento)
-            {
-                p.AddText(testo.Substring(ultimo, i - ultimo + 1));
-                p.AddLineBreak();
-                ultimo = i + 1;
-            }
+            if (i > 0) p.AddLineBreak();
+            p.AddText(righe[i]);
         }
-        if (ultimo < testo.Length) p.AddText(testo.Substring(ultimo));
-    }
-
-    private static void Dato(Table t, string label, string? valore)
-    {
-        var row = t.AddRow();
-        var pl = row.Cells[0].AddParagraph(label);
-        pl.Format.Font.Bold = true;
-        pl.Format.Font.Size = 9;
-        var pv = row.Cells[1].AddParagraph(string.IsNullOrWhiteSpace(valore) ? "—" : valore!.Trim());
-        pv.Format.Font.Size = 9;
     }
 
     private static void RigaImporto(Table t, string label, decimal importo, bool grassetto)

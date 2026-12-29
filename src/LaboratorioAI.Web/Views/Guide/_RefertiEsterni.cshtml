@@ -1,0 +1,51 @@
+@model LaboratorioAI.Web.Navigazione.Guida
+@* Guida «Referti dei laboratori esterni» (29/12/2026, tappa 1: arrivo e archivio dei referti). *@
+
+<div class="guida-intro">
+    <p><strong>A cosa serve.</strong> I laboratori esterni mandano i referti per email. Il programma legge da solo quelle email,
+        riconosce il laboratorio dal <strong>mittente</strong> e salva ogni PDF in un archivio, con la sua «impronta» (un codice che
+        cambia se il file cambia anche di una virgola). Le email non vengono toccate e non si cancella nulla.</p>
+    <p class="nota">Per ora la pagina mostra i referti arrivati. L'abbinamento automatico ai campioni di ArcLab, i ritardi e gli avvisi arriveranno nelle prossime versioni.</p>
+</div>
+
+<h2>Cosa devo fare?</h2>
+<p class="sottotesto">Clicca sulla situazione in cui ti trovi.</p>
+
+<details class="situazione">
+    <summary>Voglio vedere i referti arrivati</summary>
+    <ol class="passi">
+        <li>Nella tabella «Referti arrivati» ci sono i referti degli ultimi 90 giorni, il più recente in cima. Puoi filtrare per laboratorio, stato e periodo.</li>
+        <li>Clicca sul nome del PDF per aprirlo.</li>
+        <li>Se il referto era firmato digitalmente (file <strong>.p7m</strong>) il programma ne estrae il PDF e lo segnala con «firmato .p7m».</li>
+    </ol>
+    <p class="nota">Se lo stesso PDF arriva due volte, il secondo è segnato «Duplicato» e non viene salvato di nuovo: si apre il file del primo.</p>
+</details>
+
+<details class="situazione">
+    <summary>Un'email del laboratorio non è stata riconosciuta</summary>
+    <ol class="passi">
+        <li>Apri «Email senza referto, con mittente non riconosciuto o non leggibili» e guarda l'indirizzo del mittente.</li>
+        <li>Apri «Domini dei mittenti per laboratorio», trova il laboratorio e scrivi la parte dopo la @@ (es. <em>eptanord.it</em>).
+            Se il laboratorio usa un portale che manda email anche per altri, scrivi l'indirizzo preciso (es. <em>noreply@@portale.it</em>).
+            Più voci si separano con il punto e virgola.</li>
+        <li>Premi <span class="tasto">Salva</span>: le email arrivate prima da quel mittente vengono rilette subito e i loro referti compaiono nella tabella.</li>
+    </ol>
+    <p class="nota">Lo stesso dominio non può stare su due laboratori: il programma non saprebbe a quale dei due dare il referto.</p>
+</details>
+
+<details class="situazione">
+    <summary>Un referto è arrivato in un'altra casella</summary>
+    <ol class="passi">
+        <li>In Outlook trascina l'email sul desktop: diventa un file <strong>.msg</strong>.</li>
+        <li>Qui premi <span class="tasto">Carica un'email a mano</span> e scegli quel file.</li>
+    </ol>
+    <p class="nota">Se l'email era già stata letta il programma lo dice e non la salva una seconda volta.</p>
+</details>
+
+<details class="situazione">
+    <summary>Un PDF non è un referto o è stato mandato per errore</summary>
+    <ol class="passi">
+        <li>Premi <span class="tasto">Annulla</span> sulla riga e scrivi il motivo (obbligatorio).</li>
+        <li>Il referto resta visibile scegliendo lo stato «Annullato», con chi l'ha annullato e perché. Nulla viene cancellato.</li>
+    </ol>
+</details>

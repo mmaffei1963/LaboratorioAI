@@ -117,6 +117,11 @@ public class ContestoLaboratorioAI : DbContext
     // 06/11/2026: invio ai laboratori esterni dell'elenco campioni
     public DbSet<ContattoLaboratorioEsterno> ContattiLaboratoriEsterni => Set<ContattoLaboratorioEsterno>();
     public DbSet<InvioLaboratorioEsterno> InviiLaboratoriEsterni => Set<InvioLaboratorioEsterno>();
+    // 29/12/2026: referti dei laboratori esterni (schema «esterni»)
+    public DbSet<MessaggioPosta> MessaggiPosta => Set<MessaggioPosta>();
+    public DbSet<RefertoEsterno> RefertiEsterni => Set<RefertoEsterno>();
+    public DbSet<AbbinamentoReferto> AbbinamentiReferti => Set<AbbinamentoReferto>();
+    public DbSet<LetturaCasella> LettureCasella => Set<LetturaCasella>();
     public DbSet<RigaInvioLaboratorioEsterno> RigheInvioLaboratorioEsterno => Set<RigaInvioLaboratorioEsterno>();
     public DbSet<RigaPreventivo> RighePreventivo => Set<RigaPreventivo>();
     public DbSet<RigaMetodoPreventivo> RigheMetodoPreventivo => Set<RigaMetodoPreventivo>();

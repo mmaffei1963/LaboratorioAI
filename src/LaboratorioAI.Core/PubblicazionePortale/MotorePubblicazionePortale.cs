@@ -116,6 +116,15 @@ public static class MotorePubblicazionePortale
             {
                 ti =>
                 {
+                    // 29/12/2026: la T° al prelievo, aggiunta all'Ordine dopo le prime pubblicazioni, resta fuori
+                    // dall'impronta: altrimenti tutti gli Ordini già pubblicati risulterebbero «modificati».
+                    if (ti.Type == typeof(CampioneAccettazione))
+                    {
+                        foreach (var p in ti.Properties.Where(p => p.Name is nameof(CampioneAccettazione.TemperaturaPrelievo)
+                                     or nameof(CampioneAccettazione.TemperaturaPrelievoTesto)).ToList())
+                            ti.Properties.Remove(p);
+                        return;
+                    }
                     if (ti.Type != typeof(OrdineAccettazione)) return;
                     foreach (var p in ti.Properties.Where(p => FuoriImpronta.Contains(p.Name)).ToList()) ti.Properties.Remove(p);
                 }

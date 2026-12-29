@@ -31,6 +31,9 @@ public static class Popolamento
         var nuovaRicercaFatture = !await ctx.Permessi.AnyAsync(p => p.Codice == Permessi.RicercaFattureConsulta, ct);
         var nuovePresenze = !await ctx.Permessi.AnyAsync(p => p.Codice == Permessi.PresenzeTimbra, ct);
         var nuovaQualita = !await ctx.Permessi.AnyAsync(p => p.Codice == Permessi.QualitaConsulta, ct);
+        // 29/12/2026: l'assegnazione dei referti esterni si fa finché non è segnata come fatta (MarcaRefertiEsterni), così
+        // se un avvio non ci riesce la ripete il successivo. Aggiunge soltanto: non toglie mai permessi né ruoli.
+        var nuoviReferti = !await ctx.Configurazioni.AnyAsync(c => c.Chiave == MarcaRefertiEsterni, ct);
         await PopolaPermessiAsync(ctx, ct);
         await PopolaRuoliAsync(ctx, primaVolta, ct);
         // 16/11/2026: la max incertezza ammessa delle bilance è ora in % del carico minimo di linearità; i valori vecchi
@@ -112,6 +115,30 @@ public static class Popolamento
                     ctx.RuoliPermessi.Add(new RuoloPermesso { IdRuolo = ruolo.IdRuolo, IdPermesso = permesso.IdPermesso });
             }
             await ctx.SaveChangesAsync(ct);
+        }
+        if (nuoviReferti && !primaVolta)
+        {
+            // 29/12/2026: il permesso dei referti esterni si assegna una volta sola, quando nasce; poi da «Utenti e ruoli».
+            // Come per la Direzione, l'assegnazione non deve mai impedire l'avvio del sito.
+            string d;
+            try
+            {
+                d = await AssegnaRefertiEsterniAsync(ctx, ct);
+                ctx.Configurazioni.Add(new Configurazione
+                {
+                    Chiave = MarcaRefertiEsterni, Valore = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm") + " UTC",
+                    Descrizione = "Permesso dei referti esterni assegnato una volta (non modificare).", Categoria = "Sistema",
+                    DataModifica = DateTime.UtcNow
+                });
+                await ctx.SaveChangesAsync(ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                ctx.ChangeTracker.Clear();
+                d = "ATTENZIONE: permesso dei referti esterni creato ma non assegnato (assegnarlo da «Utenti e ruoli»). Motivo: "
+                    + (ex.InnerException?.Message ?? ex.Message);
+            }
+            riepilogo = riepilogo is null ? d : riepilogo + " " + d;
         }
         if (primaVolta)
         {
@@ -197,6 +224,7 @@ public static class Popolamento
         (Permessi.LaboratoriEsterniEsporta, "Esportare i dati dei laboratori esterni",          AreaFunzionale.LaboratoriEsterni),
         (Permessi.LaboratoriEsterniAccreditamento, "Confermare le revisioni ACCREDIA rilevate dal controllo notturno", AreaFunzionale.LaboratoriEsterni),
         (Permessi.LaboratoriEsterniInvio, "Inviare ai laboratori esterni l'elenco dei campioni spediti (Excel per e-mail) e gestirne gli indirizzi", AreaFunzionale.LaboratoriEsterni),
+        (Permessi.LaboratoriEsterniReferti, "Vedere i referti arrivati dai laboratori esterni, abbinarli ai campioni e impostare i domini dei mittenti", AreaFunzionale.LaboratoriEsterni),
 
         (Permessi.DvrGenera,                "Generare un DVR Legionellosi",                     AreaFunzionale.Dvr),
         (Permessi.DvrLotto,                 "Generare DVR in modalità massiva",                 AreaFunzionale.Dvr),
@@ -393,7 +421,9 @@ public static class Popolamento
         (string Email, string Nome)[] persone, CancellationToken ct)
     {
         var ruolo = await ctx.Ruoli.FirstAsync(r => r.Codice == codiceRuolo, ct);
-        var permessi = await ctx.Permessi.Where(p => codiciPermessi.Contains(p.Codice)).ToListAsync(ct);
+        // 29/12/2026: List<>.Contains, non array.Contains (con il compilatore nuovo EF Core 8 non traduce la versione con l'array).
+        var codici = codiciPermessi.ToList();
+        var permessi = await ctx.Permessi.Where(p => codici.Contains(p.Codice)).ToListAsync(ct);
         var gia = await ctx.RuoliPermessi.Where(rp => rp.IdRuolo == ruolo.IdRuolo).Select(rp => rp.IdPermesso).ToListAsync(ct);
         foreach (var p in permessi.Where(p => !gia.Contains(p.IdPermesso)))
             ctx.RuoliPermessi.Add(new RuoloPermesso { IdRuolo = ruolo.IdRuolo, IdPermesso = p.IdPermesso });
@@ -416,11 +446,60 @@ public static class Popolamento
         return $"Ruolo {ruolo.Nome} creato: {permessi.Count} permessi, assegnato a {assegnati} persone.";
     }
 
+    // ── Referti esterni (29/12/2026, una sola volta: vedi MarcaRefertiEsterni) ──
+    private const string MarcaRefertiEsterni = "Sistema.PermessoRefertiEsterniAssegnato";
+
+    /// <summary>
+    /// Il permesso va a un ruolo esistente (Responsabile, Tecnico, Qualità) solo se tutte le persone attive di quel ruolo sono
+    /// nell'elenco deciso da Mirko; altrimenti, e per chi resta scoperto (es. un commerciale), si usa il ruolo «Referti esterni».
+    /// </summary>
+    private static async Task<string> AssegnaRefertiEsterniAsync(ContestoLaboratorioAI ctx, CancellationToken ct)
+    {
+        var permesso = await ctx.Permessi.FirstAsync(p => p.Codice == Permessi.LaboratoriEsterniReferti, ct);
+        static string Norm(string e) => e.Trim().ToLowerInvariant();
+        var ammesse = ProfiliRuoli.PersoneRefertiEsterni.Select(p => Norm(p.Email)).ToHashSet();
+        var utenti = await ctx.Utenti.Include(u => u.Ruoli).ToListAsync(ct);
+        var ruoli = await ctx.Ruoli.ToListAsync(ct);
+        var coperte = new HashSet<string>();
+        var parti = new List<string>();
+
+        // Gli Amministratori hanno già tutti i permessi.
+        var idAmministratore = ruoli.FirstOrDefault(r => r.Codice == Ruoli.Amministratore)?.IdRuolo;
+        foreach (var u in utenti.Where(u => u.Ruoli.Any(r => r.IdRuolo == idAmministratore)))
+            coperte.Add(Norm(u.Email));
+
+        foreach (var codice in ProfiliRuoli.RuoliRefertiEsterni)
+        {
+            var ruolo = ruoli.FirstOrDefault(r => r.Codice == codice);
+            if (ruolo is null) continue;
+            var membri = utenti.Where(u => u.Attivo && u.Ruoli.Any(r => r.IdRuolo == ruolo.IdRuolo)).Select(u => Norm(u.Email)).ToList();
+            if (membri.Count == 0 || !membri.All(ammesse.Contains))
+            {
+                parti.Add($"ruolo {ruolo.Nome} non usato ({(membri.Count == 0 ? "vuoto" : "comprende anche altre persone")})");
+                continue;
+            }
+            if (!await ctx.RuoliPermessi.AnyAsync(rp => rp.IdRuolo == ruolo.IdRuolo && rp.IdPermesso == permesso.IdPermesso, ct))
+                ctx.RuoliPermessi.Add(new RuoloPermesso { IdRuolo = ruolo.IdRuolo, IdPermesso = permesso.IdPermesso });
+            coperte.UnionWith(membri);
+            parti.Add($"ruolo {ruolo.Nome} ({membri.Count} persone)");
+        }
+
+        var restanti = ProfiliRuoli.PersoneRefertiEsterni.Where(p => !coperte.Contains(Norm(p.Email))).ToArray();
+        if (restanti.Length > 0)
+        {
+            await ctx.SaveChangesAsync(ct);
+            parti.Add(await ApplicaRuoloAsync(ctx, Ruoli.RefertiEsterni, [Permessi.LaboratoriEsterniReferti], restanti, ct)
+                      + " (" + string.Join(", ", restanti.Select(r => r.Nome)) + ")");
+        }
+        return "Permesso dei referti esterni: " + string.Join("; ", parti) + ".";
+    }
+
     // ── Ruolo Direzione (13/10/2026, una sola volta alla creazione del ruolo) ──
     private static async Task<string> ApplicaRuoloDirezioneAsync(ContestoLaboratorioAI ctx, CancellationToken ct)
     {
         var ruolo = await ctx.Ruoli.FirstAsync(r => r.Codice == Ruoli.Direzione, ct);
-        var permessi = await ctx.Permessi.Where(p => ProfiliRuoli.PermessiDirezione.Contains(p.Codice)).ToListAsync(ct);
+        var codiciDirezione = ProfiliRuoli.PermessiDirezione.ToList();   // 29/12/2026: List<>.Contains (vedi ApplicaRuoloAsync)
+        var permessi = await ctx.Permessi.Where(p => codiciDirezione.Contains(p.Codice)).ToListAsync(ct);
         var gia = await ctx.RuoliPermessi.Where(rp => rp.IdRuolo == ruolo.IdRuolo).Select(rp => rp.IdPermesso).ToListAsync(ct);
         foreach (var p in permessi.Where(p => !gia.Contains(p.IdPermesso)))
             ctx.RuoliPermessi.Add(new RuoloPermesso { IdRuolo = ruolo.IdRuolo, IdPermesso = p.IdPermesso });

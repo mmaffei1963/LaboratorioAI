@@ -30,6 +30,7 @@ public static class ProfiliRuoli
         (Core.Costanti.Ruoli.AmministrazioneContabile, "Amministrazione contabile", "Amministrazione contabile: prefatturato, provvigioni, accordi, spettanze, segnalatori e consuntivo per area in sola lettura", 75),
         (Core.Costanti.Ruoli.Socio,               "Socio",                "Consultazione delle provvigioni e degli accordi (sola lettura)", 100),
         (Core.Costanti.Ruoli.Direzione,           "Direzione",            "Soci e direzione di laboratorio: cruscotto Direzione (indicatori economici, rendimento commerciali, territorio)", 105),
+        (Core.Costanti.Ruoli.RefertiEsterni,      "Referti esterni",      "Solo i referti dei laboratori esterni (29/12/2026): per chi li deve vedere senza tutto il proprio ruolo", 107),
         (Core.Costanti.Ruoli.Consultazione,       "Consultazione",        "Ruolo base di chi entra per la prima volta: sola lettura di campioni, certificati, metodi, registri", 110),
         (Core.Costanti.Ruoli.Operatore,           "Operatore",            "Non più usato dall'11/10/2026 (sostituito da Tecnico, Accettazione, Consulente)", 900),
     ];
@@ -355,6 +356,25 @@ public static class ProfiliRuoli
         Core.Costanti.Permessi.ProvvigioniConsulta,   // provvigioni, accordi, spettanze consulenti, segnalatori e compensi
         Core.Costanti.Permessi.ConsuntiviConsulta,
     ];
+
+    /// <summary>
+    /// 29/12/2026 (decisione di Mirko Maffei): chi vede e abbina i referti dei laboratori esterni. Al primo avvio con il
+    /// permesso nuovo, il permesso va ai ruoli di <see cref="RuoliRefertiEsterni"/> solo se ognuno comprende esclusivamente
+    /// queste persone; chi resta scoperto riceve il ruolo «Referti esterni». Gli Amministratori hanno già tutti i permessi.
+    /// </summary>
+    public static readonly (string Email, string Nome)[] PersoneRefertiEsterni =
+    [
+        ("mmaffei@mare-a.com",     "Mirko Maffei"),
+        ("dbertozzi@mare-a.com",   "Davide Bertozzi"),
+        ("cprioli@mare-a.com",     "Chiara Prioli"),
+        ("stafflab@mare-a.com",    "Staff laboratorio"),   // casella usata da Angelica Teodorani e Giulia Simoncelli L
+        ("gsimoncelli@mare-a.com", "Giulia Simoncelli"),
+        ("lzatterin@mare-a.com",   "Ludovico Zatterin"),
+    ];
+
+    /// <summary>Ruoli candidati per il permesso dei referti esterni (vedi <see cref="PersoneRefertiEsterni"/>).</summary>
+    public static readonly string[] RuoliRefertiEsterni =
+        [Core.Costanti.Ruoli.Responsabile, Core.Costanti.Ruoli.Tecnico, Core.Costanti.Ruoli.Qualita];
 
     public static readonly (string Email, string Nome)[] PersoneAmministrazioneContabile =
     [

@@ -27,6 +27,7 @@ Servono a Claude Code per sapere *perché* una funzione è fatta così. Regole:
 | definizione-validazione-giudizio.md | Validazione del campione e giudizio verso ArcLab |
 | definizione-richieste-analisi-privati.md | Richieste analisi privati (Mod. Com. 05B) |
 | definizione-invio-campioni-lab-esterni.md | Invio campioni ai laboratori esterni |
+| definizione-referti-laboratori-esterni.md | Referti dei laboratori esterni (arrivo per email, archivio, abbinamento, ritardi) — 29/12/2026 |
 | definizione-richieste-lab-esterni.md | Richieste a laboratori esterni |
 | definizione-ricerca-controlli-parametri.md | Preventivi, Preventivi consulenza, Proposta controlli: ricerca dei controlli anche dai parametri (21/12/2026) |
 | definizione-compenso-hse.md | Compenso al partner HSE sui clienti con codice venditore HSE: base riscosso/fatturato, eccezioni, registro pagamenti (21/12/2026) |

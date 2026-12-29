@@ -3372,3 +3372,68 @@ controllo, con costi veri, margini e confronto con la divisione ANA/ANE di oggi.
   - src/LaboratorioAI.Dati/Migrations/20261228175624_AutoreRicette (nuova) e lo snapshot;
   - src/LaboratorioAI.Web/Controllers/RicetteController.cs (elenco, ricerca, autori, scheda, salvataggio);
   - src/LaboratorioAI.Web/Views/Ricette/Index.cshtml; src/LaboratorioAI.Web/wwwroot/js/moduli/ricette.js; src/LaboratorioAI.Web/Views/Guide/_Ricette.cshtml.
+
+## 29/12/2026 — Referti dei laboratori esterni, tappa 1 (arrivo e archivio)
+- **Nuova pagina** «Referti dei lab esterni» (menu Ciclo analitico), con guida. Definizione: docs/definizioni/definizione-referti-laboratori-esterni.md.
+  - Il programma legge le email dei laboratori esterni, riconosce il laboratorio dal **dominio del mittente** e salva email e PDF nell'archivio
+    (`\SRVMAREA\marea\LaboratorioAI\RefertiEsterni\aaaa\mm\`), con l'impronta SHA-256. Stesso PDF arrivato due volte = «Duplicato», non salvato di nuovo.
+  - Legge anche i referti firmati `.p7m` (pure in base64 o a più strati), le email inoltrate come allegato e i file `.msg` di Outlook.
+  - Elenco dei referti con filtri; email senza PDF, con mittente non riconosciuto o non leggibili; caricamento a mano di un `.msg`/`.eml`.
+  - Domini (o indirizzi precisi) dei mittenti e soglia di ritardo per ogni laboratorio, modificabili in pagina; salvando, le email non riconosciute si rileggono.
+  - Annullamento di un referto con motivo obbligatorio e registro attività; nulla si cancella. Nessuna AI, ArcLab solo in lettura.
+  - Per ora le email arrivano solo dalla **cartella di prova** (in sviluppo) o dal caricamento a mano. In produzione la lettura è spenta
+    (`RefertiEsterni:Origine = Spento`) finché non c'è la casella condivisa (tappa 4). Abbinamento ai campioni: tappa 2.
+- **Permesso nuovo `labesterni.referti`**, assegnato da solo al primo avvio (una volta, poi segnato in configurazione; aggiunge e non toglie):
+  - ai ruoli Responsabile, Tecnico e Qualità, solo se contengono esclusivamente persone indicate da Mirko;
+  - le altre persone indicate ricevono il ruolo nuovo **«Referti esterni»** (su Test: Ludovico Zatterin). Gli Amministratori hanno già tutto.
+  - In produzione i ruoli possono essere diversi: l'esito dell'assegnazione è scritto nel log all'avvio.
+- **Migrazione `RefertiEsterni`** (applicata su LaboratorioAI_Test): nuovo schema `esterni` con le tabelle `MessaggiPosta`, `Referti`,
+  `AbbinamentiReferti`, `LettureCasella`; in `ContattiLaboratoriEsterni` due colonne nuove, `DominiMittente` e `GiorniSogliaRitardo`. Solo aggiunte.
+- ALS in ArcLab si chiama «ALS Italia S.r.l»: è attivo ma senza righe metodo né campioni, quindi non compare ancora tra i laboratori.
+- Documento per l'amministratore di Microsoft 365: docs/RefertiEsterni-Passaggi-Generoso.md (casella condivisa, regola di copia, app con lettura limitata a quella sola casella).
+- Sistemato anche: due query dei dati iniziali usavano `array.Contains`, che EF Core 8 non traduce più con il compilatore nuovo; ora usano `List<>.Contains`.
+- Provato in Edge su Test con email inventate (lettura, doppione, senza PDF, mittente sconosciuto poi riconosciuto, annullamento, apertura del PDF). Test 1306 superati.
+- Librerie nuove in Dati: MsgReader 6.0.6 (file `.msg`) e OpenMcdf 3.4.0 (versione senza vulnerabilità note).
+- File:
+  - src/LaboratorioAI.Core/Costanti/Permessi.cs; src/LaboratorioAI.Core/Entita/RefertiEsterni.cs (nuovo), InviiLaboratoriEsterni.cs;
+    src/LaboratorioAI.Core/LaboratoriEsterni/MittentiLaboratori.cs (nuovo);
+  - src/LaboratorioAI.Dati/LaboratorioAI.Dati.csproj; RefertiEsterni/LettoreEmail.cs (nuovo); LaboratorioAI/ContestoLaboratorioAI.cs;
+    Configurazioni/ConfigurazioniRefertiEsterni.cs (nuovo), ConfigurazioniInviiLaboratoriEsterni.cs; DatiIniziali/DatiIniziali.cs, ProfiliRuoli.cs;
+    Migrations/20261229120552_RefertiEsterni (nuova) e lo snapshot;
+  - src/LaboratorioAI.Web/Controllers/RefertiEsterniController.cs, Servizi/RefertiEsterni/ (nuovi), Views/RefertiEsterni/Index.cshtml,
+    Views/Guide/_RefertiEsterni.cshtml, wwwroot/js/moduli/referti-esterni.js (nuovi); Navigazione/MenuApplicazione.cs, Guide.cs; Program.cs; appsettings.json;
+  - tests/LaboratorioAI.Core.Tests/RefertiEsterniTest.cs (nuovo) e il .csproj dei test;
+  - docs/definizioni/definizione-referti-laboratori-esterni.md (nuovo), docs/definizioni/LEGGIMI.md, docs/RefertiEsterni-Passaggi-Generoso.md (nuovo).
+
+## 29/12/2026 — Pubblicazione nel portale: tolte le parentesi graffe a video
+- In Impostazioni › Pubblicazione nel portale, ogni sezione mostrava una «{» isolata sopra «Clienti di prova» e una «}» dopo la ricerca dei clienti.
+  Erano le graffe di un blocco di codice rimasto senza istruzione davanti, che la pagina scriveva come testo. Tolte; il resto della pagina non cambia.
+- Provato in Edge su LaboratorioAI_Test: 5 sezioni, nessuna graffa nel testo, ricerca dei clienti di prova presente in tutte.
+- File: src/LaboratorioAI.Web/Views/PubblicazionePortale/Index.cshtml. Nessuna migrazione.
+
+## 29/12/2026 — Ordine di accettazione (Mod. Acc. 01): T° al prelievo, nome del file, email, impaginazione
+Vale per il PDF del portale e per PDF e Word di LaboratorioAI (stesso generatore).
+- **T° al prelievo**: nell'allegato tecnico, subito dopo «Data prelievo», c'è la riga «T° al prelievo» (es. «26 °C», «44,3 °C»).
+  - Viene da ArcLab, campo `Campione.TempPrelievo` (numero), letto in sola lettura.
+  - Se è vuoto: «Non comunicata dal Cliente».
+  - Questo dato non entra nell'impronta degli Ordini già pubblicati, così nessun Ordine risulta «modificato dopo la pubblicazione».
+- **Nome del file**: stessa regola delle Ricette (solo lettere e cifre, senza forma societaria, al massimo 80 caratteri),
+  es. «Ordine_accettazione_11473_CBRE_GWS_TECHNICAL_DIVISION_20261202.pdf» (lotto, cliente, data di ricezione).
+  - Prima: «20261202_OA_11473_179397_…».
+  - Le versioni già pubblicate tengono il nome con cui sono state salvate.
+  - Il titolo del PDF è uguale al nome del file.
+- **Recapiti degli insediamenti**: colonna Email più larga (7 cm), un indirizzo per riga, senza spezzarlo a metà (prima «simone.maione@cbre. com»).
+- **Impaginazione**: ogni campione (titolo, dati e analisi) resta sulla stessa pagina quando ci sta.
+  - Se un campione è più lungo di una pagina (oltre 30 righe), restano insieme i dati con le prime analisi, e le ultime due righe tra loro.
+  - Nel Word lo stesso con «mantieni con il successivo».
+- Provato su LaboratorioAI_Test con il lotto CBRE 11473 (5 campioni) e il lotto 12000520 (12 campioni).
+  - Ogni pagina comincia con un campione intero e le email sono intere.
+  - Il lotto 12052 di oggi non è ancora nella copia di ArcLab usata in sviluppo.
+- Test: OrdineAccettazioneCorrezioniTest (nuovo). 1315 test superati.
+- File:
+  - src/LaboratorioAI.Core/Modelli/ModelliOrdineAccettazione.cs; src/LaboratorioAI.Core/PubblicazionePortale/MotorePubblicazionePortale.cs;
+  - src/LaboratorioAI.Dati/ArcLab/Repository/RepositoryOrdineAccettazione.cs;
+  - src/LaboratorioAI.Documenti/GeneratoreOrdineAccettazione.cs, OrdineAccettazioneDocx.cs, RigheEmail.cs (nuovo);
+  - src/LaboratorioAI.Web/Views/Guide/_OrdiniAccettazione.cshtml;
+  - tests/LaboratorioAI.Core.Tests/OrdineAccettazioneCorrezioniTest.cs (nuovo).
+- Nessuna migrazione. Da pubblicare sia LaboratorioAI sia il portale.

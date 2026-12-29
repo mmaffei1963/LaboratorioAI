@@ -58,6 +58,7 @@ public static class MenuApplicazione
             new("Clienti e insediamenti", "/ClientiInsediamenti", Permessi.CertificatiControlloPubblicazione, "Clienti e insediamenti ArcLab con campioni recenti che sul portale mancano, sono disattivati o sono collegati al cliente sbagliato: lì i certificati non arrivano."),
             new("Laboratori Esterni", "/LaboratoriEsterni", Permessi.LaboratoriEsterniConsulta, "Analisi affidate all'esterno, accreditamenti ACCREDIA e verifica dei metodi."),
             new("Invio campioni ai lab esterni", "/InviiLaboratoriEsterni", Permessi.LaboratoriEsterniInvio, "Excel dei campioni spediti a un laboratorio esterno, inviato per e-mail con copia a refertazione@mare-a.com."),
+            new("Referti dei lab esterni", "/RefertiEsterni", Permessi.LaboratoriEsterniReferti, "Referti arrivati per email dai laboratori esterni, riconosciuti dal mittente e archiviati con l'impronta."),
             new("Ricerca errori", "/RicercaErrori", Permessi.RicercaErroriVisualizza, "Verifiche diagnostiche su rapporti, metodi, denominazioni e lotti (sola lettura)."),
             new("Anomalie offerte", "/AnomalieOfferte", Permessi.RicercaErroriVisualizza, "Stesso controllo dello stesso cliente su insediamenti diversi con prezzi o descrizioni incoerenti, da sistemare prima dell'offerta sul portale."),
         }),

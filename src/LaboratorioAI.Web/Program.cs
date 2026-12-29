@@ -198,6 +198,11 @@ builder.Services.AddScoped<LaboratorioAI.Dati.Provvigioni.ImportatoreAzw>();
 // 17/12/2026: import AZW dal pulsante in background (continua anche cambiando pagina).
 builder.Services.AddSingleton<LaboratorioAI.Web.Servizi.ImportazioneAzwInBackground>();
 builder.Services.AddHostedService<LaboratorioAI.Web.Servizi.ImportazioneNotturnaAzw>();
+// 29/12/2026: referti dei laboratori esterni (tappa 1: cartella di prova in sviluppo; casella Graph alla tappa 4).
+builder.Services.Configure<LaboratorioAI.Web.Servizi.RefertiEsterni.OpzioniRefertiEsterni>(
+    builder.Configuration.GetSection(LaboratorioAI.Web.Servizi.RefertiEsterni.OpzioniRefertiEsterni.Sezione));
+builder.Services.AddScoped<LaboratorioAI.Web.Servizi.RefertiEsterni.ServizioRefertiEsterni>();
+builder.Services.AddHostedService<LaboratorioAI.Web.Servizi.RefertiEsterni.LetturaRefertiEsterni>();
 builder.Services.AddScoped<LaboratorioAI.Dati.Provvigioni.ServizioProvvigioniLab>();
 builder.Services.AddScoped<LaboratorioAI.Dati.Direzione.ServizioRendimentoCommerciali>();
 builder.Services.AddScoped<LaboratorioAI.Dati.Direzione.ServizioConsuntivi>();
