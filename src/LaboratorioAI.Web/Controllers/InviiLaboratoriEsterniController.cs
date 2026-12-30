@@ -370,6 +370,123 @@ public class InviiLaboratoriEsterniController : Controller
         return File(i.FileExcel, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", i.NomeFile);
     }
 
+    // ── Ricerca negli invii per cliente e periodo (30/12/2026, richiesta di Mirko) ──
+
+    /// <summary>
+    /// Suggerimenti della casella «Cliente»: ricerca clienti condivisa (stesso motore di «Codice cliente portale»: parole
+    /// parziali in qualunque ordine su ragione sociale, sedi, comune, P.IVA, C.F., codice). Forma attesa da ricerca-cliente.js.
+    /// </summary>
+    [HttpGet("api/invii-lab-esterni/clienti")]
+    public async Task<IActionResult> Clienti(string? q, [FromServices] Servizi.IndiceClientiArcLab indice, CancellationToken ct) =>
+        Ok(Core.ClientiPortale.RicercaClientiPortale.Cerca(await indice.VociAsync(ct), q).Select(c => new
+        {
+            idCliente = c.IdCliente, ragioneSociale = c.RagioneSociale.Trim(), codiceCliente = c.CodiceCliente?.Trim(),
+            partitaIva = c.PartitaIva?.Trim(), codiceFiscale = c.CodiceFiscale?.Trim(),
+            comuni = string.Join(", ", c.Sedi.Where(x => x.Attiva && !string.IsNullOrWhiteSpace(x.Comune)).Select(x => x.Comune!.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase).Take(3))
+        }));
+
+    /// <summary>
+    /// Campioni inviati (e-mail e segnati a mano, anche annullati), arretrati e da inviare, filtrati per laboratorio
+    /// (vuoto = tutti), cliente (id scelto tra i suggerimenti, oppure testo), periodo e stato. Regole in StoricoInviiCampioni.
+    /// </summary>
+    [HttpGet("api/invii-lab-esterni/storico")]
+    public async Task<IActionResult> Storico([FromQuery] int? idLab, [FromQuery] int? idCliente, [FromQuery] string? cliente,
+        [FromQuery] DateTime? dal, [FromQuery] DateTime? al, [FromQuery] string? stato,
+        [FromServices] Servizi.IndiceClientiArcLab indice, CancellationToken ct)
+    {
+        if (ErrorePeriodo(dal, al) is string errore) return BadRequest(new { messaggio = errore });
+        var righe = await StoricoAsync(idLab, idCliente, cliente, dal!.Value, al!.Value, stato, indice, ct);
+        return Ok(new
+        {
+            totale = righe.Count,
+            campioni = righe.Select(r => r.IdCampione).Distinct().Count(),
+            troncato = righe.Count > StoricoInviiCampioni.RighePagina,
+            righe = righe.Take(StoricoInviiCampioni.RighePagina).Select(r => new
+            {
+                r.IdCampione, r.NumeroCampione, r.Cliente, r.Sede, r.Laboratorio, r.Prove, r.DataAnalisi, r.IdInvio,
+                DataInvio = r.DataInvio?.ToString("yyyy-MM-ddTHH:mm:ss"), Stato = r.Stato.ToString(), Etichetta = StoricoInviiCampioni.Etichetta(r.Stato)
+            })
+        });
+    }
+
+    [HttpGet("api/invii-lab-esterni/storico/excel")]
+    public async Task<IActionResult> StoricoExcel([FromQuery] int? idLab, [FromQuery] int? idCliente, [FromQuery] string? cliente,
+        [FromQuery] DateTime? dal, [FromQuery] DateTime? al, [FromQuery] string? stato,
+        [FromServices] Servizi.IndiceClientiArcLab indice, CancellationToken ct)
+    {
+        if (ErrorePeriodo(dal, al) is string errore) return BadRequest(new { messaggio = errore });
+        var righe = await StoricoAsync(idLab, idCliente, cliente, dal!.Value, al!.Value, stato, indice, ct);
+        var lab = idLab is int l ? (await _repo.LaboratoriAsync(ct)).FirstOrDefault(x => x.Id == l)?.Nome?.Trim() : null;
+        var nomeCliente = idCliente is int ic ? (await indice.ClienteAsync(ic, ct))?.RagioneSociale.Trim() : cliente?.Trim();
+        var filtri = string.Join(" · ", new[]
+        {
+            $"Periodo dal {dal:dd/MM/yyyy} al {al:dd/MM/yyyy}",
+            lab is null ? "tutti i laboratori" : $"laboratorio {lab}",
+            string.IsNullOrWhiteSpace(nomeCliente) ? null : $"cliente «{nomeCliente}»",
+            string.IsNullOrWhiteSpace(stato) ? null : $"stato: {stato}"
+        }.Where(x => x is not null));
+        var file = EsportatoreStoricoInviiEsterni.Genera(righe, filtri);
+        await _audit.RegistraAsync(AreaFunzionale.LaboratoriEsterni, "labesterni.storico.excel", EsitoOperazione.Successo,
+            dettaglio: new { filtri, Righe = righe.Count }, ct: ct);
+        return File(file, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            EsportatoreStoricoInviiEsterni.NomeFile(DateTime.Now));
+    }
+
+    private static string? ErrorePeriodo(DateTime? dal, DateTime? al)
+    {
+        if (dal is null || al is null) return "Indica il periodo (dal / al).";
+        if (al.Value.Date < dal.Value.Date) return "La data «al» è precedente alla data «dal».";
+        if ((al.Value - dal.Value).TotalDays > 800) return "Periodo troppo lungo: al massimo due anni.";
+        return null;
+    }
+
+    private async Task<IReadOnlyList<RigaStoricoInvio>> StoricoAsync(int? idLab, int? idCliente, string? cliente,
+        DateTime dal, DateTime al, string? stato, Servizi.IndiceClientiArcLab indice, CancellationToken ct)
+    {
+        // Invii registrati qui: le date sono UTC, il periodo è in giorni italiani; si legge con un giorno di margine.
+        var daUtc = dal.Date.AddDays(-1);
+        var aUtc = al.Date.AddDays(2);
+        var registrate = (await _ctx.RigheInvioLaboratorioEsterno.AsNoTracking()
+                .Where(r => r.Invio!.DataInvio >= daUtc && r.Invio.DataInvio < aUtc && (idLab == null || r.Invio.IdLabEsternoArcLab == idLab))
+                .Select(r => new
+                {
+                    r.Invio!.IdInvioLaboratorioEsterno, r.Invio.IdLabEsternoArcLab, r.Invio.NomeLaboratorio, r.Invio.DataInvio,
+                    r.Invio.Riuscito, r.Invio.PerAltraStrada, r.Invio.Annullato, r.IdCampioneArcLab, r.IdProvaArcLab, r.NumeroCampione
+                }).ToListAsync(ct))
+            .Select(r => new ProvaInviata(r.IdInvioLaboratorioEsterno, r.IdLabEsternoArcLab, r.NomeLaboratorio,
+                DateTime.SpecifyKind(r.DataInvio, DateTimeKind.Utc).ToLocalTime(), r.Riuscito, r.PerAltraStrada, r.Annullato,
+                r.IdCampioneArcLab, r.IdProvaArcLab, r.NumeroCampione))
+            .ToList();
+
+        // Da inviare e arretrati: prove in attesa in ArcLab con data di analisi nel periodo (al massimo fino a oggi).
+        var oggi = DateTime.Today;
+        var inAttesa = dal.Date > oggi ? new List<Core.Modelli.ProvaCampioneEsterno>()
+            : (await _repo.ProveInAttesaAsync(idLab, dal, al.Date > oggi ? oggi : al, ct)).ToList();
+        var idAttesa = inAttesa.Select(p => p.IdProva).Distinct().ToList();
+        var giaInviate = idAttesa.Count == 0 ? new HashSet<(int, int)>() : (await _ctx.RigheInvioLaboratorioEsterno.AsNoTracking()
+                .Where(r => idAttesa.Contains(r.IdProvaArcLab) && r.Invio!.Riuscito && !r.Invio.Annullato)
+                .Select(r => new { r.IdProvaArcLab, r.Invio!.IdLabEsternoArcLab }).ToListAsync(ct))
+            .Select(r => (r.IdProvaArcLab, r.IdLabEsternoArcLab)).ToHashSet();
+
+        var dettagli = await _repo.ProveDeiCampioniAsync(registrate.Select(r => r.IdCampione).Distinct().ToList(), ct);
+        return StoricoInviiCampioni.Componi(registrate, dettagli, inAttesa, giaInviate, dal, al, oggi, stato,
+            await FiltroClienteAsync(idCliente, cliente, indice, ct));
+    }
+
+    /// <summary>Cliente scelto tra i suggerimenti = quel cliente; testo = tutte le parole nei dati del cliente (come i suggerimenti).</summary>
+    private static async Task<Func<RigaStoricoInvio, bool>?> FiltroClienteAsync(int? idCliente, string? testo,
+        Servizi.IndiceClientiArcLab indice, CancellationToken ct)
+    {
+        if (idCliente is int id) return r => r.IdCliente == id;
+        var parole = Core.ClientiPortale.RicercaClientiPortale.Parole(testo);
+        if (parole.Count == 0) return null;
+        var testi = (await indice.VociAsync(ct)).GroupBy(v => v.Cliente.IdCliente).ToDictionary(g => g.Key, g => g.First().Testo);
+        return r => Core.ClientiPortale.RicercaClientiPortale.Corrisponde(
+            r.IdCliente is int c && testi.TryGetValue(c, out var t) ? t : Core.ClientiPortale.RicercaClientiPortale.TestoDa(new[] { r.Cliente, r.Sede }),
+            parole);
+    }
+
     [HttpGet("api/invii-lab-esterni/testi")]
     public IActionResult Testi() => Ok(new { oggetto = OggettoPredefinito(DateTime.Now), testo = TestoPredefinito });
 

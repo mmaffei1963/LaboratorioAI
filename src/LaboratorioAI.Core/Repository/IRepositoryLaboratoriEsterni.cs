@@ -31,6 +31,15 @@ public interface IRepositoryLaboratoriEsterni
 
     Task<IReadOnlyList<ProvaDaInviare>> ProveDaInviareAsync(int idLabEsterno, DateTime dal, DateTime al, CancellationToken ct = default);
 
+    /// <summary>
+    /// 30/12/2026: prove in attesa di invio (stessi criteri di <see cref="ProveDaInviareAsync"/>) con data di analisi nel
+    /// periodo, di un laboratorio o di tutti (<paramref name="idLabEsterno"/> null), con cliente e sede separati.
+    /// </summary>
+    Task<IReadOnlyList<ProvaCampioneEsterno>> ProveInAttesaAsync(int? idLabEsterno, DateTime dal, DateTime al, CancellationToken ct = default);
+
+    /// <summary>30/12/2026: le prove (affidate a laboratori esterni) dei campioni indicati, con cliente e sede.</summary>
+    Task<IReadOnlyList<ProvaCampioneEsterno>> ProveDeiCampioniAsync(IReadOnlyCollection<int> idCampioni, CancellationToken ct = default);
+
     /// <summary>Prove e riepilogo per metodo nel periodo indicato.</summary>
     Task<EsitoLaboratoriEsterni> InterrogaAsync(
         CriteriLaboratoriEsterni criteri, CancellationToken ct = default);

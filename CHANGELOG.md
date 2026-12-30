@@ -3488,3 +3488,33 @@ Vale per il PDF del portale e per PDF e Word di LaboratorioAI.
   - src/LaboratorioAI.Dati/ArcLab/Repository/RepositoryOrdineAccettazione.cs; src/LaboratorioAI.Documenti/GeneratoreOrdineAccettazione.cs, OrdineAccettazioneDocx.cs;
   - src/LaboratorioAI.Web/Views/Guide/_OrdiniAccettazione.cshtml; tests/LaboratorioAI.Core.Tests/OrdineAccettazioneCondizioniRev19Test.cs.
 - Nessuna migrazione. Da pubblicare sia LaboratorioAI sia il portale.
+
+## 30/12/2026 — Invio campioni ai laboratori esterni: ricerca per cliente e periodo, con Excel
+Richiesta di Mirko. Nella pagina **Invio campioni ai laboratori esterni** c'è un riquadro nuovo, **«Cerca negli invii: per cliente e periodo»**.
+- **Cliente**: la casella condivisa delle altre pagine (`ricerca-cliente.js`, stesso motore di «Codice cliente portale»):
+  pezzi di parole in qualunque ordine, ragione sociale, sede, comune, P.IVA, C.F., codice. Scelto un suggerimento si filtra quel
+  cliente; con Invio senza scelta la ricerca vale come testo.
+- **Periodo** dal/al, con le scorciatoie «Ultimo mese», «Ultimi 3 mesi», «Anno in corso» (sempre fino a oggi). Poi laboratorio (tutti o uno) e stato.
+- **Vale per tutti**: inviati per e-mail, segnati a mano (anche annullati), arretrati e da inviare.
+  - Per inviati e segnati a mano conta la data di invio.
+  - Da inviare e arretrati non hanno una data di invio: conta la data di analisi. Sono le prove in attesa in ArcLab mai inviate a quel laboratorio.
+    «Arretrato» = data di analisi prima di ieri.
+- **Esporta in Excel** quello che si vede con i filtri: campione, cliente, sede, laboratorio, prove, data di invio, stato, più la data di analisi.
+  Nella pagina al massimo 2000 righe; l'Excel le ha tutte. L'esportazione è nel registro attività (`labesterni.storico.excel`).
+- La parte di invio (ricerca per data di analisi, Excel per il laboratorio, e-mail) non cambia.
+- **ArcLab** in sola lettura: due SELECT nuove con cliente e sede separati. Cliente e sede si prendono dalla commessa o, se manca, dal contatto.
+- Provato su LaboratorioAI_Test, in Edge:
+  - «i.c.i» propone per primo I.C.I. INDUSTRIA CONSERVIERA ITTICA S.R.L. (Gradara);
+  - scelto il cliente, ultimo mese: 17 campioni, tutti arretrati (su Test quasi nessun invio è registrato); 3 mesi 17, anno in corso 22;
+  - stesso risultato cercando «gradara ici», la P.IVA o il codice AIS054; «i.c.i» premendo Invio trova anche altri clienti con «ici» nel nome
+    (es. PANIFICIO), come nelle altre pagine;
+  - i 10 campioni inviati per e-mail il 06/11 e la segnatura annullata del 15/12 escono con stato, sede e prove giuste;
+  - l'Excel ha le stesse 17 righe.
+- Test: StoricoInviiCampioniTest (nuovo, 15 casi). 1343 test superati.
+- File:
+  - src/LaboratorioAI.Core/LaboratoriEsterni/StoricoInviiCampioni.cs (nuovo), Modelli/ModelliLaboratoriEsterni.cs, Repository/IRepositoryLaboratoriEsterni.cs;
+  - src/LaboratorioAI.Dati/ArcLab/Repository/RepositoryLaboratoriEsterni.cs; src/LaboratorioAI.Documenti/EsportatoreStoricoInviiEsterni.cs (nuovo);
+  - src/LaboratorioAI.Web/Controllers/InviiLaboratoriEsterniController.cs, Views/InviiLaboratoriEsterni/Index.cshtml;
+  - wwwroot/js/moduli/invii-lab-esterni.js, ricerca-cliente.js (indirizzo dei suggerimenti configurabile); Views/Guide/_InviiLaboratoriEsterni.cshtml;
+  - tests/LaboratorioAI.Core.Tests/StoricoInviiCampioniTest.cs (nuovo).
+- Nessuna migrazione, nessun permesso nuovo (vale `labesterni.invio`).

@@ -3,7 +3,10 @@
 // prove in attesa e nessun invio registrato (fino a 90 giorni prima); il loro numero è in cima alla pagina.
 // 19/12/2026: «Segna come già inviato» sugli arretrati spediti per altra strada (data di invio, chi e quando) e
 // «Annulla segnatura» nel registro, con motivo obbligatorio. Non si cancella nulla.
+// 30/12/2026: «Cerca negli invii»: filtri Cliente (ricerca clienti condivisa), laboratorio, periodo di invio con scorciatoie
+// e stato, su inviati, segnati a mano, arretrati e da inviare; «Esporta in Excel» di quello che si vede.
 import { chiamaApi, inviaJson, testo, avvisa, occupa } from '../comune.js';
+import { casellaCliente } from './ricerca-cliente.js';
 
 const $ = (id) => document.getElementById(id);
 const data = (d) => d ? new Date(d).toLocaleDateString('it-IT') : '—';
@@ -44,6 +47,7 @@ async function avvia() {
     $('annulla-no').addEventListener('click', () => $('dlg-annulla').close());
     $('annulla-si').addEventListener('click', annulla);
     $('dett-registro').addEventListener('toggle', () => { if ($('dett-registro').open) caricaRegistro(); });
+    avviaStorico();
 }
 
 const conArretrati = () => $('f-arretrati').checked;
@@ -227,6 +231,61 @@ async function caricaRegistro() {
         || '<tr><td colspan="9" class="sottotesto">Nessun invio.</td></tr>';
     $('tabella-registro').querySelectorAll('[data-annulla]').forEach(b => b.addEventListener('click', () =>
         apriAnnulla(righe.find(r => r.idInvioLaboratorioEsterno === Number(b.dataset.annulla)))));
+}
+
+// ── Cerca negli invii (30/12/2026) ──
+let casella = null;
+function avviaStorico() {
+    $('s-lab').innerHTML = '<option value="">tutti</option>' + labs.map(l => `<option value="${l.id}">${testo(l.nome)}</option>`).join('');
+    impostaPeriodo('mese');
+    casella = casellaCliente({ input: $('s-cliente'), box: $('s-suggerimenti'), parametri: () => '', cerca: cercaStorico, url: '/api/invii-lab-esterni/clienti' });
+    document.querySelectorAll('[data-periodo]').forEach(b => b.addEventListener('click', () => { impostaPeriodo(b.dataset.periodo); cercaStorico(); }));
+    $('s-cerca').addEventListener('click', cercaStorico);
+    $('s-excel').addEventListener('click', () => { window.location.href = `/api/invii-lab-esterni/storico/excel?${filtriStorico()}`; });
+    $('dett-storico').addEventListener('toggle', () => { if ($('dett-storico').open && !caricato) cercaStorico(); });
+}
+
+// Ultimo mese = da oggi a un mese fa; ultimi 3 mesi = da tre mesi fa; anno in corso = dal 1° gennaio. Sempre fino a oggi.
+function impostaPeriodo(tipo) {
+    const oggi = new Date(), dal = new Date(oggi);
+    if (tipo === 'anno') { dal.setMonth(0, 1); }
+    else dal.setMonth(oggi.getMonth() - (tipo === '3mesi' ? 3 : 1));
+    $('s-dal').value = isoLocale(dal); $('s-al').value = isoLocale(oggi);
+}
+const isoLocale = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+function filtriStorico() {
+    const p = new URLSearchParams({ dal: $('s-dal').value, al: $('s-al').value });
+    if ($('s-lab').value) p.set('idLab', $('s-lab').value);
+    if ($('s-stato').value) p.set('stato', $('s-stato').value);
+    const id = casella?.idCliente();
+    if (id) p.set('idCliente', id); else if ($('s-cliente').value.trim()) p.set('cliente', $('s-cliente').value.trim());
+    return p.toString();
+}
+
+let caricato = false, nStorico = 0;
+const coloreStato = { Arretrato: 'background:#FEE2E2;color:#B91C1C', DaInviare: 'background:#FEF3C7;color:#92400E',
+    SegnaturaAnnullata: 'background:#F3F4F6;color:#6B7280;text-decoration:line-through', NonRiuscito: 'background:#FEE2E2;color:#B91C1C' };
+async function cercaStorico() {
+    if (!$('s-dal').value || !$('s-al').value) { avvisa('Indica il periodo.', 'errore'); return; }
+    const mio = ++nStorico, fine = occupa($('s-cerca'), 'Ricerca…');
+    try {
+        const r = await chiamaApi(`/api/invii-lab-esterni/storico?${filtriStorico()}`);
+        if (mio !== nStorico) return;
+        caricato = true;
+        $('s-conteggio').textContent = `${r.totale} righe, ${r.campioni} campioni` + (r.troncato ? ` (in pagina le prime ${r.righe.length}: l'Excel le ha tutte)` : '');
+        $('tabella-storico').querySelector('tbody').innerHTML = r.righe.map(x => `<tr>
+            <td><strong>${testo(x.numeroCampione)}</strong></td>
+            <td style="white-space:normal">${testo(x.cliente)}</td>
+            <td style="white-space:normal">${testo(x.sede)}</td>
+            <td style="white-space:normal">${testo(x.laboratorio)}</td>
+            <td style="white-space:normal" class="sottotesto">${x.prove.map(testo).join('<br>')}</td>
+            <td>${x.dataInvio ? (x.stato === 'SegnatoAMano' || x.stato === 'SegnaturaAnnullata' ? data(x.dataInvio) : dataOra(x.dataInvio))
+                : `<span class="sottotesto">analisi ${data(x.dataAnalisi)}</span>`}</td>
+            <td><span class="etichetta" style="${coloreStato[x.stato] ?? ''}">${testo(x.etichetta)}</span></td></tr>`).join('')
+            || '<tr><td colspan="7" class="sottotesto">Nessun campione con questi filtri.</td></tr>';
+    } catch (e) { if (mio === nStorico) avvisa(e.message, 'errore'); }
+    finally { fine(); }
 }
 
 avvia();

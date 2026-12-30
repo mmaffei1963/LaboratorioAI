@@ -134,6 +134,63 @@ public class RepositoryLaboratoriEsterni : IRepositoryLaboratoriEsterni
             new { IdLab = idLabEsterno, Dal = dal.Date, Al = al.Date }, commandTimeout: 90, cancellationToken: ct))).ToList();
     }
 
+    // 30/12/2026: ricerca negli invii per cliente e periodo. Cliente e sede dalla commessa o, se manca, dal contatto
+    // (come CampioniDelLottoAsync). Solo SELECT.
+    private static string SqlProveCampioneEsterno(string dove) => $"""
+        SELECT x.* FROM (
+            SELECT DISTINCT ca.IdCampione, pr.IdProva,
+                   CONCAT(lo.CodLotto, '/', ca.CodCampione)                              AS NumeroCampione,
+                   CAST(cl.IDCliente AS int)                                              AS IdCliente,
+                   LTRIM(RTRIM(CONVERT(nvarchar(255), cl.RagioneSociale)))                AS Cliente,
+                   LTRIM(RTRIM(CONCAT(LTRIM(RTRIM(CONVERT(nvarchar(255), i.NomeInsed))), ' - ',
+                         LTRIM(RTRIM(CONVERT(nvarchar(200), i.[CittàInsed]))))))           AS Sede,
+                   CONVERT(nvarchar(500), rm.DenominazioneRiga)                           AS Prova,
+                   CAST(rm.IdLabEsterno AS int)                                           AS IdLabEsterno,
+                   LTRIM(RTRIM(CONVERT(nvarchar(300), le.LabEsterno)))                    AS LabEsterno,
+                   DATEADD(day, CAST(ISNULL(ca.RitardoAnalisi, 0) AS int), CAST(lo.DataRic AS date)) AS DataAnalisi
+            FROM Campione ca
+            INNER JOIN Lotto lo             ON lo.IdLotto = ca.IdLotto
+            INNER JOIN prove pr             ON pr.IdCampione = ca.IdCampione
+                                            AND pr.IdRigaMetodo <> {CostantiArcLab.IdRigaMetodoDaEscludere}
+            INNER JOIN rigametodo rm        ON rm.IdRigametodo = pr.IdRigaMetodo
+            INNER JOIN LabEsterno le        ON le.IdLabEsterno = rm.IdLabEsterno
+            LEFT  JOIN commessa cm          ON cm.IdCommessa = lo.IdCommessa
+            LEFT  JOIN ContattoCliente cc   ON cc.IDContatto = cm.IDContatto
+            LEFT  JOIN Insediamento i       ON i.IDInsediamento = COALESCE(cm.IDInsediamento, cc.IDInsediamento)
+            LEFT  JOIN Clienti cl           ON cl.IDCliente = i.IDCliente
+            WHERE {dove}
+        ) x
+        """;
+
+    public async Task<IReadOnlyList<ProvaCampioneEsterno>> ProveInAttesaAsync(int? idLabEsterno, DateTime dal, DateTime al, CancellationToken ct = default)
+    {
+        var sql = SqlProveCampioneEsterno("""
+            (@IdLab IS NULL OR rm.IdLabEsterno = @IdLab)
+              AND (ca.IdCertificato IS NULL OR ca.IdCertificato = 0)
+              AND ISNULL(pr.EsclusodaRdp, 0) = 0
+              AND pr.ValoreCalcolato IS NULL
+              AND ISNULL(pr.VerificaValore, 0) = 0
+              AND lo.DataRic IS NOT NULL
+              AND lo.DataRic <= @Al
+            """) + " WHERE x.DataAnalisi >= @Dal AND x.DataAnalisi <= @Al";
+        using var cn = await _fabbrica.ApriAsync(ct);
+        return (await cn.QueryAsync<ProvaCampioneEsterno>(new CommandDefinition(sql,
+            new { IdLab = idLabEsterno, Dal = dal.Date, Al = al.Date }, commandTimeout: 120, cancellationToken: ct))).ToList();
+    }
+
+    public async Task<IReadOnlyList<ProvaCampioneEsterno>> ProveDeiCampioniAsync(IReadOnlyCollection<int> idCampioni, CancellationToken ct = default)
+    {
+        var risultato = new List<ProvaCampioneEsterno>();
+        if (idCampioni.Count == 0) return risultato;
+        var sql = SqlProveCampioneEsterno("ca.IdCampione IN @Ids");
+        using var cn = await _fabbrica.ApriAsync(ct);
+        // A blocchi di 1000: SQL Server accetta al massimo 2100 parametri.
+        foreach (var blocco in idCampioni.Distinct().Chunk(1000))
+            risultato.AddRange(await cn.QueryAsync<ProvaCampioneEsterno>(new CommandDefinition(sql,
+                new { Ids = blocco }, commandTimeout: 120, cancellationToken: ct)));
+        return risultato;
+    }
+
     // ═══════════════════════════════════════════════════════════════
     // INTERROGAZIONE
     // ═══════════════════════════════════════════════════════════════

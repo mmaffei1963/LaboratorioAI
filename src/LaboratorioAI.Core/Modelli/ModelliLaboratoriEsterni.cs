@@ -104,3 +104,21 @@ public record ProvaDaInviare
     public TimeSpan? OraRicezione { get; init; }
     public string? LabEsterno { get; init; }
 }
+
+/// <summary>
+/// 30/12/2026: prova di un campione affidata a un laboratorio esterno, con cliente e sede separati, per la ricerca negli
+/// invii (per cliente e periodo) e per il suo Excel. Letta da ArcLab in sola lettura.
+/// </summary>
+public record ProvaCampioneEsterno
+{
+    public int IdCampione { get; init; }
+    public int IdProva { get; init; }
+    public string NumeroCampione { get; init; } = "";
+    public int? IdCliente { get; init; }
+    public string? Cliente { get; init; }
+    public string? Sede { get; init; }
+    public string? Prova { get; init; }
+    public int IdLabEsterno { get; init; }
+    public string? LabEsterno { get; init; }
+    public DateTime? DataAnalisi { get; init; }
+}

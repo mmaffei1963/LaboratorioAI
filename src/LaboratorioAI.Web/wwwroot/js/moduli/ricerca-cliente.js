@@ -12,9 +12,10 @@ const cfDiverso = x => !!x.codiceFiscale && x.codiceFiscale !== (x.partitaIva ||
  * @param {HTMLElement} o.box riquadro dei suggerimenti (posizionato sotto la casella)
  * @param {() => string} o.parametri parametri dell'indirizzo dei suggerimenti (es. «mesi=24&servizi=Sicurezza»)
  * @param {() => void} o.cerca ricarica l'elenco (dopo una scelta o con Invio)
+ * @param {string} [o.url] indirizzo dei suggerimenti (30/12/2026; predefinito quello di Clienti per servizio)
  * @returns {{ idCliente: () => (string|null), chiudi: () => void }}
  */
-export function casellaCliente({ input, box, parametri, cerca }) {
+export function casellaCliente({ input, box, parametri, cerca, url = '/api/clienti-servizio/clienti' }) {
     let scelto = null, timer = null, n = 0;
     // 21/12/2026: se la pagina è di una versione diversa e il riquadro manca, Invio filtra lo stesso (niente suggerimenti).
     if (!box) console.warn('Casella Cliente senza riquadro dei suggerimenti: ricarica la pagina (Ctrl+F5) o riavvia LaboratorioAI.');
@@ -25,7 +26,7 @@ export function casellaCliente({ input, box, parametri, cerca }) {
         const q = input.value.trim(), mio = ++n;
         if (q.replace(/[^\p{L}\p{N}]/gu, '').length < 3) { box.style.display = 'none'; return; }
         try {
-            const r = await fetch(`/api/clienti-servizio/clienti?${parametri()}&q=${encodeURIComponent(q)}`).then(x => x.ok ? x.json() : []);
+            const r = await fetch(`${url}?${parametri()}&q=${encodeURIComponent(q)}`).then(x => x.ok ? x.json() : []);
             if (mio !== n) return;
             if (!r.length) { box.style.display = 'none'; return; }
             box.innerHTML = r.map(c => `<div class="sugg" data-id="${c.idCliente}" data-nome="${esc(c.ragioneSociale)}" style="padding:.25rem .4rem;cursor:pointer">

@@ -55,6 +55,45 @@
     </div>
 </section>
 
+@* 30/12/2026: ricerca per cliente e periodo su inviati, segnati a mano, arretrati e da inviare, con Excel *@
+<section class="riquadro">
+    <details id="dett-storico">
+        <summary style="cursor:pointer;font-weight:600">Cerca negli invii: per cliente e periodo</summary>
+        <p class="sottotesto">Campioni inviati per e-mail, segnati a mano, arretrati e da inviare. Per gli inviati conta la data di invio;
+            per quelli ancora da inviare (e gli arretrati) la data di analisi, cioè il giorno in cui vanno consegnati.</p>
+        <div class="griglia-filtri">
+            <label style="position:relative;grid-column:span 2">Cliente <input type="search" id="s-cliente" autocomplete="off" placeholder="nome, sede, comune, P.IVA, codice" />
+                <div id="s-suggerimenti" class="riquadro suggerimenti-cliente" style="display:none;position:absolute;z-index:20;left:0;top:100%;width:28rem;max-height:22rem;overflow:auto;padding:.2rem;margin:0"></div>
+            </label>
+            <label>Laboratorio<select id="s-lab"><option value="">tutti</option></select></label>
+            <label>Invio dal<input type="date" id="s-dal" /></label>
+            <label>al<input type="date" id="s-al" /></label>
+            <label>Stato<select id="s-stato">
+                <option value="">tutti</option>
+                <option value="inviati">inviati per e-mail</option>
+                <option value="mano">segnati a mano</option>
+                <option value="dafare">da inviare (con arretrati)</option>
+                <option value="arretrati">solo arretrati</option>
+            </select></label>
+        </div>
+        <div class="azioni-filtri" style="flex-wrap:wrap;gap:.4rem">
+            <button type="button" class="pulsante pulsante-tenue" data-periodo="mese">Ultimo mese</button>
+            <button type="button" class="pulsante pulsante-tenue" data-periodo="3mesi">Ultimi 3 mesi</button>
+            <button type="button" class="pulsante pulsante-tenue" data-periodo="anno">Anno in corso</button>
+            <div style="flex:1"></div>
+            <button type="button" class="pulsante" id="s-cerca">Cerca</button>
+            <button type="button" class="pulsante pulsante-tenue" id="s-excel">Esporta in Excel</button>
+        </div>
+        <p class="sottotesto" id="s-conteggio"></p>
+        <div class="tabella-scorrevole" style="max-height:30rem">
+            <table class="tabella" id="tabella-storico">
+                <thead><tr><th>Campione</th><th>Cliente</th><th>Sede</th><th>Laboratorio</th><th>Prove</th><th>Data di invio</th><th>Stato</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </details>
+</section>
+
 <section class="riquadro">
     <details>
         <summary style="cursor:pointer;font-weight:600">Indirizzi dei laboratori</summary>
