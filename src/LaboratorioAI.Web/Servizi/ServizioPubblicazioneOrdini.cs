@@ -20,10 +20,6 @@ namespace LaboratorioAI.Web.Servizi;
 public class ServizioPubblicazioneOrdini
 {
     public const string ChiaveCartella = "Portale.CartellaOrdiniPubblicati";
-    private const string ChiaveRevisione = "Preventivi.RevisioneCondizioni";
-    private const string RevisioneDefault = "Mod. Com. 05 Rev. 19";
-    private const string ChiaveModuloOA = "OrdineAccettazione.ModuloRevisione";
-    private const string ModuloDefault = "Mod. Acc. 01 Rev. 0 del 16/09/2026";
     /// <summary>Lotti controllati al massimo in una volta per «modificato dopo la pubblicazione».</summary>
     public const int MassimoControllo = 300;
 
@@ -106,8 +102,8 @@ public class ServizioPubblicazioneOrdini
         if (!ancheSeUguale && stato.Visibile && !MotorePubblicazionePortale.ModificatoDopo(stato, impronta))
             return new(stato.Corrente, null, NessunCambio: true);
 
-        ordine.RevisioneCondizioni = await RevisioneAllaDataAsync(ordine.DataRicezione ?? DateTime.Today, ct);
-        ordine.RiferimentoModulo = await ConfigAsync(ChiaveModuloOA, ModuloDefault, ct);
+        // 29/12/2026: revisione alla data, modulo e avviso sulle nuove Condizioni (impostazioni comuni con portale e anteprima).
+        await Dati.OrdiniAccettazione.ImpostazioniOrdineAccettazione.ApplicaAsync(_ctx, ordine, ct);
         var insediamenti = ordine.IdClienteArcLab is int idc
             ? await _anagrafiche.InsediamentiConEmailAsync(idc, ct)
             : Array.Empty<InsediamentoContatto>();
@@ -179,16 +175,6 @@ public class ServizioPubblicazioneOrdini
         var c = await ConfigAsync(ChiaveCartella, "", ct);
         if (!string.IsNullOrWhiteSpace(c)) return c.Trim();
         return _ambiente.IsProduction() ? null : Path.Combine(_ambiente.ContentRootPath, "App_Data", "OrdiniPortale");
-    }
-
-    /// <summary>Revisione pubblicata delle Condizioni in vigore alla data (come il portale); se non registrata, quella delle impostazioni.</summary>
-    private async Task<string> RevisioneAllaDataAsync(DateTime data, CancellationToken ct)
-    {
-        var codice = await _ctx.RevisioniCondizioni.AsNoTracking()
-            .Where(r => r.Attivo && r.Stato == StatoRevisioneCondizioni.Pubblicata && r.DataEntrataVigore != null && r.DataEntrataVigore <= data)
-            .OrderByDescending(r => r.DataEntrataVigore).ThenByDescending(r => r.NumeroRevisione)
-            .Select(r => r.Codice).FirstOrDefaultAsync(ct);
-        return string.IsNullOrWhiteSpace(codice) ? await ConfigAsync(ChiaveRevisione, RevisioneDefault, ct) : codice;
     }
 
     private async Task<string> ConfigAsync(string chiave, string predefinito, CancellationToken ct)

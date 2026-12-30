@@ -127,6 +127,7 @@ public class CondizioniController : Controller
         if (r is null) return NotFound(new { messaggio = "Revisione non trovata." });
         return Json(new
         {
+            PuoCambiareVigore = await SonoAmministratoreAsync(ct),   // 30/12/2026: data di entrata in vigore delle pubblicate
             r.IdRevisioneCondizioni, r.Codice, r.NumeroRevisione,
             DataRevisione = r.DataRevisione?.ToString("yyyy-MM-dd"),
             DataEntrataVigore = r.DataEntrataVigore?.ToString("yyyy-MM-dd"),
@@ -149,6 +150,9 @@ public class CondizioniController : Controller
     {
         if (req.NumeroRevisione <= 0) return BadRequest(new { messaggio = "Indica il numero di revisione." });
         if (req.DataRevisione is null) return BadRequest(new { messaggio = "Indica la data della revisione: fa parte del riferimento stampato." });
+        // 30/12/2026: un anno scritto a due cifre (es. 0026) finiva salvato così e la revisione risultava «in vigore» da sempre.
+        if (req.DataRevisione is { Year: < 2000 or > 2100 } || req.DataEntrataVigore is { Year: < 2000 or > 2100 })
+            return BadRequest(new { messaggio = "Controlla le date: l'anno va scritto per intero (es. 2027)." });
         var clausole = (req.Clausole ?? new()).Where(c => !string.IsNullOrWhiteSpace(c.Articolo) || !string.IsNullOrWhiteSpace(c.ContenutoBreve)).ToList();
         if (clausole.Any(c => string.IsNullOrWhiteSpace(c.Articolo) || string.IsNullOrWhiteSpace(c.ContenutoBreve)))
             return BadRequest(new { messaggio = "Ogni clausola deve avere numero di articolo e contenuto breve." });
@@ -320,6 +324,41 @@ public class CondizioniController : Controller
         await RegistraAsync("revisione.ritirata", null, null, new { r.IdRevisioneCondizioni, r.Codice, r.ImprontaPdf, Motivo = motivo }, ct);
         return Json(new { messaggio = $"{r.Codice} ritirata." });
     }
+
+    private async Task<bool> SonoAmministratoreAsync(CancellationToken ct) =>
+        _utente.IdUtente is int idu && await _ctx.UtentiRuoli.AnyAsync(x => x.IdUtente == idu && x.Ruolo.Codice == Ruoli.Amministratore, ct);
+
+    /// <summary>
+    /// 30/12/2026: imposta o toglie la data di entrata in vigore di una revisione pubblicata (solo Amministratore, motivo
+    /// obbligatorio). La data decide quale revisione richiamano gli Ordini di accettazione (portale, pubblicazione,
+    /// anteprima): senza data la revisione non viene richiamata e vale l'impostazione «Revisione Condizioni Generali».
+    /// Serve per una revisione congelata prima di essere sul sito. PDF, clausole e impronta non cambiano.
+    /// </summary>
+    [HttpPost("api/condizioni/revisioni/{id:int}/vigore")]
+    [RichiedePermesso(Permessi.CondizioniGestione)]
+    public async Task<IActionResult> CambiaVigore(int id, [FromBody] RichiestaVigore req, CancellationToken ct)
+    {
+        if (!await SonoAmministratoreAsync(ct)) return StatusCode(403, new { messaggio = "Solo l'Amministratore può cambiare la data di entrata in vigore." });
+        var motivo = req?.Motivo?.Trim();
+        if (string.IsNullOrEmpty(motivo)) return BadRequest(new { messaggio = "Indica il motivo." });
+        var r = await _ctx.RevisioniCondizioni.FirstOrDefaultAsync(x => x.IdRevisioneCondizioni == id && x.Attivo, ct);
+        if (r is null) return NotFound(new { messaggio = "Revisione non trovata." });
+        if (r.Stato != StatoRevisioneCondizioni.Pubblicata) return BadRequest(new { messaggio = "Per una bozza la data si cambia con «Salva bozza»." });
+        var nuova = req!.Data?.Date;
+        if (nuova is DateTime d && (d.Year < 2000 || d.Year > 2100)) return BadRequest(new { messaggio = "Data non valida." });
+        var prima = r.DataEntrataVigore;
+        if (prima?.Date == nuova) return BadRequest(new { messaggio = "La data è già questa." });
+        r.DataEntrataVigore = nuova;
+        r.DataUltimaModifica = DateTime.UtcNow;
+        await _ctx.SaveChangesAsync(ct);
+        var dati = new { r.IdRevisioneCondizioni, r.Codice, Prima = prima?.ToString("yyyy-MM-dd"), Dopo = nuova?.ToString("yyyy-MM-dd"), Motivo = motivo };
+        await RegistraAsync("revisione.vigore", null, null, dati, ct);
+        await _audit.RegistraAsync(AreaFunzionale.Contratti, "condizioni.revisione.vigore", EsitoOperazione.Successo,
+            tipoEntita: "RevisioneCondizioni", idEntita: r.IdRevisioneCondizioni.ToString(), dettaglio: dati, ct: ct);
+        return Json(new { messaggio = nuova is DateTime n ? $"{r.Codice}: in vigore dal {n:dd/MM/yyyy}." : $"{r.Codice}: data di entrata in vigore tolta." });
+    }
+
+    public record RichiestaVigore(DateTime? Data, string? Motivo);
 
     /// <summary>Elimina una revisione ancora in bozza (Attivo = false). Le pubblicate non si eliminano.</summary>
     [HttpPost("api/condizioni/revisioni/{id:int}/elimina")]

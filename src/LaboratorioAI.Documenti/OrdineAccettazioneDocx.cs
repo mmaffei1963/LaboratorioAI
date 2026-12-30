@@ -104,6 +104,8 @@ internal static class OrdineAccettazioneDocx
             te.Append(RigaImporto($"IVA {Fmt(o.AliquotaIva)}%", o.TotaleIva, false));
             te.Append(RigaImporto("TOTALE (IVA compresa)", o.TotaleConIva, true));
             Aggiungi(te);
+            // 29/12/2026 (Condizioni Rev. 19, art. 14.1): riferimento dei prezzi (30/12: sempre l'All. 1).
+            Aggiungi(Para(OrdineAccettazione.OffertaRiferimentoTesto, size: 18, spazioPrima: 60));
 
             // Recapiti insediamenti: indirizzo email a cui arrivano le comunicazioni sui rapporti di
             // prova generati dall'ordine. Solo se il cliente è in archivio ArcLab e ha insediamenti.
@@ -130,7 +132,10 @@ internal static class OrdineAccettazioneDocx
             }
 
             // ── Riquadro condizioni (Allegato A Rev. 19) ───────────
-            Aggiungi(RiquadroCondizioni(o.RevisioneCondizioni));
+            // 29/12/2026 (art. 3.2): avviso facoltativo sulle nuove Condizioni Generali, prima del riquadro.
+            if (!string.IsNullOrWhiteSpace(o.AvvisoCondizioni))
+                Aggiungi(Para(o.AvvisoCondizioni, bold: true, size: 18, shadingFill: "FFF3D6", spazioPrima: 200, spazioDopo: 60));
+            Aggiungi(RiquadroCondizioni(o.RevisioneCondizioni, o.ContieneAcque));
 
             // ── Allegato tecnico ───────────────────────────────────
             Aggiungi(Para("ALLEGATO TECNICO", bold: true, size: 24, spazioPrima: 240, spazioDopo: 120));
@@ -175,7 +180,8 @@ internal static class OrdineAccettazioneDocx
                 if (c.Urgente) DatoRiga(d, "Priorità", "Urgente (su richiesta del Cliente)");
                 if (!string.IsNullOrWhiteSpace(c.Prelevatore)) DatoRiga(d, "Prelievo eseguito da", c.Prelevatore);
                 if (c.AutocontrolloTesto is not null) DatoRiga(d, "Autocontrollo", c.AutocontrolloTesto);
-                if (c.ComunicazioneAnticipataTesto is not null) DatoRiga(d, "Comunicazione anticipata dei fuori limite", c.ComunicazioneAnticipataTesto);
+                // 29/12/2026 (art. 7.3): solo per i campioni con prove in subappalto.
+                if (c.HaSubappalto && c.ComunicazioneAnticipataTesto is not null) DatoRiga(d, "Comunicazione anticipata dei fuori limite", c.ComunicazioneAnticipataTesto);
                 if (o.GiudizioConformitaTesto is not null) DatoRiga(d, "Giudizio di conformità e pareri", o.GiudizioConformitaTesto);
                 // 11/12/2026 (Mirko): titolo confermato del controllo quando c'è; il codice su una riga «Cod.» a parte.
                 var ctrl = lab.TitoloControllo(c.IdControllo, c.Controllo, c.Analisi.Any(x => !string.IsNullOrWhiteSpace(x.LaboratorioEsterno)));
@@ -246,7 +252,7 @@ internal static class OrdineAccettazioneDocx
     }
 
     // ── Riquadro condizioni: tabella a cella unica con bordo e sfondo ──
-    private static Table RiquadroCondizioni(string revisione)
+    private static Table RiquadroCondizioni(string revisione, bool conAcque)
     {
         var t = Tabella(true, 9638);
         var cellPr = new TableCellProperties(
@@ -255,7 +261,7 @@ internal static class OrdineAccettazioneDocx
         var cell = new TableCell(cellPr);
         cell.Append(Para(TestiCondizioniAccettazione.TitoloRiquadro, bold: true, size: 20, spazioPrima: 60, spazioDopo: 40, cella: true));
         BloccoBox(cell, TestiCondizioniAccettazione.TitoloVerifica, TestiCondizioniAccettazione.Verifica);
-        BloccoBox(cell, TestiCondizioniAccettazione.TitoloPrelievo, TestiCondizioniAccettazione.Prelievo);
+        BloccoBox(cell, TestiCondizioniAccettazione.TitoloPrelievo, TestiCondizioniAccettazione.Prelievo(conAcque));
         BloccoBox(cell, TestiCondizioniAccettazione.TitoloCondizioni, TestiCondizioniAccettazione.Condizioni(revisione));
         t.Append(new TableRow(cell));
         return t;

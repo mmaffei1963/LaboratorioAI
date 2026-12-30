@@ -3437,3 +3437,54 @@ Vale per il PDF del portale e per PDF e Word di LaboratorioAI (stesso generatore
   - src/LaboratorioAI.Web/Views/Guide/_OrdiniAccettazione.cshtml;
   - tests/LaboratorioAI.Core.Tests/OrdineAccettazioneCorrezioniTest.cs (nuovo).
 - Nessuna migrazione. Da pubblicare sia LaboratorioAI sia il portale.
+
+## 29/12/2026 — Ordine di accettazione (Mod. Acc. 01) allineato alle Condizioni Generali Rev. 19
+Vale per il PDF del portale e per PDF e Word di LaboratorioAI.
+- **Offerta di riferimento (art. 14.1)** (cambiato il 30/12, vedi la voce dopo): sotto i totali «Offerta di riferimento: n. 447 del 01/01/2026».
+  - Numero = `commessa.NContratto`, data = `commessa.DataCommessa` (ArcLab, sola lettura): nelle commesse i campi dell'offerta (DataPrev, IdPreventivo, DocPrevRif) sono sempre vuoti.
+  - Senza numero: «Prezzi da All. 1 Offerta analisi di laboratorio».
+- **Comunicazione anticipata dei fuori limite (art. 7.3)**: la riga compare solo nei campioni con almeno una prova in subappalto.
+- **Prelievo (art. 1.8)**: «unità, punti, quantità, modalità e momento del prelievo»; con almeno un campione di acqua (matrice che contiene «acqu»)
+  dopo «modalità» si aggiunge «(per le acque, pre o post flussaggio)».
+  - In ArcLab non c'è un campo per il flussaggio (ci sono solo «Calda/Fredda» e la tecnica IO 7/0x): nell'allegato tecnico non è stata aggiunta nessuna riga.
+- **Autocontrollo (art. 7.2)**: nel paragrafo «Verifica dell'Ordine» le frasi sull'autocontrollo sono sostituite dal nuovo testo (si dichiara solo alla Consegna).
+- **Avviso sulle nuove Condizioni (art. 3.2)**: facoltativo, spento di base. Quattro voci nuove in Impostazioni documenti
+  (`OrdineAccettazione.AvvisoCondizioni.Attivo`, `.Revisione`, `.Dal`, `.Fino`), nella tabella `app.Configurazioni`; compare fino all'ultimo giorno indicato.
+- Portale, pubblicazione e anteprima leggono revisione, modulo e avviso dallo stesso punto (`ImpostazioniOrdineAccettazione`, nuovo).
+  Il 29/12 l'anteprima richiamava ancora la revisione di Impostazioni documenti; dal 30/12 segue la regola del portale (vedi la voce dopo).
+- I dati nuovi non entrano nell'impronta: gli Ordini già pubblicati non risultano «modificati».
+- Provato su LaboratorioAI_Test (PDF e Word): 11473 CBRE (acque, senza subappalto), 11446 (spezie, tutti in subappalto), 11443 (carne, senza subappalto),
+  11567 (acqua in subappalto), 12000520. Flussaggio solo nei lotti con acque; comunicazione anticipata solo con subappalto; avviso acceso e rispento.
+- Test: OrdineAccettazioneCondizioniRev19Test (nuovo). 1329 test superati.
+- File:
+  - src/LaboratorioAI.Core/Modelli/ModelliOrdineAccettazione.cs, AvvisoCondizioni.cs (nuovo); src/LaboratorioAI.Core/PubblicazionePortale/MotorePubblicazionePortale.cs;
+  - src/LaboratorioAI.Dati/ArcLab/Repository/RepositoryOrdineAccettazione.cs; src/LaboratorioAI.Dati/OrdiniAccettazione/ImpostazioniOrdineAccettazione.cs (nuovo);
+  - src/LaboratorioAI.Documenti/GeneratoreOrdineAccettazione.cs, OrdineAccettazioneDocx.cs, TestiCondizioniAccettazione.cs;
+  - src/LaboratorioAI.Portale/Servizi/ServizioOrdiniPortale.cs; src/LaboratorioAI.Web/Servizi/ServizioPubblicazioneOrdini.cs;
+  - src/LaboratorioAI.Web/Controllers/ImpostazioniController.cs, OrdiniAccettazioneController.cs; src/LaboratorioAI.Web/Views/Guide/_OrdiniAccettazione.cshtml;
+  - tests/LaboratorioAI.Core.Tests/OrdineAccettazioneCondizioniRev19Test.cs (nuovo).
+- Nessuna migrazione. Da pubblicare sia LaboratorioAI sia il portale.
+
+## 30/12/2026 — Condizioni e firme: data di entrata in vigore delle revisioni pubblicate; Ordine di accettazione: revisione e prezzi
+- **Condizioni e firme**: nella scheda di una revisione pubblicata, l'Amministratore può mettere o togliere la data di entrata in vigore
+  (pulsante «Cambia data di entrata in vigore», con conferma e motivo obbligatorio).
+  - Registrato nel registro attività (`condizioni.revisione.vigore`) e nel registro delle evidenze (`revisione.vigore`), con data prima, data dopo e motivo.
+  - PDF, clausole e impronta non cambiano. Serve per togliere la data alla Rev. 19 in produzione finché non è sul sito, e rimetterla dopo.
+  - «Salva bozza» ora rifiuta le date con l'anno non scritto per intero (era il caso della «Rev. 20» di Test, con l'anno 0026).
+- **Ordine di accettazione**:
+  - l'anteprima di LaboratorioAI segue la stessa regola del portale: revisione da «Condizioni e firme» in vigore alla data di ricezione del lotto, poi l'impostazione;
+  - sotto i totali sempre «Prezzi da All. 1 Offerta analisi di laboratorio»: tolti numero contratto e data della commessa (non si leggono più da ArcLab).
+- **Test (LaboratorioAI_Test)**: alla «Rev. 20 del 30/11/26» è stata tolta la data 10/12/0026 con il comando nuovo (ha richieste di approvazione, quindi non si poteva ritirare).
+- Provato su LaboratorioAI_Test:
+  - comando nella pagina (data tolta e rimessa alla Rev. 19 di prova, registro attività controllato);
+  - anteprima PDF e Word del lotto 11473: Rev. 18 senza data, Rev. 19 con la data;
+  - portale: lotto 11473 pubblicato, scaricato dal portale come operatore (stesso testo dell'anteprima) e ritirato (resta nello storico delle pubblicazioni di Test);
+  - lotto 11443: «Prezzi da All. 1», niente flussaggio.
+- Test: OrdineAccettazioneCondizioniRev19Test aggiornato. 1328 test superati.
+- File:
+  - src/LaboratorioAI.Web/Controllers/CondizioniController.cs, wwwroot/js/moduli/condizioni.js, Views/Condizioni/Index.cshtml, Views/Guide/_Condizioni.cshtml;
+  - src/LaboratorioAI.Web/Controllers/OrdiniAccettazioneController.cs; src/LaboratorioAI.Dati/OrdiniAccettazione/ImpostazioniOrdineAccettazione.cs;
+  - src/LaboratorioAI.Core/Modelli/ModelliOrdineAccettazione.cs; src/LaboratorioAI.Core/PubblicazionePortale/MotorePubblicazionePortale.cs;
+  - src/LaboratorioAI.Dati/ArcLab/Repository/RepositoryOrdineAccettazione.cs; src/LaboratorioAI.Documenti/GeneratoreOrdineAccettazione.cs, OrdineAccettazioneDocx.cs;
+  - src/LaboratorioAI.Web/Views/Guide/_OrdiniAccettazione.cshtml; tests/LaboratorioAI.Core.Tests/OrdineAccettazioneCondizioniRev19Test.cs.
+- Nessuna migrazione. Da pubblicare sia LaboratorioAI sia il portale.

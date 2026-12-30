@@ -248,6 +248,10 @@ public class GeneratoreOrdineAccettazione : IGeneratoreOrdineAccettazione
         RigaImporto(te, "Imponibile", o.TotaleImponibile, false);
         RigaImporto(te, $"IVA {Fmt(o.AliquotaIva)}%", o.TotaleIva, false);
         RigaImporto(te, "TOTALE (IVA compresa)", o.TotaleConIva, true);
+        // 29/12/2026 (Condizioni Rev. 19, art. 14.1): riferimento dei prezzi (30/12: sempre l'All. 1).
+        var off = sec.AddParagraph(OrdineAccettazione.OffertaRiferimentoTesto);
+        off.Format.Font.Size = 9;
+        off.Format.SpaceBefore = "0.1cm";
 
         // Recapiti insediamenti: indirizzo email a cui arrivano le comunicazioni sui rapporti di
         // prova generati dall'ordine. Solo se il cliente è in archivio ArcLab e ha insediamenti.
@@ -289,7 +293,17 @@ public class GeneratoreOrdineAccettazione : IGeneratoreOrdineAccettazione
         }
 
         // ── Riquadro condizioni (Allegato A Rev. 19) ───────────────
-        RiquadroCondizioni(sec, o.RevisioneCondizioni, o.Firma);
+        // 29/12/2026 (art. 3.2): avviso facoltativo sulle nuove Condizioni Generali, prima del riquadro.
+        if (!string.IsNullOrWhiteSpace(o.AvvisoCondizioni))
+        {
+            var avv = sec.AddParagraph(o.AvvisoCondizioni);
+            avv.Format.Font.Bold = true;
+            avv.Format.Font.Size = 9;
+            avv.Format.Shading.Color = new Color(0xFFFFF3D6);
+            avv.Format.SpaceBefore = "0.4cm";
+            avv.Format.KeepWithNext = true;
+        }
+        RiquadroCondizioni(sec, o.RevisioneCondizioni, o.Firma, o.ContieneAcque);
 
         // ── Allegato tecnico ───────────────────────────────────────
         var att = sec.AddParagraph("ALLEGATO TECNICO");
@@ -512,7 +526,8 @@ public class GeneratoreOrdineAccettazione : IGeneratoreOrdineAccettazione
         if (c.Urgente) D("Priorità", "Urgente (su richiesta del Cliente)");
         if (!string.IsNullOrWhiteSpace(c.Prelevatore)) D("Prelievo eseguito da", c.Prelevatore);
         if (c.AutocontrolloTesto is not null) D("Autocontrollo", c.AutocontrolloTesto);
-        if (c.ComunicazioneAnticipataTesto is not null) D("Comunicazione anticipata dei fuori limite", c.ComunicazioneAnticipataTesto);
+        // 29/12/2026 (art. 7.3): solo per i campioni con prove in subappalto.
+        if (c.HaSubappalto && c.ComunicazioneAnticipataTesto is not null) D("Comunicazione anticipata dei fuori limite", c.ComunicazioneAnticipataTesto);
         if (o.GiudizioConformitaTesto is not null) D("Giudizio di conformità e pareri", o.GiudizioConformitaTesto);
         // 11/12/2026 (Mirko): titolo confermato del controllo quando c'è; il codice su una riga «Cod.» a parte.
         var ctrl = lab.TitoloControllo(c.IdControllo, c.Controllo, c.Analisi.Any(x => !string.IsNullOrWhiteSpace(x.LaboratorioEsterno)));
@@ -587,7 +602,7 @@ public class GeneratoreOrdineAccettazione : IGeneratoreOrdineAccettazione
     }
 
     // ── Riquadro condizioni ────────────────────────────────────────
-    private static void RiquadroCondizioni(Section sec, string revisione, FirmaPrivato? firma = null)
+    private static void RiquadroCondizioni(Section sec, string revisione, FirmaPrivato? firma = null, bool conAcque = false)
     {
         var box = sec.AddTable();
         box.Borders.Width = 0.75;
@@ -603,7 +618,7 @@ public class GeneratoreOrdineAccettazione : IGeneratoreOrdineAccettazione
         {
             (TestiCondizioniAccettazione.TitoloRiquadro, null, true),
             (TestiCondizioniAccettazione.TitoloVerifica, firma?.TestoVerifica ?? TestiCondizioniAccettazione.Verifica, false),
-            (TestiCondizioniAccettazione.TitoloPrelievo, TestiCondizioniAccettazione.Prelievo, false),
+            (TestiCondizioniAccettazione.TitoloPrelievo, TestiCondizioniAccettazione.Prelievo(conAcque), false),
             (TestiCondizioniAccettazione.TitoloCondizioni,
                 firma is not null ? firma.TestoCondizioni.Replace("[revisione]", revisione) : TestiCondizioniAccettazione.Condizioni(revisione), false),
         };

@@ -62,6 +62,21 @@ public class OrdineAccettazione
     /// <summary>Prezzo per campione (commessa.PrezzoControllo).</summary>
     public decimal? PrezzoCampione { get; init; }
 
+    /// <summary>
+    /// 29/12/2026 (art. 14.1): riga del riepilogo sui prezzi. 30/12/2026: sempre questo testo (decisione di Mirko: il
+    /// numero contratto e la data della commessa ArcLab non sono il riferimento dell'offerta).
+    /// </summary>
+    public const string OffertaRiferimentoTesto = "Prezzi da All. 1 Offerta analisi di laboratorio";
+
+    /// <summary>29/12/2026 (art. 1.8): l'Ordine contiene almeno un campione di acqua.</summary>
+    public bool ContieneAcque => Campioni.Any(c => c.EAcqua);
+
+    /// <summary>
+    /// 29/12/2026 (art. 3.2): avviso facoltativo sulle nuove Condizioni Generali, preparato dalle impostazioni
+    /// (Impostazioni documenti); null = nessun avviso.
+    /// </summary>
+    public string? AvvisoCondizioni { get; set; }
+
     /// <summary>Aliquota IVA applicata al riepilogo economico.</summary>
     public decimal AliquotaIva { get; init; } = 22m;
 
@@ -191,6 +206,12 @@ public class CampioneAccettazione
     /// contiene «Richiesta Comunicazione anticipata dei fuori limite» (con l'eventuale testo che segue, es. modalità e
     /// referente), altrimenti «Non richiesta». Null se il campo non è stato letto.
     /// </summary>
+    /// <summary>29/12/2026 (art. 1.8): campione di acqua (sanitaria, potabile, piscina, reflua, pozzo…): la matrice contiene «acqu».</summary>
+    public bool EAcqua => Matrice?.Contains("acqu", StringComparison.OrdinalIgnoreCase) == true;
+
+    /// <summary>29/12/2026 (art. 7.3): il campione ha almeno una prova affidata in subappalto a un laboratorio esterno.</summary>
+    public bool HaSubappalto => Analisi.Any(a => !string.IsNullOrWhiteSpace(a.LaboratorioEsterno));
+
     public string? ComunicazioneAnticipataTesto
     {
         get

@@ -153,7 +153,9 @@ public class OrdiniAccettazioneController : Controller
             return NotFound(new { messaggio = $"Lotto {idLotto} non trovato o senza campioni in ArcLab." });
         if (!ordine.Pronto)
             return BadRequest(new { messaggio = $"Lotto {ordine.CodLotto}: {ordine.CampioniSenzaParametri} campione/i senza parametri caricati. Documento non generabile." });
-        await ApplicaImpostazioniAsync(ordine, ct);
+        // 30/12/2026: stessa regola del portale (revisione da «Condizioni e firme» alla data del lotto, poi dall'impostazione),
+        // così l'anteprima mostra esattamente quello che riceve il cliente.
+        await Dati.OrdiniAccettazione.ImpostazioniOrdineAccettazione.ApplicaAsync(_ctx, ordine, ct);
         var insediamenti = await InsediamentiAsync(ordine, ct);
 
         var pdf = string.Equals(formato, "pdf", StringComparison.OrdinalIgnoreCase);

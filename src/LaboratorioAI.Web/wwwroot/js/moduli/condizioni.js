@@ -115,6 +115,10 @@ function mostraRevisione(r) {
     $('btn-revisione-elimina').classList.toggle('nascosto', !bozza || !salvata);
     $('btn-revisione-copia').classList.toggle('nascosto', !salvata);
     $('btn-revisione-ritira').classList.toggle('nascosto', bozza || !salvata);
+    // 30/12/2026: l'Amministratore può impostare o togliere la data di entrata in vigore di una pubblicata.
+    const vigore = !bozza && salvata && !!r.puoCambiareVigore;
+    $('btn-revisione-vigore').classList.toggle('nascosto', !vigore);
+    if (vigore) $('r-vigore').disabled = false;
     renderClausole(bozza);
 }
 
@@ -216,6 +220,32 @@ async function ritiraRevisione() {
         const r = await inviaJson(`/api/condizioni/revisioni/${id}/ritira`, { motivo: motivo.trim() });
         avvisa(r.messaggio, 'successo');
         $('pannello-revisione').classList.add('nascosto');
+        await Promise.all([caricaRevisioni(), caricaRegistro()]);
+    } catch (e) { avvisa(e.message, 'errore'); }
+}
+
+/** 30/12/2026: imposta o toglie la data di entrata in vigore di una revisione pubblicata (solo Amministratore). */
+async function cambiaVigore() {
+    const id = $('r-id').value; if (!id) return;
+    const data = $('r-vigore').value;
+    const prima = revisioneCorrente?.dataEntrataVigore ?? '';
+    if (data === prima) { avvisa('La data non è cambiata: scegline una o svuota il campo per toglierla.', 'info'); return; }
+    const it = s => s ? s.split('-').reverse().join('/') : '';
+    const domanda = data
+        ? `Impostare l'entrata in vigore di ${revisioneCorrente.codice} al ${it(data)}?
+
+Da quella data gli Ordini di accettazione dei lotti ricevuti richiameranno questa revisione.`
+        : `Togliere la data di entrata in vigore di ${revisioneCorrente.codice}?
+
+Gli Ordini di accettazione non la richiameranno più: varrà la revisione di Impostazioni documenti.`;
+    if (!confirm(domanda)) return;
+    const motivo = prompt('Scrivi il motivo (obbligatorio, resta nel registro):');
+    if (motivo === null) return;
+    if (!motivo.trim()) { avvisa('Operazione annullata: il motivo è obbligatorio.', 'info'); return; }
+    try {
+        const r = await inviaJson(`/api/condizioni/revisioni/${id}/vigore`, { data: data || null, motivo: motivo.trim() });
+        avvisa(r.messaggio, 'successo');
+        await apriRevisione(id);
         await Promise.all([caricaRevisioni(), caricaRegistro()]);
     } catch (e) { avvisa(e.message, 'errore'); }
 }
@@ -371,7 +401,7 @@ async function caricaRichieste() {
 
 // ══ Registro ══
 const NOMI_EVENTO = {
-    'revisione.pubblicata': 'Revisione pubblicata', 'revisione.ritirata': 'Revisione ritirata', 'firmatario.designato': 'Firmatario designato',
+    'revisione.pubblicata': 'Revisione pubblicata', 'revisione.ritirata': 'Revisione ritirata', 'revisione.vigore': 'Entrata in vigore cambiata', 'firmatario.designato': 'Firmatario designato',
     'richiesta.creata': 'Richiesta creata', 'richiesta.annullata': 'Richiesta annullata',
     'richiesta.inviata': 'Link inviato', 'richiesta.reinviata': 'Link reinviato', 'pagina.aperta': 'Pagina aperta dal Firmatario',
     'documento.aperto': 'Documento aperto', 'casella1.spuntata': 'Casella 1 spuntata', 'casella1.tolta': 'Casella 1 tolta',
@@ -489,6 +519,7 @@ $('btn-revisione-pubblica')?.addEventListener('click', (e) => pubblicaRevisione(
 $('btn-revisione-copia')?.addEventListener('click', copiaRevisione);
 $('btn-revisione-elimina')?.addEventListener('click', eliminaRevisione);
 $('btn-revisione-ritira')?.addEventListener('click', ritiraRevisione);
+$('btn-revisione-vigore')?.addEventListener('click', cambiaVigore);
 $('r-numero')?.addEventListener('input', aggiornaRiferimento);
 $('r-data')?.addEventListener('input', aggiornaRiferimento);
 $('btn-pdf-carica')?.addEventListener('click', (e) => caricaPdf(e.currentTarget));

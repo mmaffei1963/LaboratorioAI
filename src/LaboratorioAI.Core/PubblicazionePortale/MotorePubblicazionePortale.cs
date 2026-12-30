@@ -105,7 +105,9 @@ public static class MotorePubblicazionePortale
     // Impostazioni che non sono dati del lotto (revisione delle Condizioni, modulo, firma dei privati): fuori dall'impronta.
     private static readonly HashSet<string> FuoriImpronta = new()
     {
-        nameof(OrdineAccettazione.RevisioneCondizioni), nameof(OrdineAccettazione.RiferimentoModulo), nameof(OrdineAccettazione.Firma)
+        nameof(OrdineAccettazione.RevisioneCondizioni), nameof(OrdineAccettazione.RiferimentoModulo), nameof(OrdineAccettazione.Firma),
+        // 29/12/2026: dati aggiunti dopo le prime pubblicazioni, fuori dall'impronta per non segnare «modificati» gli Ordini già pubblicati.
+        nameof(OrdineAccettazione.ContieneAcque), nameof(OrdineAccettazione.AvvisoCondizioni)
     };
 
     private static readonly JsonSerializerOptions OpzioniImpronta = new()
@@ -121,7 +123,8 @@ public static class MotorePubblicazionePortale
                     if (ti.Type == typeof(CampioneAccettazione))
                     {
                         foreach (var p in ti.Properties.Where(p => p.Name is nameof(CampioneAccettazione.TemperaturaPrelievo)
-                                     or nameof(CampioneAccettazione.TemperaturaPrelievoTesto)).ToList())
+                                     or nameof(CampioneAccettazione.TemperaturaPrelievoTesto)
+                                     or nameof(CampioneAccettazione.EAcqua) or nameof(CampioneAccettazione.HaSubappalto)).ToList())
                             ti.Properties.Remove(p);
                         return;
                     }

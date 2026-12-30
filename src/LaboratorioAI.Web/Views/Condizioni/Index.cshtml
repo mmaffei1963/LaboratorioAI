@@ -39,7 +39,10 @@
             <label title="Si compone da solo da numero e data, nello stesso formato di Impostazioni documenti">Riferimento stampato (automatico)<input type="text" id="r-codice" readonly tabindex="-1" style="background:#f4f4f4" /></label>
             <label>N° revisione<input type="number" id="r-numero" min="1" step="1" /></label>
             <label>Data della revisione<input type="date" id="r-data" /></label>
-            <label>Entrata in vigore<input type="date" id="r-vigore" /></label>
+            <label>Entrata in vigore<input type="date" id="r-vigore" />
+                @* 30/12/2026: solo Amministratore, per le revisioni pubblicate *@
+                <button type="button" class="pulsante pulsante-tenue nascosto" id="btn-revisione-vigore"
+                        title="Imposta o togli la data (vuota = la revisione non viene richiamata negli Ordini di accettazione)">Cambia data di entrata in vigore</button></label>
             <label class="casella" title="Se spuntato, chi aveva approvato la revisione precedente deve approvare di nuovo">
                 <input type="checkbox" id="r-nuova-approvazione" checked /> richiede nuova approvazione specifica</label>
         </div>

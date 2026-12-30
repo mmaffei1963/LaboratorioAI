@@ -19,12 +19,6 @@ namespace LaboratorioAI.Portale.Servizi;
 /// </summary>
 public class ServizioOrdiniPortale
 {
-    // Stesse chiavi e valori predefiniti di OrdiniAccettazioneController (Web).
-    private const string ChiaveRevisione = "Preventivi.RevisioneCondizioni";
-    private const string RevisioneDefault = "Mod. Com. 05 Rev. 19";
-    private const string ChiaveModuloOA = "OrdineAccettazione.ModuloRevisione";
-    private const string ModuloDefault = "Mod. Acc. 01 Rev. 0 del 16/09/2026";
-
     public record Documento(byte[] Contenuto, string NomeFile);
 
     private readonly IRepositoryOrdineAccettazione _repo;
@@ -107,29 +101,13 @@ public class ServizioOrdiniPortale
         if (!ordine.Pronto)
             return (null, $"L'Ordine del lotto {ordine.CodLotto} è in preparazione: riprova più tardi.");
 
-        ordine.RevisioneCondizioni = await RevisioneAllaDataAsync(ordine.DataRicezione ?? DateTime.Today, ct);
-        ordine.RiferimentoModulo = await ConfigAsync(ChiaveModuloOA, ModuloDefault, ct);
+        // 29/12/2026: revisione alla data, modulo e avviso sulle nuove Condizioni, come LaboratorioAI.
+        await Dati.OrdiniAccettazione.ImpostazioniOrdineAccettazione.ApplicaAsync(_ctx, ordine, ct);
         var insediamenti = ordine.IdClienteArcLab is int idc
             ? await _anagrafiche.InsediamentiConEmailAsync(idc, ct)
             : Array.Empty<InsediamentoContatto>();
 
         var pdf = _generatore.GeneraPdf(ordine, _ambiente.WebRootPath, insediamenti, await _laboratori.CaricaAsync(ct));
         return (new Documento(pdf, _generatore.NomeFile(ordine, "pdf")), null);
-    }
-
-    /// <summary>Revisione pubblicata delle Condizioni in vigore alla data; se non registrata, quella delle impostazioni.</summary>
-    private async Task<string> RevisioneAllaDataAsync(DateTime data, CancellationToken ct)
-    {
-        var codice = await _ctx.RevisioniCondizioni.AsNoTracking()
-            .Where(r => r.Attivo && r.Stato == StatoRevisioneCondizioni.Pubblicata && r.DataEntrataVigore != null && r.DataEntrataVigore <= data)
-            .OrderByDescending(r => r.DataEntrataVigore).ThenByDescending(r => r.NumeroRevisione)
-            .Select(r => r.Codice).FirstOrDefaultAsync(ct);
-        return string.IsNullOrWhiteSpace(codice) ? await ConfigAsync(ChiaveRevisione, RevisioneDefault, ct) : codice;
-    }
-
-    private async Task<string> ConfigAsync(string chiave, string predefinito, CancellationToken ct)
-    {
-        var valore = await _ctx.Configurazioni.AsNoTracking().Where(x => x.Chiave == chiave).Select(x => x.Valore).FirstOrDefaultAsync(ct);
-        return string.IsNullOrWhiteSpace(valore) ? predefinito : valore;
     }
 }
