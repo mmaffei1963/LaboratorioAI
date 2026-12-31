@@ -140,6 +140,7 @@ public class RepositoryLaboratoriEsterni : IRepositoryLaboratoriEsterni
         SELECT x.* FROM (
             SELECT DISTINCT ca.IdCampione, pr.IdProva,
                    CONCAT(lo.CodLotto, '/', ca.CodCampione)                              AS NumeroCampione,
+                   LTRIM(RTRIM(CONVERT(nvarchar(500), ca.DenomCampione)))                AS DenominazioneCampione,
                    CAST(cl.IDCliente AS int)                                              AS IdCliente,
                    LTRIM(RTRIM(CONVERT(nvarchar(255), cl.RagioneSociale)))                AS Cliente,
                    LTRIM(RTRIM(CONCAT(LTRIM(RTRIM(CONVERT(nvarchar(255), i.NomeInsed))), ' - ',
@@ -147,7 +148,9 @@ public class RepositoryLaboratoriEsterni : IRepositoryLaboratoriEsterni
                    CONVERT(nvarchar(500), rm.DenominazioneRiga)                           AS Prova,
                    CAST(rm.IdLabEsterno AS int)                                           AS IdLabEsterno,
                    LTRIM(RTRIM(CONVERT(nvarchar(300), le.LabEsterno)))                    AS LabEsterno,
-                   DATEADD(day, CAST(ISNULL(ca.RitardoAnalisi, 0) AS int), CAST(lo.DataRic AS date)) AS DataAnalisi
+                   DATEADD(day, CAST(ISNULL(ca.RitardoAnalisi, 0) AS int), CAST(lo.DataRic AS date)) AS DataAnalisi,
+                   CAST(CASE WHEN (ca.IdCertificato IS NULL OR ca.IdCertificato = 0) AND pr.ValoreCalcolato IS NULL
+                                  AND ISNULL(pr.VerificaValore, 0) = 0 THEN 1 ELSE 0 END AS bit) AS InAttesa
             FROM Campione ca
             INNER JOIN Lotto lo             ON lo.IdLotto = ca.IdLotto
             INNER JOIN prove pr             ON pr.IdCampione = ca.IdCampione
@@ -162,14 +165,12 @@ public class RepositoryLaboratoriEsterni : IRepositoryLaboratoriEsterni
         ) x
         """;
 
-    public async Task<IReadOnlyList<ProvaCampioneEsterno>> ProveInAttesaAsync(int? idLabEsterno, DateTime dal, DateTime al, CancellationToken ct = default)
+    public async Task<IReadOnlyList<ProvaCampioneEsterno>> ProveEsterneNelPeriodoAsync(int? idLabEsterno, DateTime dal, DateTime al, CancellationToken ct = default)
     {
+        // 31/12/2026: non più solo le prove in attesa: anche le esitate e i campioni certificati (InAttesa = 0).
         var sql = SqlProveCampioneEsterno("""
             (@IdLab IS NULL OR rm.IdLabEsterno = @IdLab)
-              AND (ca.IdCertificato IS NULL OR ca.IdCertificato = 0)
               AND ISNULL(pr.EsclusodaRdp, 0) = 0
-              AND pr.ValoreCalcolato IS NULL
-              AND ISNULL(pr.VerificaValore, 0) = 0
               AND lo.DataRic IS NOT NULL
               AND lo.DataRic <= @Al
             """) + " WHERE x.DataAnalisi >= @Dal AND x.DataAnalisi <= @Al";

@@ -392,11 +392,11 @@ public class InviiLaboratoriEsterniController : Controller
     /// </summary>
     [HttpGet("api/invii-lab-esterni/storico")]
     public async Task<IActionResult> Storico([FromQuery] int? idLab, [FromQuery] int? idCliente, [FromQuery] string? cliente,
-        [FromQuery] DateTime? dal, [FromQuery] DateTime? al, [FromQuery] string? stato,
+        [FromQuery] DateTime? dal, [FromQuery] DateTime? al, [FromQuery] string? stato, [FromQuery] string? campione,
         [FromServices] Servizi.IndiceClientiArcLab indice, CancellationToken ct)
     {
         if (ErrorePeriodo(dal, al) is string errore) return BadRequest(new { messaggio = errore });
-        var righe = await StoricoAsync(idLab, idCliente, cliente, dal!.Value, al!.Value, stato, indice, ct);
+        var righe = await StoricoAsync(idLab, idCliente, cliente, dal!.Value, al!.Value, stato, campione, indice, ct);
         return Ok(new
         {
             totale = righe.Count,
@@ -404,7 +404,7 @@ public class InviiLaboratoriEsterniController : Controller
             troncato = righe.Count > StoricoInviiCampioni.RighePagina,
             righe = righe.Take(StoricoInviiCampioni.RighePagina).Select(r => new
             {
-                r.IdCampione, r.NumeroCampione, r.Cliente, r.Sede, r.Laboratorio, r.Prove, r.DataAnalisi, r.IdInvio,
+                r.IdCampione, r.NumeroCampione, r.Denominazione, r.Cliente, r.Sede, r.Laboratorio, r.Prove, r.DataAnalisi, r.IdInvio,
                 DataInvio = r.DataInvio?.ToString("yyyy-MM-ddTHH:mm:ss"), Stato = r.Stato.ToString(), Etichetta = StoricoInviiCampioni.Etichetta(r.Stato)
             })
         });
@@ -412,11 +412,11 @@ public class InviiLaboratoriEsterniController : Controller
 
     [HttpGet("api/invii-lab-esterni/storico/excel")]
     public async Task<IActionResult> StoricoExcel([FromQuery] int? idLab, [FromQuery] int? idCliente, [FromQuery] string? cliente,
-        [FromQuery] DateTime? dal, [FromQuery] DateTime? al, [FromQuery] string? stato,
+        [FromQuery] DateTime? dal, [FromQuery] DateTime? al, [FromQuery] string? stato, [FromQuery] string? campione,
         [FromServices] Servizi.IndiceClientiArcLab indice, CancellationToken ct)
     {
         if (ErrorePeriodo(dal, al) is string errore) return BadRequest(new { messaggio = errore });
-        var righe = await StoricoAsync(idLab, idCliente, cliente, dal!.Value, al!.Value, stato, indice, ct);
+        var righe = await StoricoAsync(idLab, idCliente, cliente, dal!.Value, al!.Value, stato, campione, indice, ct);
         var lab = idLab is int l ? (await _repo.LaboratoriAsync(ct)).FirstOrDefault(x => x.Id == l)?.Nome?.Trim() : null;
         var nomeCliente = idCliente is int ic ? (await indice.ClienteAsync(ic, ct))?.RagioneSociale.Trim() : cliente?.Trim();
         var filtri = string.Join(" · ", new[]
@@ -424,6 +424,7 @@ public class InviiLaboratoriEsterniController : Controller
             $"Periodo dal {dal:dd/MM/yyyy} al {al:dd/MM/yyyy}",
             lab is null ? "tutti i laboratori" : $"laboratorio {lab}",
             string.IsNullOrWhiteSpace(nomeCliente) ? null : $"cliente «{nomeCliente}»",
+            string.IsNullOrWhiteSpace(campione) ? null : $"campione / lotto «{campione.Trim()}»",
             string.IsNullOrWhiteSpace(stato) ? null : $"stato: {stato}"
         }.Where(x => x is not null));
         var file = EsportatoreStoricoInviiEsterni.Genera(righe, filtri);
@@ -442,7 +443,7 @@ public class InviiLaboratoriEsterniController : Controller
     }
 
     private async Task<IReadOnlyList<RigaStoricoInvio>> StoricoAsync(int? idLab, int? idCliente, string? cliente,
-        DateTime dal, DateTime al, string? stato, Servizi.IndiceClientiArcLab indice, CancellationToken ct)
+        DateTime dal, DateTime al, string? stato, string? campione, Servizi.IndiceClientiArcLab indice, CancellationToken ct)
     {
         // Invii registrati qui: le date sono UTC, il periodo è in giorni italiani; si legge con un giorno di margine.
         var daUtc = dal.Date.AddDays(-1);
@@ -459,10 +460,11 @@ public class InviiLaboratoriEsterniController : Controller
                 r.IdCampioneArcLab, r.IdProvaArcLab, r.NumeroCampione))
             .ToList();
 
-        // Da inviare e arretrati: prove in attesa in ArcLab con data di analisi nel periodo (al massimo fino a oggi).
+        // Da inviare, arretrati e (31/12/2026) esitati senza invio: prove dei laboratori esterni in ArcLab con data di
+        // analisi nel periodo (al massimo fino a oggi), mai registrate come inviate a quel laboratorio.
         var oggi = DateTime.Today;
         var inAttesa = dal.Date > oggi ? new List<Core.Modelli.ProvaCampioneEsterno>()
-            : (await _repo.ProveInAttesaAsync(idLab, dal, al.Date > oggi ? oggi : al, ct)).ToList();
+            : (await _repo.ProveEsterneNelPeriodoAsync(idLab, dal, al.Date > oggi ? oggi : al, ct)).ToList();
         var idAttesa = inAttesa.Select(p => p.IdProva).Distinct().ToList();
         var giaInviate = idAttesa.Count == 0 ? new HashSet<(int, int)>() : (await _ctx.RigheInvioLaboratorioEsterno.AsNoTracking()
                 .Where(r => idAttesa.Contains(r.IdProvaArcLab) && r.Invio!.Riuscito && !r.Invio.Annullato)
@@ -471,7 +473,7 @@ public class InviiLaboratoriEsterniController : Controller
 
         var dettagli = await _repo.ProveDeiCampioniAsync(registrate.Select(r => r.IdCampione).Distinct().ToList(), ct);
         return StoricoInviiCampioni.Componi(registrate, dettagli, inAttesa, giaInviate, dal, al, oggi, stato,
-            await FiltroClienteAsync(idCliente, cliente, indice, ct));
+            await FiltroClienteAsync(idCliente, cliente, indice, ct), campione);
     }
 
     /// <summary>Cliente scelto tra i suggerimenti = quel cliente; testo = tutte le parole nei dati del cliente (come i suggerimenti).</summary>

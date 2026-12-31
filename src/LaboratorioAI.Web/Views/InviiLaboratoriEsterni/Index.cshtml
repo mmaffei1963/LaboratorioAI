@@ -59,12 +59,13 @@
 <section class="riquadro">
     <details id="dett-storico">
         <summary style="cursor:pointer;font-weight:600">Cerca negli invii: per cliente e periodo</summary>
-        <p class="sottotesto">Campioni inviati per e-mail, segnati a mano, arretrati e da inviare. Per gli inviati conta la data di invio;
-            per quelli ancora da inviare (e gli arretrati) la data di analisi, cioè il giorno in cui vanno consegnati.</p>
+        <p class="sottotesto">Campioni inviati per e-mail, segnati a mano, arretrati, da inviare ed esitati senza un invio registrato qui.
+            Per gli inviati conta la data di invio; per gli altri la data di analisi, cioè il giorno in cui vanno consegnati.</p>
         <div class="griglia-filtri">
             <label style="position:relative;grid-column:span 2">Cliente <input type="search" id="s-cliente" autocomplete="off" placeholder="nome, sede, comune, P.IVA, codice" />
                 <div id="s-suggerimenti" class="riquadro suggerimenti-cliente" style="display:none;position:absolute;z-index:20;left:0;top:100%;width:28rem;max-height:22rem;overflow:auto;padding:.2rem;margin:0"></div>
             </label>
+            <label>Campione / lotto<input type="search" id="s-campione" autocomplete="off" placeholder="11811, 11811/01, c6/214, vongole" /></label>
             <label>Laboratorio<select id="s-lab"><option value="">tutti</option></select></label>
             <label>Invio dal<input type="date" id="s-dal" /></label>
             <label>al<input type="date" id="s-al" /></label>
@@ -74,6 +75,7 @@
                 <option value="mano">segnati a mano</option>
                 <option value="dafare">da inviare (con arretrati)</option>
                 <option value="arretrati">solo arretrati</option>
+                <option value="senzainvio">esitati, invio non registrato</option>
             </select></label>
         </div>
         <div class="azioni-filtri" style="flex-wrap:wrap;gap:.4rem">

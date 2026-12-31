@@ -3518,3 +3518,40 @@ Richiesta di Mirko. Nella pagina **Invio campioni ai laboratori esterni** c'è u
   - wwwroot/js/moduli/invii-lab-esterni.js, ricerca-cliente.js (indirizzo dei suggerimenti configurabile); Views/Guide/_InviiLaboratoriEsterni.cshtml;
   - tests/LaboratorioAI.Core.Tests/StoricoInviiCampioniTest.cs (nuovo).
 - Nessuna migrazione, nessun permesso nuovo (vale `labesterni.invio`).
+
+## 31/12/2026 — Invio campioni ai laboratori esterni: ricerca con gli esitati senza invio registrato e casella «Campione / lotto»
+Segnalazione di Mirko: nella ricerca (I.C.I., dal 01/12 al 31/12/2026) mancava il campione 11811/01 (vongole sgusciate, lotto c6/214, «Ceneri insolubili in HCl» in subappalto).
+- **Perché mancava** (controllato in ArcLab, sola lettura):
+  - il «laboratorio n° 13 elenco regionale Veneto» è **EPTA NORD Srl** (Conselve PD): la frase è quella del laboratorio in ArcLab. È attivo, ha la Frase,
+    quindi si può scegliere nella pagina. La riga del metodo «Ceneri insolubili EPTA» ha il laboratorio esterno;
+  - la ricerca usa la **data di analisi** di ArcLab (ricezione + ritardo analisi = 14/12/2026), non le date reali di prova 16-18/12: era dentro il periodo;
+  - la causa vera: la ricerca del 30/12 mostrava solo i campioni con un invio registrato in LaboratorioAI, oppure ancora in attesa (non certificati, prova non esitata).
+    11811/01 non ha un invio registrato (è partito per altra strada) e il 30/12 la prova è stata esitata e il campione certificato (rapporto 11811-01-27A26):
+    da quel momento spariva dalla ricerca;
+  - su Test lo vedevo ancora come «arretrato» perché l'app di sviluppo legge una copia locale di ArcLab aggiornata al 18/12, dove il campione non è ancora certificato.
+- **Correzione**: la ricerca legge da ArcLab tutte le prove dei laboratori esterni nel periodo, anche quelle già esitate o con il campione certificato
+  (escluse solo le «escluse dal rapporto»). Quelle mai registrate come inviate a quel laboratorio compaiono con lo stato nuovo **«Esitato, invio non registrato»**,
+  che si può anche scegliere come filtro.
+- **Casella «Campione / lotto»**:
+  - 11811 = tutti i campioni 11811/xx;
+  - 11811/01 (o 11811/1) = quel campione;
+  - altrimenti parole della descrizione, in qualunque ordine e senza badare a maiuscole o punteggiatura (es. «c6/214», «vongole sgusciate»).
+  - Vale dentro il periodo scelto: il numero di accettazione si ripete negli anni (11811/01 esiste anche nel 2008).
+- La descrizione del campione ora si vede sotto il numero e c'è anche nell'Excel (colonna «Descrizione»).
+- **Quanti altri erano esclusi per lo stesso motivo**: prova su Test con l'ArcLab vero, ultimi 3 mesi (30/09–31/12/2026).
+  Sono **465 campioni** «esitati, invio non registrato»: SICURAL 228, EPTA NORD 227, Centro Ricerche Marine 8, Chelab 1, Agribiosearch 1.
+  Solo I.C.I. a dicembre: 8 su 23.
+  Il registro degli invii di Test ha solo l'invio del 06/11, quindi in produzione il numero è più basso di quelli registrati lì:
+  per vederlo, in produzione scegli «Ultimi 3 mesi» e lo stato «esitati, invio non registrato».
+- Provato su LaboratorioAI_Test, con l'app avviata per la prova sull'ArcLab vero in sola lettura (come la produzione):
+  - I.C.I. 01/12–31/12: 11811/01 compare come «Esitato, invio non registrato», laboratorio EPTA NORD Srl, analisi 14/12/2026;
+  - «11811», «11811/01», «c6/214» trovano solo quel campione, anche in Edge;
+  - l'Excel ha la riga con la descrizione;
+  - ultimi 3 mesi senza filtri: 521 righe in meno di un secondo.
+- Test: StoricoInviiCampioniTest aggiornato (esitati senza invio, filtro campione). 1360 test superati.
+- File:
+  - src/LaboratorioAI.Core/LaboratoriEsterni/StoricoInviiCampioni.cs, Modelli/ModelliLaboratoriEsterni.cs, Repository/IRepositoryLaboratoriEsterni.cs;
+  - src/LaboratorioAI.Dati/ArcLab/Repository/RepositoryLaboratoriEsterni.cs; src/LaboratorioAI.Documenti/EsportatoreStoricoInviiEsterni.cs;
+  - src/LaboratorioAI.Web/Controllers/InviiLaboratoriEsterniController.cs, Views/InviiLaboratoriEsterni/Index.cshtml, wwwroot/js/moduli/invii-lab-esterni.js;
+  - Views/Guide/_InviiLaboratoriEsterni.cshtml; tests/LaboratorioAI.Core.Tests/StoricoInviiCampioniTest.cs.
+- Nessuna migrazione, nessun permesso nuovo.

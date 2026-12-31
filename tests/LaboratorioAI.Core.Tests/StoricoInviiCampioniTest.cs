@@ -12,8 +12,9 @@ public class StoricoInviiCampioniTest
     private static readonly HashSet<(int, int)> Nessuna = new();
 
     private static ProvaCampioneEsterno D(int campione, int prova, int lab = 1, int? cliente = 10, string nomeCliente = "I.C.I. SRL",
-        string? nomeProva = null, DateTime? analisi = null) => new()
+        string? nomeProva = null, DateTime? analisi = null, bool inAttesa = true, string? descrizione = null) => new()
     {
+        InAttesa = inAttesa, DenominazioneCampione = descrizione,
         IdCampione = campione, IdProva = prova, NumeroCampione = $"{campione}/1", IdCliente = cliente, Cliente = nomeCliente,
         Sede = "Sede - Cattolica", Prova = nomeProva ?? $"Prova {prova}", IdLabEsterno = lab, LabEsterno = $"Lab {lab}", DataAnalisi = analisi
     };
@@ -98,5 +99,61 @@ public class StoricoInviiCampioniTest
         var r = StoricoInviiCampioni.Componi([I(1, 100, 1, Oggi), I(2, 101, 2, Oggi)], dettagli, attesa, Nessuna, Dal, Oggi, Oggi, null,
             x => x.IdCliente == 10);
         Assert.Equal(new[] { 200, 100 }, r.Select(x => x.IdCampione));
+    }
+
+    // ── 31/12/2026 ──
+
+    [Fact]
+    public void Componi_EsitatoSenzaInvio_ComeIl11811()
+    {
+        // Prova esitata e campione certificato, mai registrata come inviata: prima spariva dalla ricerca.
+        var esterne = new[] { D(361727, 679811, lab: 5, nomeProva: "Ceneri insolubili in HCl", analisi: new DateTime(2026, 12, 14), inAttesa: false) };
+        var r = StoricoInviiCampioni.Componi([], [], esterne, Nessuna, new DateTime(2026, 12, 1), new DateTime(2026, 12, 31), Oggi, null);
+        Assert.Single(r);
+        Assert.Equal(StatoInvioCampione.EsitatoSenzaInvio, r[0].Stato);
+        Assert.Equal("Esitato, invio non registrato", StoricoInviiCampioni.Etichetta(r[0].Stato));
+        Assert.Single(StoricoInviiCampioni.Componi([], [], esterne, Nessuna, Dal, Oggi, Oggi, "senzainvio"));
+        Assert.Empty(StoricoInviiCampioni.Componi([], [], esterne, Nessuna, Dal, Oggi, Oggi, "dafare"));
+        // Se l'invio è registrato (anche fuori periodo) non compare come «senza invio».
+        Assert.Empty(StoricoInviiCampioni.Componi([], [], esterne, new HashSet<(int, int)> { (679811, 5) }, Dal, Oggi, Oggi, null));
+    }
+
+    [Fact]
+    public void Componi_StessoCampione_InAttesaEDEsitato_DueRighe()
+    {
+        var esterne = new[] { D(200, 5, analisi: Oggi, inAttesa: true), D(200, 6, analisi: Oggi, inAttesa: false) };
+        var r = StoricoInviiCampioni.Componi([], [], esterne, Nessuna, Dal, Oggi, Oggi, null);
+        Assert.Equal(new[] { StatoInvioCampione.DaInviare, StatoInvioCampione.EsitatoSenzaInvio }, r.Select(x => x.Stato));
+    }
+
+    [Theory]
+    [InlineData("11811", "11811/01", "x", true)]
+    [InlineData("11811", "11811/2", "x", true)]
+    [InlineData("11811", "118110/01", "x", false)]
+    [InlineData("11811", "1181/01", "x", false)]
+    [InlineData("11811/01", "11811/01", "x", true)]
+    [InlineData("11811/1", "11811/01", "x", true)]
+    [InlineData(" 11811 / 01 ", "11811/01", "x", true)]
+    [InlineData("11811/02", "11811/01", "x", false)]
+    [InlineData("c6/214", "11811/01", "vongole sgusciate surgelate iqf  - l c6/214  - l.f  ul.26307km", true)]
+    [InlineData("C6 214", "11811/01", "vongole sgusciate surgelate iqf  - l c6/214", true)]
+    [InlineData("sgusciate vongole", "11811/01", "Vongole sgusciate", true)]
+    [InlineData("c6/215", "11811/01", "vongole - l c6/214", false)]
+    [InlineData("vongole", "11811/01", null, false)]
+    public void FiltroCampione(string testo, string numero, string? descrizione, bool atteso) =>
+        Assert.Equal(atteso, StoricoInviiCampioni.FiltroCampione(testo)!(numero, descrizione));
+
+    [Fact]
+    public void FiltroCampione_VuotoNonFiltra() => Assert.Null(StoricoInviiCampioni.FiltroCampione("  "));
+
+    [Fact]
+    public void Componi_FiltroCampione_SuInviatiEInAttesa()
+    {
+        var dettagli = new[] { D(100, 1, descrizione: "vongole - l c6/214") };
+        var esterne = new[] { D(200, 5, analisi: Oggi, descrizione: "cozze") };
+        var r = StoricoInviiCampioni.Componi([I(1, 100, 1, Oggi)], dettagli, esterne, Nessuna, Dal, Oggi, Oggi, null, campione: "c6/214");
+        Assert.Equal(100, Assert.Single(r).IdCampione);
+        Assert.Equal("vongole - l c6/214", r[0].Denominazione);
+        Assert.Equal(200, Assert.Single(StoricoInviiCampioni.Componi([I(1, 100, 1, Oggi)], dettagli, esterne, Nessuna, Dal, Oggi, Oggi, null, campione: "200")).IdCampione);
     }
 }

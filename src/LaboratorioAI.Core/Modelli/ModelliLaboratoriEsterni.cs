@@ -114,6 +114,8 @@ public record ProvaCampioneEsterno
     public int IdCampione { get; init; }
     public int IdProva { get; init; }
     public string NumeroCampione { get; init; } = "";
+    /// <summary>31/12/2026: descrizione del campione (per la casella «Campione / lotto»).</summary>
+    public string? DenominazioneCampione { get; init; }
     public int? IdCliente { get; init; }
     public string? Cliente { get; init; }
     public string? Sede { get; init; }
@@ -121,4 +123,9 @@ public record ProvaCampioneEsterno
     public int IdLabEsterno { get; init; }
     public string? LabEsterno { get; init; }
     public DateTime? DataAnalisi { get; init; }
+    /// <summary>
+    /// 31/12/2026: vero se la prova è ancora in attesa (campione non certificato, prova non esitata); falso se è già esitata o
+    /// il campione è certificato.
+    /// </summary>
+    public bool InAttesa { get; init; }
 }

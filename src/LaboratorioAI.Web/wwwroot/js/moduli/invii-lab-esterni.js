@@ -6,6 +6,8 @@
 // 30/12/2026: «Cerca negli invii»: filtri Cliente (ricerca clienti condivisa), laboratorio, periodo di invio con scorciatoie
 // e stato, su inviati, segnati a mano, arretrati e da inviare; «Esporta in Excel» di quello che si vede.
 import { chiamaApi, inviaJson, testo, avvisa, occupa } from '../comune.js';
+// 31/12/2026: casella «Campione / lotto» (numero di accettazione, numero del campione o testo della descrizione) e stato
+// «Esitato, invio non registrato».
 import { casellaCliente } from './ricerca-cliente.js';
 
 const $ = (id) => document.getElementById(id);
@@ -241,6 +243,8 @@ function avviaStorico() {
     casella = casellaCliente({ input: $('s-cliente'), box: $('s-suggerimenti'), parametri: () => '', cerca: cercaStorico, url: '/api/invii-lab-esterni/clienti' });
     document.querySelectorAll('[data-periodo]').forEach(b => b.addEventListener('click', () => { impostaPeriodo(b.dataset.periodo); cercaStorico(); }));
     $('s-cerca').addEventListener('click', cercaStorico);
+    $('s-campione').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); cercaStorico(); } });
+    $('s-campione').addEventListener('search', () => { if ($('s-campione').value === '') cercaStorico(); });
     $('s-excel').addEventListener('click', () => { window.location.href = `/api/invii-lab-esterni/storico/excel?${filtriStorico()}`; });
     $('dett-storico').addEventListener('toggle', () => { if ($('dett-storico').open && !caricato) cercaStorico(); });
 }
@@ -258,6 +262,7 @@ function filtriStorico() {
     const p = new URLSearchParams({ dal: $('s-dal').value, al: $('s-al').value });
     if ($('s-lab').value) p.set('idLab', $('s-lab').value);
     if ($('s-stato').value) p.set('stato', $('s-stato').value);
+    if ($('s-campione').value.trim()) p.set('campione', $('s-campione').value.trim());
     const id = casella?.idCliente();
     if (id) p.set('idCliente', id); else if ($('s-cliente').value.trim()) p.set('cliente', $('s-cliente').value.trim());
     return p.toString();
@@ -265,7 +270,8 @@ function filtriStorico() {
 
 let caricato = false, nStorico = 0;
 const coloreStato = { Arretrato: 'background:#FEE2E2;color:#B91C1C', DaInviare: 'background:#FEF3C7;color:#92400E',
-    SegnaturaAnnullata: 'background:#F3F4F6;color:#6B7280;text-decoration:line-through', NonRiuscito: 'background:#FEE2E2;color:#B91C1C' };
+    SegnaturaAnnullata: 'background:#F3F4F6;color:#6B7280;text-decoration:line-through',
+    EsitatoSenzaInvio: 'background:#E0E7FF;color:#3730A3', NonRiuscito: 'background:#FEE2E2;color:#B91C1C' };
 async function cercaStorico() {
     if (!$('s-dal').value || !$('s-al').value) { avvisa('Indica il periodo.', 'errore'); return; }
     const mio = ++nStorico, fine = occupa($('s-cerca'), 'Ricerca…');
@@ -275,7 +281,7 @@ async function cercaStorico() {
         caricato = true;
         $('s-conteggio').textContent = `${r.totale} righe, ${r.campioni} campioni` + (r.troncato ? ` (in pagina le prime ${r.righe.length}: l'Excel le ha tutte)` : '');
         $('tabella-storico').querySelector('tbody').innerHTML = r.righe.map(x => `<tr>
-            <td><strong>${testo(x.numeroCampione)}</strong></td>
+            <td><strong>${testo(x.numeroCampione)}</strong>${x.denominazione ? `<div class="sottotesto" style="white-space:normal;max-width:16rem">${testo(x.denominazione)}</div>` : ''}</td>
             <td style="white-space:normal">${testo(x.cliente)}</td>
             <td style="white-space:normal">${testo(x.sede)}</td>
             <td style="white-space:normal">${testo(x.laboratorio)}</td>
